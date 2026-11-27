@@ -27,6 +27,7 @@ const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi|wmv|mts|m2ts|3gp|gif)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|webp|bmp|heic)$/i;
 const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|opus|flac|wma)$/i;
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
+const fmtDur = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
 const ASPECTS: { value: AspectKey; label: string; where: string }[] = [
   { value: '9:16', label: '9:16', where: 'TikTok, Reels, Shorts' },
@@ -34,11 +35,12 @@ const ASPECTS: { value: AspectKey; label: string; where: string }[] = [
   { value: '1:1', label: '1:1', where: tx('пост') },
   { value: '4:5', label: '4:5', where: 'Instagram' },
 ];
-const LENGTHS: { value: number | 'auto' | 'full'; label: string; hint: string }[] = [
+const LENGTHS: { value: number | 'auto' | 'full' | 'song'; label: string; hint: string }[] = [
   { value: 'auto', label: tx('Клип'), hint: tx('Короткий клип под музыку из лучших мест — до 45 секунд') },
   { value: 15, label: tx('15 с'), hint: tx('Клип под музыку на 15 секунд') },
   { value: 30, label: tx('30 с'), hint: tx('Клип под музыку на 30 секунд') },
   { value: 60, label: tx('1 мин'), hint: tx('Клип под музыку на минуту') },
+  { value: 'song', label: tx('Вся песня'), hint: tx('Клип под бит на всю песню: лучшие куски видео, склейки на долях от начала до конца трека') },
   { value: 180, label: tx('3 мин'), hint: tx('Ролик на 3 минуты: все файлы по порядку съёмки, лучшие куски каждого, звук видео остаётся') },
   { value: 600, label: tx('10 мин'), hint: tx('Ролик на 10 минут: все файлы по порядку съёмки, лучшие куски каждого, звук видео остаётся') },
   { value: 'full', label: tx('Весь материал'), hint: tx('Фильм из всего: каждый файл по порядку съёмки, из него — хорошие места без тряски и пустоты (примерно треть хорошего). Длина — от материала, до 30 минут') },
@@ -59,9 +61,9 @@ export function AutoEditDialog() {
   const [music, setMusic] = useState<string | null>(open?.music !== undefined ? open.music : last?.music ?? null);
   const [style, setStyle] = useState<AutoStyle>(last?.style ?? 'energy');
   const [aspect, setAspect] = useState<AspectKey>(open?.fresh ? last?.aspect ?? getState().defaultFormat ?? '9:16' : projAspect);
-  const [length, setLengthRaw] = useState<number | 'auto' | 'full'>(last?.length ?? 'auto');
+  const [length, setLengthRaw] = useState<number | 'auto' | 'full' | 'song'>(open?.length ?? last?.length ?? 'auto');
   const lengthTouched = useRef(false);
-  const setLength = (l: number | 'auto' | 'full') => { lengthTouched.current = true; setLengthRaw(l); if (isFullLength(l) && sound === 'off') setSound('quiet'); };
+  const setLength = (l: number | 'auto' | 'full' | 'song') => { lengthTouched.current = true; setLengthRaw(l); if (isFullLength(l) && sound === 'off') setSound('quiet'); };
   const [title, setTitle] = useState('');
   const [sound, setSound] = useState<'off' | 'quiet' | 'on'>(last?.videoSound ?? 'off');
   const [hook, setHook] = useState(last?.hook !== false);
@@ -107,6 +109,7 @@ export function AutoEditDialog() {
     }
   };
   const nameOf = (p: string) => (p === demoBeat ? tx('Демо-бит Kadro') : assets.find((a) => a.path === p)?.name ?? base(p));
+  const songDur = music ? assets.find((a) => a.path === music)?.duration ?? 0 : 0;
   const progress = stage ? Math.min(1, (stage.step + (job?.progress ?? 0)) / Math.max(1, stage.steps)) : 0;
   const busy = !!stage;
 
@@ -174,7 +177,7 @@ export function AutoEditDialog() {
             <div className="section-title">{tx('Формат')}</div>
             <div className="chips">{ASPECTS.map((x) => <button key={x.value} className={aspect === x.value ? 'active' : ''} disabled={busy} title={x.where} onClick={() => setAspect(x.value)} data-testid={`auto-aspect-${x.value.replace(':', '-')}`}>{x.label} <span className="faint">{x.where}</span></button>)}</div>
             <div className="section-title">{tx('Длина')}</div>
-            <div className="chips">{LENGTHS.map((x) => <button key={String(x.value)} className={length === x.value ? 'active' : ''} disabled={busy} title={x.hint} onClick={() => setLength(x.value)} data-testid={`auto-len-${x.value}`}>{x.label}</button>)}</div>
+            <div className="chips">{LENGTHS.map((x) => <button key={String(x.value)} className={length === x.value ? 'active' : ''} disabled={busy || (x.value === 'song' && !music)} title={x.value === 'song' && !music ? tx('Сначала выбери музыку') : x.hint} onClick={() => setLength(x.value)} data-testid={`auto-len-${x.value}`}>{x.label}{x.value === 'song' && songDur ? <span className="faint"> {fmtDur(songDur)}</span> : null}</button>)}</div>
             {isFullLength(length) && (
               <label className="welcome-check auto-hook" data-testid="auto-hook">
                 <input type="checkbox" checked={hook} disabled={busy} onChange={(e) => setHook(e.target.checked)} />
@@ -182,7 +185,8 @@ export function AutoEditDialog() {
               </label>
             )}
             <p className="hint small" data-testid="auto-len-hint">{LENGTHS.find((x) => x.value === length)?.hint}
-              {files.length >= MANY_FILES && !isFullLength(length) ? ' ' + tx('Файлов много ({0}) — для ролика из всего выбери «Весь материал».', files.length) : ''}</p>
+              {files.length >= MANY_FILES && !isFullLength(length) ? ' ' + tx('Файлов много ({0}) — для ролика из всего выбери «Весь материал».', files.length) : ''}
+              {music && isFullLength(length) && files.length < MANY_FILES ? ' ' + tx('Это фильм по порядку, склеек в нём мало. Монтаж под бит на всю песню — «Вся песня».') : ''}</p>
             <div className="section-title">{tx('Надпись в начале')}</div>
             <input className="input auto-title" placeholder={tx('Например: Лето на море. Пусто — без надписи')} value={title} maxLength={60} disabled={busy}
               onChange={(e) => setTitle(e.target.value)} data-testid="auto-title" />

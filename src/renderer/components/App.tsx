@@ -17,6 +17,7 @@ import { UpdateCard, useUpdateFeed } from './Update';
 import { TextEditPanel } from './TextEditPanel';
 import { Inspector } from './Inspector';
 import { LeftPanel, Rail } from './LeftPanel';
+import { SimpleFlow } from './SimpleFlow';
 import { Jobs, Toasts, IntroOffer } from './Overlays';
 import { Tour } from './Tour';
 import { Player, togglePlayerFullscreen } from './Player';
@@ -115,6 +116,8 @@ export function App() {
   const screenRecOpen = useStore((s) => s.screenRecOpen);
   const textEdit = useStore((s) => s.textEditOpen);
   const wide = useStore((s) => s.wide);
+  const simple = useStore((s) => s.uiMode === 'simple');
+  const hasSel = useStore((s) => s.selection.length > 0);
   const loaded = useRef(false);
 
   // восстановление последнего проекта, обновления файлов из главного процесса
@@ -283,11 +286,12 @@ export function App() {
   return (
     <div className="app" style={{ ['--tl-h' as string]: `${wide ? Math.min(tlHeight, WIDE_TL) : tlHeight}px` }}>
       <TopBar />
-      <div className={`workspace ${wide ? 'wide' : ''} ${textEdit && !wide ? 'textedit-on' : ''}`} data-testid="workspace">
-        <Rail />
-        {!wide && (textEdit ? <TextEditPanel /> : <LeftPanel />)}
+      <div className={`workspace ${wide ? 'wide' : ''} ${textEdit && !wide ? 'textedit-on' : ''} ${simple ? `simple ${hasSel ? '' : 'nosel'}` : ''}`} data-testid="workspace">
+        {/* простой режим: вместо вкладок — 4 шага, панель свойств — только у выделенного клипа */}
+        {!simple && <Rail />}
+        {!wide && (textEdit ? <TextEditPanel /> : simple ? <SimpleFlow /> : <LeftPanel />)}
         <Player />
-        {!wide && <Inspector />}
+        {!wide && (!simple || hasSel) && <Inspector />}
       </div>
       <div className="splitter" onMouseDown={onSplitter} title={tx('Потяни, чтобы изменить высоту таймлайна')} />
       <Timeline />

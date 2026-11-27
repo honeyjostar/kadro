@@ -3,7 +3,7 @@ import { FONTS, TEXT_PRESETS, TRANSITIONS, newProject } from '../../src/shared/d
 import { FILTER_PRESETS } from '../../src/shared/color';
 import { EFFECTS } from '../../src/shared/effects';
 import {
-  AUTO_STYLES, HL_H, HL_W, autoEdit, beatGrid, bestWindow, frameStat, goodSeconds, longestShot, pickWindows, scoreFrames, type AutoInput, type Highlights,
+  AUTO_STYLES, HL_H, HL_W, autoEdit, beatGrid, bestWindow, frameStat, goodSeconds, longestShot, pickWindows, scoreFrames, type AutoInput, type AutoMedia, type Highlights,
 } from '../../src/shared/autoEdit';
 import { clipDuration, clipEnd, mainTrack, projectDuration } from '../../src/shared/timeline';
 import glCatalog from '../../src/shared/gl/transitions.json';
@@ -238,5 +238,57 @@ describe('авто-ролик: сборка', () => {
 
   it('нет видео и фото — понятная ошибка', () => {
     expect(() => autoEdit(newProject('x'), base({ media: [{ asset: song(10) }] }))).toThrow('Нужны видео или фото');
+  });
+});
+
+describe('авто-ролик: «вся песня» (эдит на целый трек)', () => {
+  // серия аниме на 23 минуты: сцены по 3–8 секунд, всё резкое и с движением
+  const ep = (): AutoMedia => {
+    const step = 0.5;
+    const n = Math.round(1400 / step);
+    const score = Array.from({ length: n }, (_, i) => 0.55 + 0.35 * Math.abs(Math.sin(i * 0.37)));
+    const cuts: number[] = [];
+    for (let t = 4; t < 1400; t += 3 + ((t * 7) % 5)) cuts.push(Math.round(t * 10) / 10);
+    return { asset: asset('ep', 'video', 1400, { width: 1920, height: 1080 }), hl: { step, score, cuts } };
+  };
+  const track = song(208, 0.5, 112);
+  it('одна длинная серия + песня 3:28 — клип под бит на весь трек, а не фильм с парой склеек', () => {
+    const r = autoEdit(newProject('t', '9:16'), { ...base(), media: [ep()], music: track, length: 'song', videoSound: 'off' });
+    const cl = mainClips(r.project);
+    const dur = projectDuration(r.project);
+    expect(dur).toBeGreaterThan(200);
+    expect(dur).toBeLessThan(209);
+    expect(cl.length).toBeGreaterThan(60);
+    expect(r.summary.onBeats).toBe(true);
+    const { grid } = beatGrid(track, 112, 600);
+    onBeats(cl, grid);
+    // куски из всей серии, а не из первых минут
+    expect(Math.max(...cl.map((c) => c.in))).toBeGreaterThan(700);
+    // звук серии выключен — только песня
+    expect(cl.every((c) => (c.volume ?? 1) === 0 || c.muted)).toBe(true);
+  });
+  it('«3 мин» с той же серией — фильм по порядку (так и задумано), «вся песня» — в разы больше склеек', () => {
+    const film = mainClips(autoEdit(newProject('t', '9:16'), { ...base(), media: [ep()], music: track, length: 180, videoSound: 'off' }).project).length;
+    const clip = mainClips(autoEdit(newProject('t', '9:16'), { ...base(), media: [ep()], music: track, length: 'song', videoSound: 'off' }).project).length;
+    expect(clip).toBeGreaterThan(film * 2);
+  });
+  it('серия на 23 минуты с отпечатками кадров (как у настоящего разбора) собирается быстро, окно не виснет', () => {
+    const m = ep();
+    const hl = m.hl!;
+    // разбор длинного видео — 1 кадр в секунду, у каждого кадра — отпечаток из 16 чисел
+    const step = 1;
+    const n = 1400;
+    const scene = (i: number) => Math.floor(i / 5);
+    const big: Highlights = { step, score: Array.from({ length: n }, (_, i) => hl.score[Math.min(hl.score.length - 1, i * 2)]), cuts: hl.cuts,
+      sig: Array.from({ length: n * 16 }, (_, j) => ((scene(Math.floor(j / 16)) * 37 + (j % 16) * 11) % 255)) };
+    const t0 = performance.now();
+    const r = autoEdit(newProject('t', '9:16'), { ...base(), media: [{ asset: m.asset, hl: big }], music: track, length: 'song', videoSound: 'off' });
+    expect(performance.now() - t0).toBeLessThan(2500);
+    expect(mainClips(r.project).length).toBeGreaterThan(60);
+  });
+  it('без музыки «вся песня» — минута по темпу стиля', () => {
+    const r = autoEdit(newProject('t', '9:16'), { ...base(), media: [ep()], music: null, length: 'song' });
+    expect(projectDuration(r.project)).toBeGreaterThan(50);
+    expect(projectDuration(r.project)).toBeLessThan(66);
   });
 });

@@ -780,7 +780,7 @@ export function Timeline() {
 
   const selClip = sel?.clip.type === 'media' ? (sel.clip as MediaClip) : null;
   const recording = useStore((s) => s.recording);
-  const hasBeats = project.assets.some((a) => a.beats?.length);
+  const hasBeats = project.assets.some((a) => a.beats?.length) || project.tracks.some((t) => t.kind === 'audio' && t.clips.some((c) => c.type === 'media'));
   const canPauses = !!selClip && !!sel?.asset?.hasAudio;
   const zoomVal = Math.log(pps / MIN_PPS) / Math.log(MAX_PPS / MIN_PPS);
   const noClips = project.tracks.every((t) => t.clips.length === 0);
@@ -813,8 +813,8 @@ export function Timeline() {
         <span className="sep" />
         <Tool icon={<Wand2 size={17} />} label={tx('Убрать паузы')} title={tx('Вырезать тишину между фразами в выделенном клипе')} disabled={!canPauses}
           onClick={() => selClip && void removePauses(selClip.id)} />
-        <Tool icon={<Activity size={17} />} label={tx('Под бит')} title={tx('Подогнать склейки основной дорожки под доли такта музыки (сначала найди ритм во вкладке «Аудио»)')} disabled={!hasBeats}
-          onClick={() => alignToBeats()} testId="tl-beats" pro />
+        <Tool icon={<Activity size={17} />} label={tx('Под бит')} title={tx('Склейки основной дорожки — на доли музыки. Видео одним куском — соберёт из него монтаж под бит на всю песню')} disabled={!hasBeats}
+          onClick={() => void alignToBeats()} testId="tl-beats" pro />
         <Tool icon={<ScanEye size={17} />} label={tx('Где пролистнут')} title={tx('Посмотреть ролик глазами TikTok: где зритель скорее всего смахнёт дальше — и как это исправить')}
           disabled={noClips || retBusy} onClick={() => { setRetBusy(true); void checkRetention().finally(() => setRetBusy(false)); }} testId="tl-retention" />
         <Tool icon={<Blend size={17} />} label={tx('Переход')} title={tx('Выбрать переход для стыка двух клипов')} disabled={!junction && !(selClip && sel?.track.kind === 'main')}

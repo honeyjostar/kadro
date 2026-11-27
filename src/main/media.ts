@@ -187,14 +187,30 @@ export async function makeProxy(asset: MediaAsset, plan: 'audio' | 'video', onPr
   const tmp = out + '.part.mp4';
   const short = Math.min(asset.width, asset.height);
   const scale = short > 720 ? (asset.width < asset.height ? 'scale=720:-2' : 'scale=-2:720') : 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
-  await runFfmpeg([
-    '-hide_banner', '-y', '-i', asset.path, '-map', '0:v:0', '-map', '0:a:0?',
-    '-vf', `${scale},format=yuv420p`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-g', '15', '-threads', backgroundThreads(),
+  // серия, запись стрима, фильм: копия быстрее (чуть крупнее файл) — иначе плеер ждёт её минутами
+  const long = asset.duration > LONG_VIDEO;
+  const args = (hw: boolean) => [
+    '-hide_banner', '-y', ...(hw ? ['-hwaccel', 'auto'] : []), '-i', asset.path, '-map', '0:v:0', '-map', '0:a:0?',
+    '-vf', `${scale},format=yuv420p`, '-c:v', 'libx264', '-preset', long ? 'superfast' : 'veryfast',
+    // копию только смотрят в плеере: лёгкая для декодирования — превью не дёргается на слабом компьютере
+    '-tune', 'fastdecode', '-crf', '23', '-g', '15', '-threads', backgroundThreads(),
     '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', tmp,
-  ], { duration: asset.duration, onProgress, signal, low: true });
+  ];
+  // HEVC и 10 бит (аниме, телефоны, камеры) декодирует видеокарта — в разы быстрее; не вышло — процессором
+  const hw = proxyHwDecode();
+  try {
+    await runFfmpeg(args(hw), { duration: asset.duration, onProgress, signal, low: true });
+  } catch (e) {
+    if (!hw || signal?.aborted) throw e;
+    await runFfmpeg(args(false), { duration: asset.duration, onProgress, signal, low: true });
+  }
   fs.renameSync(tmp, out);
   return out;
 }
+/** Видео длиннее этого (сек) — «длинное»: копия для плеера быстрее, миниатюры — по ключевым кадрам. */
+export const LONG_VIDEO = 600;
+/** Декодировать копию для плеера видеокартой: на Windows, если не выключено (KADRO_NO_HWDEC=1). */
+export const proxyHwDecode = (): boolean => process.platform === 'win32' && process.env.KADRO_NO_HWDEC !== '1';
 
 /** Обложка проекта для экрана проектов: кадр высотой 360 px (миниатюры таймлайна для неё слишком мелкие). */
 export async function makeCover(asset: MediaAsset, t: number): Promise<string> {
@@ -225,12 +241,15 @@ export async function makeThumbs(asset: MediaAsset, count?: number): Promise<str
   const n = count ?? Math.max(4, Math.min(60, Math.ceil(asset.duration / 2)));
   const list: string[] = [];
   const src = asset.previewPath || asset.path;
+  // миниатюры редкие (каждая — на несколько секунд видео): берём ближайший ключевой кадр — декодируется один кадр,
+  // а не до 10 секунд HEVC от ключевого кадра (у серии на 23 минуты это минута работы процессора)
+  const keyOnly = asset.duration / n > 4;
   for (let i = 0; i < n; i++) {
     const t = Math.min(asset.duration - 0.05, (asset.duration * (i + 0.5)) / n);
     const out = path.join(dir, `t${i}.jpg`);
     if (!fs.existsSync(out)) {
       try {
-        await runFfmpeg(['-hide_banner', '-y', '-ss', String(Math.max(0, t)), '-i', src, '-frames:v', '1', '-vf', 'scale=-2:80', '-q:v', '5', out], { low: true });
+        await runFfmpeg(['-hide_banner', '-y', ...(keyOnly ? ['-noaccurate_seek', '-skip_frame', 'nokey'] : []), '-ss', String(Math.max(0, t)), '-i', src, '-frames:v', '1', '-vf', 'scale=-2:80', '-q:v', '5', out], { low: true });
       } catch {
         continue;
       }

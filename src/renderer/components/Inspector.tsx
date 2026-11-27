@@ -810,7 +810,7 @@ function BeatBox({ asset }: { asset: MediaAsset }) {
       <p className="hint">{asset.beats?.length ? tx('{0} ударов в минуту, {1} долей — отмечены жёлтым на клипе. Склейки прилипают к долям.', Math.round(asset.bpm ?? 0), asset.beats.length) : tx('Найду доли такта: к ним прилипают склейки, а кнопка «Под бит» подгонит клипы.')}</p>
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="btn small" disabled={busy} onClick={() => void findBeats(asset.id)} data-testid="find-beats">{asset.beats?.length ? tx('Найти заново') : tx('Найти ритм')}</button>
-        {!!asset.beats?.length && <button className="btn small" onClick={() => alignToBeats()} data-testid="align-beats">{tx('Подогнать склейки')}</button>}
+        {!!asset.beats?.length && <button className="btn small" onClick={() => void alignToBeats()} data-testid="align-beats">{tx('Подогнать склейки')}</button>}
       </div>
     </div>
   );

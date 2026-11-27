@@ -8,7 +8,7 @@ import { CAPTION_STYLE, DEFAULT_TRANSFORM, newProject, shortSideOf, sizeFor, uid
 import { exportSize } from '../shared/geometry';
 import type { AiJob, AiOutput, AiResponse, DemoFiles, ExportResult, TtsVoiceId } from '../shared/ipc';
 import {
-  addAsset, addFree, addText, addToMain, alignMainToBeats, clipLocked, mainTrack, moveClipsBy, trimClip, beatTimes, deleteClips, duplicateClip, findClip, keepSourceRanges, projectDuration, setCaptions,
+  addAsset, addFree, addText, addToMain, alignMainToBeats, clipDuration, clipLocked, mainTrack, moveClipsBy, trimClip, beatTimes, deleteClips, duplicateClip, findClip, keepSourceRanges, projectDuration, setCaptions,
   splitClip, updateAsset, updateClip, clipEnd, insertFreeze, setRetime, planGroup, applyGroup, ungroupClip, setSettings, sourceTimeAt, type SourceRange,
 } from '../shared/timeline';
 import { renderTextLayers } from './engine/textExport';
@@ -549,12 +549,49 @@ export async function findBeats(assetId: string): Promise<boolean> {
   getState().toast(tx('Ритм найден: {0} ударов в минуту, {1} долей', Math.round(bpm), beats.length), 'ok');
   return true;
 }
-export function alignToBeats(): void {
+/** Музыка на дорожках звука (по порядку на таймлайне). */
+function musicOnTracks(p: Project): MediaAsset[] {
+  const out: MediaAsset[] = [];
+  for (const t of p.tracks) {
+    if (t.kind !== 'audio') continue;
+    for (const c of [...t.clips].sort((a, b) => a.start - b.start)) {
+      if (c.type !== 'media') continue;
+      const a = p.assets.find((x) => x.id === c.assetId);
+      if (a && a.hasAudio && !out.includes(a)) out.push(a);
+    }
+  }
+  return out;
+}
+/** Кусок видео на основной дорожке длиннее этого — это исходник без монтажа, а не кадр клипа. */
+export const RAW_CLIP = 20;
+
+/**
+ * «Под бит»: склейки основной дорожки — на доли музыки. Ритм у музыки ещё не искали — найдём сам.
+ * На дорожке длинное видео без склеек (серия, запись, влог одним куском) — подгонять нечего: открываем
+ * авто-ролик «вся песня» с этим видео и этой музыкой (монтаж под бит на весь трек).
+ */
+export async function alignToBeats(): Promise<void> {
   const s = getState();
-  const beats = beatTimes(s.project);
-  if (!beats.length) { s.toast(tx('Сначала найди ритм у музыки: выдели музыку и нажми «Ритм»')); return; }
-  s.commit((p) => alignMainToBeats(p, beats));
-  s.toast(tx('Склейки подогнаны под доли такта'), 'ok');
+  if (!beatTimes(s.project).length) {
+    const music = musicOnTracks(s.project).filter((a) => !a.beats?.length);
+    if (!music.length) { s.toast(tx('Добавь музыку на дорожку звука — склейки встанут на её доли')); return; }
+    for (const a of music) await findBeats(a.id);
+  }
+  const p = getState().project;
+  const beats = beatTimes(p);
+  if (!beats.length) return;
+  const main = mainTrack(p).clips.filter((c): c is MediaClip => c.type === 'media');
+  const assetOfClip = (c: MediaClip) => p.assets.find((a) => a.id === c.assetId);
+  const raw = main.some((c) => assetOfClip(c)?.kind === 'video' && clipDuration(c) > RAW_CLIP);
+  const song = musicOnTracks(p).find((a) => a.beats?.length);
+  if (raw && song) {
+    const files = [...new Set(main.map(assetOfClip).filter((a): a is MediaAsset => !!a && (a.kind === 'video' || a.kind === 'image')).map((a) => a.path))];
+    getState().setAutoOpen({ files, music: song.path, fresh: true, length: 'song' });
+    getState().toast(tx('Видео на дорожке одним куском — подгонять нечего. Собери монтаж под бит на всю песню: видео и музыка уже выбраны.'));
+    return;
+  }
+  getState().commit((d) => alignMainToBeats(d, beats));
+  getState().toast(tx('Склейки подогнаны под доли такта'), 'ok');
 }
 
 // ---------- автокадрирование ----------
@@ -2657,8 +2694,7 @@ export async function runCommands(text: string): Promise<{ done: string[]; unkno
       }
       case 'beats': {
         // ритм у музыки ещё не искали — сначала найдём
-        for (const a of s().project.assets) if (a.kind === 'audio' && !a.beats?.length && s().project.tracks.some((t) => t.clips.some((x) => x.type === 'media' && x.assetId === a.id))) await findBeats(a.id);
-        alignToBeats();
+        await alignToBeats();
         break;
       }
       case 'beatPunch': if (await beatPunch()) done.push(tx('удар в ритм')); break;

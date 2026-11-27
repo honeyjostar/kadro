@@ -297,22 +297,33 @@ export function longestShot(hl: Highlights | null | undefined, a0: number, a1: n
  * с наибольшей суммарной оценкой (динамическое программирование по сетке начал).
  * Без разбора — видео делится на части по порядку, кусок из середины каждой.
  */
+/** Начал кусков в разборе не больше стольких (длинное видео — шаг крупнее). */
+const MAX_STARTS = 1500;
+/** Сколько лучших прошлых кусков сравнивать на похожесть с новым. */
+const TOP_K = 8;
+
 export function pickWindows(hl: Highlights | null | undefined, needs: number[], a0: number, a1: number, noise?: () => number): number[] {
   const span = a1 - a0;
   const total = needs.reduce((x, y) => x + y, 0);
   const R = needs.length;
   if (hl?.score.length && total <= span + 1e-6) {
     const gap = Math.min(0.5, Math.max(0, (span - total) / (R + 1)));
-    const st = Math.max(0.05, Math.min(hl.step, span / 200));
+    // сетка начал кусков: шаг разбора (мельче — у коротких видео), но не больше ~1500 начал: у серии на час
+    // иначе были бы миллионы вариантов и окно Kadro подвисало бы на минуты
+    const st = Math.max(0.05, Math.min(hl.step, span / 200), span / MAX_STARTS);
     const P = Math.floor(span / st + 1e-6) + 1;
     const pos = (p: number) => a0 + p * st;
     const sc = hl.score;
     const pre = [0];
     for (const v of sc) pre.push(pre[pre.length - 1] + v);
     const at = (t: number) => clamp(Math.round(t / hl.step), 0, sc.length - 1);
+    // склейка внутри куска — двоичным поиском по отсортированным склейкам (а не перебором всех на каждый вариант)
+    const cutsSorted = [...hl.cuts].sort((x, y) => x - y);
+    const firstAfter = (t: number) => { let lo = 0; let hi = cutsSorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cutsSorted[m] <= t) lo = m + 1; else hi = m; } return lo; };
     const value = (s: number, len: number) => {
       const x = at(s); const y = Math.max(x + 1, at(s + len) + 1);
-      const cut = hl.cuts.some((c) => c > s + 0.08 && c < s + len - 0.08);
+      const i = firstAfter(s + 0.08);
+      const cut = i < cutsSorted.length && cutsSorted[i] < s + len - 0.08;
       return windowValue(sc, pre, x, y) - (cut ? 0.6 : 0) + (noise ? noise() * 0.06 : 0);
     };
     // соседние куски, похожие как две капли (камера стоит, ничего не происходит), — штраф: ролик не должен повторяться
@@ -328,22 +339,37 @@ export function pickWindows(hl: Highlights | null | undefined, needs: number[], 
     for (let r = 0; r < R; r++) {
       const cur = new Float64Array(P).fill(-Infinity);
       const arg = new Int32Array(P).fill(-1);
-      // прошлые куски по убыванию счёта: перебор останавливается, как только лучше уже не будет (штраф ≥ 0)
-      const order = r > 0 ? [...best[r - 1].keys()].filter((p) => best[r - 1][p] > -Infinity).sort((x, y) => best[r - 1][y] - best[r - 1][x]) : [];
+      // для каждого предела — несколько лучших прошлых кусков среди начал 0…предел (по убыванию счёта):
+      // штраф за похожесть ≤ SIM_PEN, так что дальше этих кандидатов лучшего почти никогда не найти
+      const prevBest = r > 0 ? best[r - 1] : null;
+      const topAt: number[][] = [];
+      if (prevBest) {
+        let top: number[] = [];
+        for (let q = 0; q < P; q++) {
+          const v = prevBest[q];
+          if (v > -Infinity) {
+            let i = top.length;
+            while (i > 0 && prevBest[top[i - 1]] < v) i--;
+            if (i < TOP_K) top = [...top.slice(0, i), q, ...top.slice(i)].slice(0, TOP_K);
+          }
+          topAt.push(top);
+        }
+      }
       const rest = needs.slice(r + 1).reduce((x, y) => x + y, 0);
       for (let p = 0; p < P; p++) {
         const s = pos(p);
         if (s + needs[r] + rest > a1 + 1e-6) break;
         let prev = 0;
-        if (r > 0) {
+        if (prevBest) {
           const lim = Math.floor((s - needs[r - 1] - gap - a0) / st + 1e-6);
           if (lim < 0) continue;
+          const cands = topAt[Math.min(lim, P - 1)];
+          if (!cands.length) continue;
           let bv = -Infinity; let ba = -1;
           const mine = hl.sig ? sigAt(p, needs[r]) : null;
-          for (const q of order) {
-            const v0 = best[r - 1][q];
+          for (const q of cands) {
+            const v0 = prevBest[q];
             if (v0 <= bv) break;
-            if (q > lim) continue;
             const v = mine ? v0 - SIM_PEN * sigSimilarity(mine, sigAt(q, needs[r - 1])) : v0;
             if (v > bv) { bv = v; ba = q; }
             if (!mine) break;
@@ -536,7 +562,7 @@ export interface AutoInput {
   music?: MediaAsset | null;      // если у неё есть beats — склейки на её долях
   style: AutoStyle;
   aspect: AspectKey;
-  length: number | 'auto' | 'full'; // секунды, «сколько получится» (клип до 45 с) или «весь материал» (фильм)
+  length: number | 'auto' | 'full' | 'song'; // секунды, «сколько получится» (клип до 45 с), «весь материал» (фильм) или «вся песня» (клип под бит на всю музыку)
   title: string;
   videoSound: 'off' | 'quiet' | 'on';
   seed: number;
@@ -650,12 +676,14 @@ export function weaveOwners(counts: number[], n: number, quality: number[] = [])
 
 export function autoEdit(base: Project, inp: AutoInput): { project: Project; summary: AutoSummary } {
   // длинный ролик (весь материал, от 2 минут) — фильм: все файлы по порядку, их лучшие куски, звук видео
-  if (inp.length === 'full' || (inp.length !== 'auto' && inp.length >= FULL_FROM)) return fullEdit(base, inp);
+  if (inp.length === 'full' || (typeof inp.length === 'number' && inp.length >= FULL_FROM)) return fullEdit(base, inp);
   const st = autoStyle(inp.style);
   const rand = rng(inp.seed);
   const media = inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image');
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
   const music = inp.music && (inp.music.kind === 'audio' || inp.music.hasAudio) ? inp.music : null;
+  // «вся песня» — тот же клип под бит, только длиной с музыку (эдит на целый трек: аниме, игры, тревел)
+  const len: number | 'auto' = inp.length === 'song' ? songSeconds(music) : inp.length;
 
   // сколько кадров «естественно» даёт каждый файл
   const good = media.map((m) => (isVideo(m.asset) ? goodSeconds(m.hl, usable(m.asset).a0, usable(m.asset).a1) : 0));
@@ -665,7 +693,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   const cap = media.map((m, i) => (isVideo(m.asset) ? Math.max(1, Math.floor((good[i] / (st.cut * 1.6)) * (0.45 + 0.55 * vary[i]))) : 1));
   const weight = media.map((m, i) => (isVideo(m.asset) ? (1 + Math.min(3, good[i] / (st.cut * 4))) * (0.6 + 0.8 * topScore(m.hl)) : 1));
 
-  const maxT = inp.length === 'auto' ? 600 : inp.length;
+  const maxT = len === 'auto' ? 600 : len;
   const { grid, beat, musicIn, onBeats, phase } = beatGrid(music, st.bpm, maxT);
   const k0 = baseBeats(st.cut, beat);
   const maxIdx = grid.length - 1;
@@ -690,7 +718,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   // сколько долей займёт ролик
   const capTotal = cap.reduce((a, b) => a + b, 0);
   let NB: number;
-  if (inp.length === 'auto') {
+  if (len === 'auto') {
     // столько кадров, сколько естественно даёт материал, но не короче AUTO_MIN секунд, если материала хватает
     const want = Math.max(1, natural.reduce((a, b) => a + b, 0));
     let sum = 0;
@@ -698,14 +726,14 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     NB = Math.min(sum, maxIdx);
   } else {
     let i = 0;
-    while (i < maxIdx && grid[i + 1] <= inp.length + beat * 0.25) i++;
+    while (i < maxIdx && grid[i + 1] <= len + beat * 0.25) i++;
     NB = i;
   }
   // кончаем на сильной доле (кратно 4): вверх, если есть музыка и материал, иначе вниз, если это немного
   const up = Math.ceil(NB / 4) * 4;
   const down = NB - (NB % 4);
   if (NB % 4) {
-    if (inp.length === 'auto' && up <= maxIdx && (up - NB) * beat <= Math.max(1.6, 0.15 * NB * beat)) NB = up;
+    if (len === 'auto' && up <= maxIdx && (up - NB) * beat <= Math.max(1.6, 0.15 * NB * beat)) NB = up;
     else if (down >= 4 && (NB - down) * beat <= Math.max(1.6, 0.12 * NB * beat)) NB = down;
   }
   NB = Math.max(1, NB);
@@ -744,7 +772,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     count[pick]++;
   }
   if (sumOf(count) < N) {
-    if (inp.length === 'auto') {
+    if (len === 'auto') {
       // материала меньше, чем просили доли, — ролик короче
       N = sumOf(count);
       ks = ks.slice(0, N);
@@ -1080,6 +1108,9 @@ export const FULL_MAX = 30 * 60;
 /** Длины от стольких секунд собираются как фильм, а не как клип под музыку. */
 export const FULL_FROM = 120;
 export const isFullLength = (l: AutoInput['length']): boolean => l === 'full' || (typeof l === 'number' && l >= FULL_FROM);
+/** «Вся песня»: длина клипа — длина музыки (без музыки — минута), не больше 10 минут. */
+export const SONG_MAX = 600;
+export const songSeconds = (music: MediaAsset | null | undefined): number => Math.min(SONG_MAX, music && music.duration > 1 ? music.duration : 60);
 
 /** Файлы по порядку съёмки: у камер и телефонов имя растёт со временем (VID_20261116_…, DJI_0042, IMG_1234). */
 export function shootingOrder<T extends { asset: MediaAsset }>(media: T[]): T[] {

@@ -25,14 +25,14 @@ export interface AutoParams {
   music: string | null;            // путь к музыке
   style: AutoStyle;
   aspect: AspectKey;
-  length: number | 'auto' | 'full';
+  length: number | 'auto' | 'full' | 'song';
   title: string;
   videoSound: 'off' | 'quiet' | 'on';
   /** длинный ролик начинается с лучшего момента */
   hook?: boolean;
 }
 /** Окно «Авто-ролик»: заранее выбранные файлы; fresh — собрать новым проектом (с главного экрана). */
-export interface AutoOpen { files: string[]; music?: string | null; fresh: boolean }
+export interface AutoOpen { files: string[]; music?: string | null; fresh: boolean; /** заранее выбранная длина (например, «вся песня» из «Под бит») */ length?: AutoParams['length'] }
 
 interface State {
   project: Project;

@@ -1649,3 +1649,22 @@ button.link:hover { color: var(--strong); }
 .shorts-pick-head .btn { flex: none; }
 .keys-map { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
 .keys-map .seg { flex: none; }
+
+/* ---------- простой режим: 4 шага вместо вкладок ---------- */
+.workspace.simple { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+.workspace.simple.nosel { grid-template-columns: 300px minmax(0, 1fr); }
+.workspace.simple.wide { grid-template-columns: minmax(0, 1fr); }
+.simple-flow { padding: 12px; gap: 8px; overflow-y: auto; }
+.simple-flow .sf-head h3 { margin: 2px 2px 2px; font-size: 15px; }
+.sf-step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-m); background: var(--raised); }
+.sf-step.done { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-soft)); }
+.sf-num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--raised-2); color: var(--text); }
+.sf-step.done .sf-num { background: var(--accent); color: var(--on-accent); }
+.sf-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sf-body .hint { margin: 0; }
+.sf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sf-opts select { min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.sf-body h4 { margin: 2px 0 0; font-size: 14px; }
+.sf-body .btn { align-self: flex-start; }
+.sf-what { margin: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-progress { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
