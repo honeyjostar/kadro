@@ -7,8 +7,8 @@ import { PLATFORMS, type Platform } from './safezones';
 
 /** cut — площадка урезает показы; worse — хуже досматривают; tip — совет. */
 export type ReachLevel = 'cut' | 'worse' | 'tip';
-export type ReachFix = 'hideMark' | 'trimStart' | 'trimEnd' | 'loudnorm' | 'fill' | 'vertical' | 'sharper';
-export type ReachKind = 'mark' | 'text' | 'endcard' | 'frame' | 'deadStart' | 'blackStart' | 'silence' | 'quiet' | 'loud' | 'clip' | 'noAudio' | 'lowRes' | 'bitrate' | 'fps' | 'aspect' | 'long';
+export type ReachFix = 'hideMark' | 'trimStart' | 'trimEnd' | 'loudnorm' | 'fill' | 'vertical' | 'sharper' | 'loop';
+export type ReachKind = 'mark' | 'text' | 'endcard' | 'frame' | 'deadStart' | 'blackStart' | 'silence' | 'quiet' | 'loud' | 'clip' | 'noAudio' | 'lowRes' | 'bitrate' | 'fps' | 'aspect' | 'long' | 'loop';
 export interface Box { x: number; y: number; w: number; h: number }
 export interface ReachIssue {
   id: string;
@@ -308,6 +308,15 @@ export function analyzeReach(inp: ReachInput, platform: Platform | null): ReachR
   if (inp.mbps > 0 && bpp < 0.03) {
     out.push({ id: 'bitrate', kind: 'bitrate', level: 'worse', fix: 'sharper', title: tx('Видео сильно сжато: {0} Мбит/с', inp.mbps.toFixed(1)), why: tx('Площадка сожмёт его ещё раз — появятся квадраты и мыло. Сохрани с качеством «Высокое».') });
   }
+  // склейка на повторе: короткий ролик в ленте крутится по кругу — заметный скачок от конца к началу
+  const seam = loopSeam(frames);
+  if (D <= LOOP_CHECK_MAX && seam !== null && seam.jump > 22 && seam.jump > seam.usual * 2.2) {
+    out.push({
+      id: 'loop', kind: 'loop', level: 'tip', fix: 'loop',
+      title: tx('На повторе видна склейка: конец не похож на начало'),
+      why: tx('Короткие ролики в ленте крутятся по кругу, и каждый повтор добавляет время просмотра. Когда конец плавно перетекает в начало, ролик досматривают и смотрят снова, не замечая склейки.'),
+    });
+  }
   if (inp.fps && inp.fps < 23.5) {
     out.push({ id: 'fps', kind: 'fps', level: 'tip', title: tx('Мало кадров в секунду: {0}', Math.round(inp.fps)), why: tx('Движение будет дёрганым. Для соцсетей — 30 кадров в секунду.') });
   }
@@ -315,6 +324,18 @@ export function analyzeReach(inp: ReachInput, platform: Platform | null): ReachR
   return {
     ...meta, lufs: inp.lufs, peak: inp.peak, issues: sortIssues([...out, ...platformIssues(meta, platform)]),
   };
+}
+
+/** Склейку цикла проверяем у роликов до полутора минут: длинные по кругу почти не досматривают. */
+export const LOOP_CHECK_MAX = 90;
+const meanDiff = (a: Uint8Array, b: Uint8Array) => { let s = 0, n = 0; for (let i = 0; i < a.length; i += 3) { s += Math.abs(a[i] - b[i]); n++; } return n ? s / n : 0; };
+/** Скачок картинки от последнего кадра к первому и обычная разница соседних кадров (медиана) — уровни серого. */
+export function loopSeam(frames: Uint8Array[]): { jump: number; usual: number } | null {
+  if (frames.length < 4) return null;
+  const adj: number[] = [];
+  for (let i = 1; i < frames.length; i++) adj.push(meanDiff(frames[i - 1], frames[i]));
+  adj.sort((x, y) => x - y);
+  return { jump: meanDiff(frames[frames.length - 1], frames[0]), usual: adj[Math.floor(adj.length / 2)] };
 }
 
 const RANK: Record<ReachLevel, number> = { cut: 0, worse: 1, tip: 2 };

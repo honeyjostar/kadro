@@ -51,6 +51,7 @@ import { findLag, SYNC_MIN_CONFIDENCE, syncedPlacement } from '../shared/audioSy
 import { frameStats, type FrameStats } from '../shared/cover';
 import { cutLength, cutRanges, cutTimeline, fillerIndices, transcriptWords } from '../shared/textEdit';
 import { COMMAND_CHIPS, parseCommands, type Command } from '../shared/commands';
+import { LOOP_DEFAULT, makeLoop } from '../shared/loop';
 import { applyAutoZoom, applyBeatPunch, clearAutoZoom, zoomMoments, ZOOM, type ZoomStrength } from '../shared/autoZoom';
 import { BLUR_HOLD, linkTracks, newRegion, padFace, regionSpan } from '../shared/blur';
 import { mediaKeyTime } from '../shared/anim';
@@ -518,6 +519,16 @@ export function disableRetouch(clipId: string): void {
     return updateClip(p, clipId, { beauty: { ...f.clip.beauty, enabled: false } });
   });
   void rebuildAfter(clipId, 'beauty');
+}
+
+// ---------- бесконечный ролик ----------
+/** Зациклить: конец незаметно перетекает в начало (shared/loop.ts). Ctrl+Z — как было. */
+export function loopVideo(dur = LOOP_DEFAULT): boolean {
+  const r = makeLoop(getState().project, dur);
+  if ('error' in r) { getState().toast(r.error); return false; }
+  getState().commit(() => r.project);
+  getState().toast(tx('Ролик зациклен: последние {0} с плавно перетекают в начало — на повторе склейку не видно. Не нравится — Ctrl+Z', String(r.dur).replace('.', ',')), 'ok');
+  return true;
 }
 
 // ---------- ритм ----------
@@ -2565,9 +2576,9 @@ export async function runCommands(text: string, opts: { skip?: Command['kind'][]
   const { unknown } = parsed;
   const done: string[] = [];
   const s = () => getState();
-  // экспорт и обложка — после всего остального
+  // экспорт и обложка — после всего остального; цикл — перед ними (иначе вырезанные потом паузы сломают склейку)
   const last = (c: Command) => c.kind === 'export' || c.kind === 'cover' || c.kind === 'shorts';
-  const ordered = [...cmds.filter((c) => !last(c)), ...cmds.filter(last)];
+  const ordered = [...cmds.filter((c) => !last(c) && c.kind !== 'loop'), ...cmds.filter((c) => c.kind === 'loop'), ...cmds.filter(last)];
   for (const c of ordered as Command[]) {
     switch (c.kind) {
       case 'pauses': {
@@ -2718,6 +2729,7 @@ export async function runCommands(text: string, opts: { skip?: Command['kind'][]
         done.push(tx('клип удалён'));
         break;
       case 'shorts': s().setShortsOpen(true); done.push(tx('шортсы')); break;
+      case 'loop': if (loopVideo()) done.push(tx('ролик зациклен')); break;
       case 'undo': s().undo(); break;
       case 'redo': s().redo(); break;
       case 'help':

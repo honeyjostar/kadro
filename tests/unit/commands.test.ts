@@ -79,6 +79,7 @@ describe('команды словами', () => {
     expect(parseOne('убери субтитры')).toEqual({ kind: 'noCaptions' });
     expect(parseOne('скрой лица')).toEqual({ kind: 'hideFaces' });
     expect(parseOne('покрась небо в синий')).toBeNull();
+    for (const s of ['зацикли', 'сделай бесконечный ролик', 'пусть крутится по кругу', 'make it loop']) expect(parseOne(s), s).toEqual({ kind: 'loop' });
   });
   it('каждый пример из подсказок разбирается — и по-русски, и в английском переводе', () => {
     const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/en.json'), 'utf8')) as Record<string, string>;

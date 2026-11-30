@@ -5,7 +5,7 @@ import type { ReachIssue, ReachReport } from '../shared/reach';
 import { fillFrame, hideMark, make1080, makeVertical, trimEnd, trimStart } from '../shared/reachFix';
 import { aspectOf } from '../shared/refEdit';
 import type { Platform } from '../shared/safezones';
-import { importPaths, replaceProject, runJob } from './actions';
+import { importPaths, loopVideo, replaceProject, runJob } from './actions';
 import { api, getState } from './store';
 import { uidShort } from './util';
 
@@ -57,6 +57,8 @@ export async function applyReachFix(i: ReachIssue): Promise<string | null> {
       presetExport({ loudnorm: true });
       return tx('В экспорте включено «Выровнять громкость для соцсетей»');
     }
+    case 'loop':
+      return loopVideo() ? tx('Ролик зациклен: конец плавно перетекает в начало') : null;
     case 'sharper': {
       const { presetExport } = await import('./components/ExportDialog');
       presetExport({ quality: 'high' });

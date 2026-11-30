@@ -26,6 +26,7 @@ const fixLabel = (i: ReachIssue): string => {
     case 'fill': return tx('Растянуть на весь кадр');
     case 'vertical': return tx('Сделать 9:16');
     case 'sharper': return tx('1080p, высокое качество');
+    case 'loop': return tx('Зациклить');
     default: return '';
   }
 };

@@ -124,3 +124,22 @@ describe('звук и качество', () => {
     expect(scanFps(1800)).toBe(0.25);
   });
 });
+
+describe('склейка на повторе', () => {
+  /** Плавная сцена: панорама по градиенту — соседние кадры похожи, конец далеко от начала. */
+  const pan = (k: number) => { const f = new Uint8Array(FW * FH); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) f[y * FW + x] = (x * 2 + y + k * 6) % 256; return f; };
+  it('конец не похож на начало — совет «Зациклить»; зацикленный ролик и шум — без совета', () => {
+    const open = Array.from({ length: 20 }, (_, k) => pan(k));
+    const r = analyzeReach(input(open), 'tiktok');
+    expect(r.issues.find((i) => i.kind === 'loop')).toMatchObject({ level: 'tip', fix: 'loop' });
+    // зацикленный: к концу картинка возвращается к началу
+    const looped = Array.from({ length: 20 }, (_, k) => pan(k < 10 ? k : 20 - k));
+    expect(analyzeReach(input(looped), 'tiktok').issues.find((i) => i.kind === 'loop')).toBeUndefined();
+    // каждый кадр другой (снято с рук, быстрые склейки) — скачок на повторе не выделяется
+    expect(analyzeReach(input(Array.from({ length: 20 }, (_, k) => frame(k))), 'tiktok').issues.find((i) => i.kind === 'loop')).toBeUndefined();
+  });
+  it('длинный ролик (больше полутора минут) — не проверяем', () => {
+    const fr = Array.from({ length: 20 }, (_, k) => pan(k));
+    expect(analyzeReach(input(fr, { duration: 120 }), 'tiktok').issues.find((i) => i.kind === 'loop')).toBeUndefined();
+  });
+});

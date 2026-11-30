@@ -35,6 +35,7 @@ export type Command =
   | { kind: 'split' }
   | { kind: 'delete' }
   | { kind: 'shorts' }
+  | { kind: 'loop' }
   | { kind: 'undo' }
   | { kind: 'redo' }
   | { kind: 'help' };
@@ -104,6 +105,7 @@ export function parseOne(part: string): Command | null {
   if (/(стоп-?кадр|заморо|freeze)/.test(s)) return { kind: 'freeze' };
   if (/(удар|толч|пульс|тряхн|punch|bump)/.test(s) && /(ритм|бит|такт|beat)/.test(s)) return { kind: 'beatPunch' };
   if (/(под бит|под ритм|в ритм|в такт|по битам|to the beat|on beat)/.test(s)) return { kind: 'beats' };
+  if (/(зацикл|в цикл|бесконечн\S* (ролик|видео|цикл)|по кругу|loop)/.test(s)) return { kind: 'loop' };
   if (/(шортс|shorts|лучшие моменты|best moments)/.test(s)) return { kind: 'shorts' };
   if (/(разреж|разрез|раздели|split)/.test(s)) return { kind: 'split' };
   if (/(клип|выделен|выбран|clip|selected|selection)/.test(s) && /(удал|убер|delete|remove)/.test(s)) return { kind: 'delete' };
@@ -152,10 +154,10 @@ export function parseCommands(text: string): { cmds: Command[]; unknown: string[
 
 /** Что умеют команды словами — примеры для подсказок. Каждый пример обязан разбираться (tests/unit/commands.test.ts). */
 export const COMMAND_HELP: { group: string; examples: string[] }[] = [
-  { group: tx('Монтаж'), examples: [tx('убери паузы'), tx('убери слова-паразиты'), tx('ускорь в 2 раза'), tx('разрежь'), tx('стоп-кадр'), tx('подгони под бит'), tx('удар в ритм'), tx('нарежь шортсы'), tx('отмени')] },
+  { group: tx('Монтаж'), examples: [tx('убери паузы'), tx('убери слова-паразиты'), tx('ускорь в 2 раза'), tx('разрежь'), tx('стоп-кадр'), tx('подгони под бит'), tx('удар в ритм'), tx('зацикли'), tx('нарежь шортсы'), tx('отмени')] },
   { group: tx('Звук'), examples: [tx('музыку тише'), tx('музыку на 30%'), tx('убери музыку'), tx('голос громче'), tx('чистый голос'), tx('убери звук')] },
   { group: tx('Картинка'), examples: [tx('сделай вертикально'), tx('стабилизируй'), tx('улучши качество'), tx('чёрно-белое'), tx('сделай светлее'), tx('убери фон'), tx('скрой лица'), tx('ретушь'), tx('добавь автозум')] },
   { group: tx('Субтитры и выпуск'), examples: [tx('добавь субтитры'), tx('переведи субтитры на английский'), tx('спрячь субтитры'), tx('сделай обложку'), tx('экспорт')] },
 ];
 /** Короткий набор — чипами под строкой команды. */
-export const COMMAND_CHIPS: string[] = [tx('убери паузы'), tx('добавь субтитры'), tx('музыку тише'), tx('сделай вертикально'), tx('стабилизируй')];
+export const COMMAND_CHIPS: string[] = [tx('убери паузы'), tx('добавь субтитры'), tx('музыку тише'), tx('сделай вертикально'), tx('стабилизируй'), tx('зацикли')];
