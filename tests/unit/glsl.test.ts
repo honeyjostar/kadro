@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import list from '../../src/shared/gl/transitions.json';
 import { GL_EFFECT_SOURCES } from '../../src/shared/gl/effects';
+import { KADRO_TRANSITIONS } from '../../src/shared/gl/kadroTransitions';
 import {
   GL_RU, builtinTransitions, checkBody, effectFragment, glCategory, isGlType, paramsFromJson, parseGlsl, pluginDef, prettyName, transitionFragment,
   type GlTransitionJson,
@@ -141,5 +142,17 @@ describe('экспорт шейдеров: куски и граф', async () => 
     // наложение шейдеров — последнее перед выходом
     const lines = g.filter.split(';\n');
     expect(lines[lines.findIndex((l) => l.includes('[vout]')) - 1]).toContain("between(t\\,2\\,");
+  });
+});
+
+describe('свои переходы Kadro', () => {
+  it('«Огонь»: русское название, раздел, тело transition(uv), параметры с подписями и цвет пламени', () => {
+    const [fire] = builtinTransitions(KADRO_TRANSITIONS);
+    expect(fire.id).toBe('gl:KadroFire');
+    expect(fire.name).toBe('Огонь');
+    expect(fire.glsl).toMatch(/vec4\s+transition\s*\(\s*vec2\s+uv\s*\)/);
+    expect(fire.params.map((p) => p.name)).toEqual(['band', 'flames', 'flameColor']);
+    expect(fire.params.find((p) => p.name === 'flameColor')?.color).toBe(true);
+    expect(fire.params.find((p) => p.name === 'band')).toMatchObject({ min: 0.02, max: 0.25, label: 'Ширина раскалённой кромки' });
   });
 });

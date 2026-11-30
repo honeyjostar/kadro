@@ -6,6 +6,7 @@ import { GL_EFFECT_SOURCES } from '../shared/gl/effects';
 import { builtinTransitions, parseGlsl, pluginDef, type GlDef, type GlTransitionJson } from '../shared/gl/glsl';
 import type { PluginFile } from '../shared/ipc';
 import { glRunner } from './engine/gl';
+import { KADRO_TRANSITIONS } from '../shared/gl/kadroTransitions';
 
 /** Подписи ползунков параметров — на языке интерфейса (если перевод есть). */
 const localParams = (ps: GlDef['params']): GlDef['params'] => ps.map((p) => (p.label ? { ...p, label: tx(p.label) } : p));
@@ -28,7 +29,8 @@ let loading: Promise<void> | null = null;
 /** Каталог переходов грузится отдельным куском (≈190 КБ) — при запуске, не задерживая окно. */
 export function loadGlCatalog(): Promise<void> {
   loading ??= import('../shared/gl/transitions.json').then((m) => {
-    transitions = builtinTransitions((m.default ?? m) as unknown as GlTransitionJson[]);
+    // каталог gl-transitions + свои переходы Kadro («Огонь»)
+    transitions = builtinTransitions([...((m.default ?? m) as unknown as GlTransitionJson[]), ...KADRO_TRANSITIONS]);
     changed();
   });
   return loading;
