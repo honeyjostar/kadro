@@ -20,9 +20,9 @@ export function appImageEntry(appImage: string, icon: string): string {
     'Type=Application',
     'Name=Kadro',
     'GenericName=Video Editor',
-    'GenericName[ru]=Видеоредактор',
+    'GenericName[ru]=Видеоредактор', // i18n-data
     'Comment=Free video editor with local AI',
-    'Comment[ru]=Бесплатный видеоредактор с ИИ на компьютере',
+    'Comment[ru]=Бесплатный видеоредактор с ИИ на компьютере', // i18n-data
     `Exec=${execArg(appImage)} %F`,
     `TryExec=${appImage}`,
     `Icon=${icon}`,
@@ -30,7 +30,7 @@ export function appImageEntry(appImage: string, icon: string): string {
     'StartupNotify=true',
     'StartupWMClass=Kadro',
     'Categories=AudioVideo;Video;AudioVideoEditing;',
-    'Keywords=video;editor;captions;subtitles;shorts;монтаж;видео;субтитры;',
+    'Keywords=video;editor;captions;subtitles;shorts;монтаж;видео;субтитры;', // i18n-data
     `MimeType=${MEDIA_MIME.join(';')};`,
     '',
   ].join('\n');
