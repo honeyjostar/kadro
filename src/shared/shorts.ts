@@ -11,7 +11,7 @@ import type { MediaAsset, Project, Word } from './types';
 export interface Phrase { start: number; end: number; words: Word[]; text: string; /** конец предложения: знак или долгая пауза после */ ends: boolean }
 
 export type ShortReason = 'hook' | 'question' | 'dense' | 'emotion' | 'loud' | 'numbers' | 'action' | 'peak';
-export interface ShortMoment { start: number; end: number; score: number; hook: string; title: string; reasons: ShortReason[]; words: Word[]; /** слов в секунду и громкость к средней по видео — для «почему этот момент» */ wps?: number; loud?: number }
+export interface ShortMoment { start: number; end: number; score: number; hook: string; title: string; reasons: ShortReason[]; words: Word[]; /** слов в секунду и громкость к средней по видео — для «почему этот момент» */ wps?: number; loud?: number; /** признаки момента (порядок — SHORT_FEATURES): на них учится «вкус» */ f?: number[] }
 
 export type ShortLen = 'short' | 'mid' | 'long';
 export const SHORT_LENS: Record<ShortLen, { min: number; max: number; label: string }> = {
@@ -48,7 +48,16 @@ const norm = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L
 const QUESTION = /^(как|почему|зачем|что|чего|сколько|кто|где|когда|какой|какая|какое|какие|разве|неужели|how|why|what|who|when|where|which|is|are|do|does|can)$/;
 const HOOK = /^(никогда|всегда|секрет|главн|самы|самое|ошибк|правд|лайфхак|топ|лучш|худш|запомни|смотри|представь|представьте|внимание|стоп|важн|запрещ|шок|реальн|никто|все|каждый|never|always|secret|mistake|best|worst|truth|stop|nobody|everyone|imagine|listen)/;
 const INTENSE = /^(очень|реально|вообще|офигеть|жесть|капец|невероятн|безумн|огромн|дико|ужасн|обалде|класс|круто|вау|ого|ахах|хаха|ха|блин|amazing|crazy|insane|huge|wow|omg|literally|absolutely|incredible)/;
-const MID_START = /^(и|а|но|или|потому|поэтому|то|так|ну|and|but|or|so|because|then)$/;
+const MID_START = /^(и|а|но|или|потому|поэтому|то|так|ну|короче|типа|вот|э+|эм+|and|but|or|so|because|then|um+|uh+|well|okay)$/;
+/** Слова-паразиты: много их — кусок вялый, его пролистнут. */
+const FILLER = /^(ну|типа|короче|э+|эм+|мм+|ээм|блин|um+|uh+|uhm|erm|hmm+)$/;
+
+/** Признаки момента — из них складывается оценка (веса BASE_W) и «вкус» человека (поправки к весам). */
+export const SHORT_FEATURES = ['density', 'silence', 'hook', 'emotion', 'keys', 'numbers', 'complete', 'loud', 'length', 'filler', 'payoff'] as const;
+const BASE_W = [1.3, -1.2, 1, 0.7, 0.5, 0.25, 1, 1, 1, -1.5, 0.6];
+/** Поправка «вкуса» к весу признака — не больше этого: вкус уточняет, а не ломает нарезку. */
+export const TASTE_MAX = 0.8;
+const dot = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * (b[i] ?? 0), 0);
 
 /** Фразы: граница — пауза в речи или конец предложения. */
 export function phrasesOf(words: Word[], gap = 0.55): Phrase[] {
@@ -85,9 +94,9 @@ export function titleOf(hook: string): string {
   return (t || hook.slice(0, 40)).replace(/[.,;:…]+$/, '').toUpperCase();
 }
 
-interface ScoreCtx { loud?: (t0: number, t1: number) => number; target: number }
+interface ScoreCtx { loud?: (t0: number, t1: number) => number; target: number; /** поправки к весам признаков — «вкус» человека */ taste?: number[] }
 
-function scoreWindow(ph: Phrase[], c: ScoreCtx): { score: number; reasons: ShortReason[]; wps: number; loudRatio?: number } {
+function scoreWindow(ph: Phrase[], c: ScoreCtx): { score: number; reasons: ShortReason[]; wps: number; loudRatio?: number; f: number[] } {
   const start = ph[0].start;
   const end = ph[ph.length - 1].end;
   const dur = Math.max(0.1, end - start);
@@ -126,15 +135,22 @@ function scoreWindow(ph: Phrase[], c: ScoreCtx): { score: number; reasons: Short
   if (c.loud) { loudRatio = c.loud(start, end); loud = Math.max(-0.4, Math.min(0.5, loudRatio - 1)); if (loud > 0.15) reasons.push('loud'); }
   // длина — ближе к середине выбранного диапазона
   const lenFit = -Math.abs(dur - c.target) / c.target * 0.4;
-  const score = 1.3 * density - 1.2 * silence + hook + 0.7 * emotion + 0.5 * keys + 0.25 * Math.min(nums, 3) / 3 + complete + loud + lenFit;
-  return { score, reasons, wps, loudRatio };
+  // паразиты: «ну», «типа», «короче», «э-э»
+  const filler = words.filter((w) => FILLER.test(norm(w.text))).length / Math.max(1, words.length);
+  // развязка: шортс досматривают, если в конце — эмоция, восклицание или громче, чем в середине
+  const tail = words.filter((w) => end - w.end < 3);
+  let payoff = tail.some((w) => /!/.test(w.text) || INTENSE.test(norm(w.text))) ? 0.6 : 0;
+  if (c.loud && loudRatio !== undefined && end - start > 6) { const lt = c.loud(Math.max(start, end - 3), end); if (lt > loudRatio * 1.15) payoff += 0.4; }
+  const f = [density, silence, hook, emotion, keys, Math.min(nums, 3) / 3, complete, loud, lenFit, filler, Math.min(1, payoff)];
+  const score = dot(BASE_W, f) + (c.taste ? dot(c.taste, f) : 0);
+  return { score, reasons, wps, loudRatio, f };
 }
 
 /**
  * Лучшие моменты: окна из целых фраз длиной min…max секунд, не пересекаются. Порядок — от лучшего.
  * loud(t0, t1) — громкость куска относительно средней по видео (1 — как обычно), если известна.
  */
-export function findMoments(words: Word[], o: { min: number; max: number; count: number; loud?: (t0: number, t1: number) => number }): ShortMoment[] {
+export function findMoments(words: Word[], o: { min: number; max: number; count: number; loud?: (t0: number, t1: number) => number; taste?: number[] }): ShortMoment[] {
   const ph = phrasesOf(words);
   const target = (o.min + o.max) / 2;
   const cands: ShortMoment[] = [];
@@ -146,9 +162,9 @@ export function findMoments(words: Word[], o: { min: number; max: number; count:
       if (dur > o.max) break;
       if (dur < o.min) continue;
       const win = ph.slice(i, j + 1);
-      const { score, reasons, wps, loudRatio } = scoreWindow(win, { loud: o.loud, target });
+      const { score, reasons, wps, loudRatio, f } = scoreWindow(win, { loud: o.loud, target, taste: o.taste });
       const hook = hookOf(win);
-      cands.push({ start: win[0].start, end: win[win.length - 1].end, score, reasons, hook, title: titleOf(hook), words: win.flatMap((p) => p.words), wps: Math.round(wps * 10) / 10, ...(loudRatio !== undefined ? { loud: Math.round(loudRatio * 100) / 100 } : {}) });
+      cands.push({ start: win[0].start, end: win[win.length - 1].end, score, reasons, hook, title: titleOf(hook), words: win.flatMap((p) => p.words), wps: Math.round(wps * 10) / 10, ...(loudRatio !== undefined ? { loud: Math.round(loudRatio * 100) / 100 } : {}), f });
     }
   }
   cands.sort((a, b) => b.score - a.score);
@@ -162,6 +178,30 @@ export function findMoments(words: Word[], o: { min: number; max: number; count:
     picked.push(m);
   }
   return picked;
+}
+
+/** «Вкус»: поправки к весам признаков и сколько раз человек выбирал. */
+export interface ShortsTaste { w: number[]; n: number }
+export const NO_TASTE: ShortsTaste = { w: SHORT_FEATURES.map(() => 0), n: 0 };
+
+/**
+ * Учимся на выборе: из найденных моментов человек оставил одни и снял галку с других. Поправки к весам сдвигаются
+ * к признакам оставленных (средние признаки «взял» минус «не взял»), шаг уменьшается с опытом, каждая поправка —
+ * не больше TASTE_MAX. Всё выбрано или всё снято — сигнала нет, вкус не меняется.
+ */
+export function learnTaste(t: ShortsTaste, offered: ShortMoment[], kept: ReadonlySet<number>): ShortsTaste {
+  const withF = offered.map((m, i) => ({ f: m.f, keep: kept.has(i) })).filter((x): x is { f: number[]; keep: boolean } => !!x.f);
+  const yes = withF.filter((x) => x.keep);
+  const no = withF.filter((x) => !x.keep);
+  if (!yes.length || !no.length) return t;
+  const mean = (xs: { f: number[] }[], k: number) => xs.reduce((s, x) => s + x.f[k], 0) / xs.length;
+  const lr = 0.35 / (1 + t.n * 0.15);
+  const w = SHORT_FEATURES.map((_, k) => {
+    const prev = t.w[k] ?? 0;
+    const step = lr * (mean(yes, k) - mean(no, k));
+    return Math.max(-TASTE_MAX, Math.min(TASTE_MAX, Math.round((prev + step) * 1000) / 1000));
+  });
+  return { w, n: t.n + 1 };
 }
 
 /** Громкость по форме волны (peaks 0…1 на всю длину файла): средняя куска / средняя всего файла. */

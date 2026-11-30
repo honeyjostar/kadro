@@ -10,6 +10,7 @@ import type { MediaAsset } from '../../shared/types';
 import { cancelJob, createGameShorts, createShorts, findGameShortMoments, findShortMoments, openRecent, shortsAsset, type ShortsStage } from '../actions';
 import type { GameLayout } from '../../shared/gameClips';
 import { api, getState, useStore } from '../store';
+import { readTaste, rememberChoice, resetTaste } from '../shortsTaste';
 import { fmtDur, fmtTime, plural } from '../util';
 import { Progress, Toggle } from './controls';
 
@@ -36,6 +37,7 @@ export function ShortsDialog() {
   const [phase, setPhase] = useState<Phase>('setup');
   const [moments, setMoments] = useState<ShortMoment[]>([]);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
+  const [taste, setTaste] = useState(readTaste);
   const [files, setFiles] = useState<string[]>([]);
   const [stage, setStage] = useState<ShortsStage | null>(null);
   const stopped = useRef(false);
@@ -74,6 +76,8 @@ export function ShortsDialog() {
   const make = async () => {
     if (!src) return;
     stopped.current = false;
+    // учимся на выборе: что оставил, что снял (игры — по экшену, у них признаков речи нет)
+    if (!game) setTaste(rememberChoice(moments, chosen));
     const list = moments.filter((_, i) => chosen.has(i)).sort((a, b) => a.start - b.start);
     setStage({ label: tx('Собираю шортсы'), step: 0, steps: list.length });
     try {
@@ -171,6 +175,12 @@ export function ShortsDialog() {
               ))}
             </div>
             {!game && <Toggle label={tx('Кадр следует за человеком')} hint={tx('Дольше: Kadro ищет человека в каждом шортсе')} on={reframe} onChange={setReframe} />}
+            {!game && (
+              <p className="hint small shorts-taste" data-testid="shorts-taste">
+                {taste.n ? tx('Учтён твой вкус: выборов — {0}.', taste.n) : tx('Сними галку с неудачных — Kadro запомнит твой вкус, и в следующий раз похожие будут ниже.')}
+                {taste.n > 0 && <> <button className="link" disabled={busy} onClick={() => { resetTaste(); setTaste(readTaste()); }} data-testid="shorts-taste-reset">{tx('Сбросить')}</button></>}
+              </p>
+            )}
           </>
         )}
 

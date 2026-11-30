@@ -1,6 +1,6 @@
 // Нарезка в шортсы: поиск лучших моментов по речи и сборка вертикального проекта.
 import { describe, expect, it } from 'vitest';
-import { findMoments, loudnessFrom, phrasesOf, shortProject, titleOf } from '../../src/shared/shorts';
+import { findMoments, learnTaste, loudnessFrom, NO_TASTE, phrasesOf, shortProject, SHORT_FEATURES, TASTE_MAX, titleOf } from '../../src/shared/shorts';
 import { BLOG_STYLES } from '../../src/shared/blogCaptions';
 import { mainTrack } from '../../src/shared/timeline';
 import type { MediaAsset, MediaClip, TextClip, Word } from '../../src/shared/types';
@@ -48,7 +48,9 @@ describe('лучшие моменты', () => {
     expect(best.start).toBeGreaterThanOrEqual(119.9);
     expect(best.start).toBeLessThan(121);
     expect(best.hook.startsWith('Почему никто')).toBe(true);
-    expect(best.reasons).toEqual(expect.arrayContaining(['question', 'dense']));
+    expect(best.reasons).toContain('question');
+    // заканчивается развязкой: плотная речь или эмоции
+    expect(best.reasons.some((r) => r === 'dense' || r === 'emotion')).toBe(true);
     expect(best.title).toBe(titleOf(best.hook));
   });
   it('длина в заданных пределах, моменты не пересекаются', () => {
@@ -137,3 +139,45 @@ describe('без лимитов и с объяснением', () => {
     expect(whyOf(fake)).toBe('плотная речь — 2,6 слова в секунду, громче обычного на 32%');
   });
 });
+
+describe('нарезка: паразиты, развязка, вкус человека', () => {
+  // фраза из слов с равным темпом: 2,5 слова в секунду
+  const say = (t0: number, text: string, wps = 2.5): Word[] => text.split(' ').map((w, i) => ({ text: w, start: t0 + i / wps, end: t0 + i / wps + 0.3 }));
+  const clean = 'Сегодня покажу как монтировать ролики быстро и без лишних денег на программы для монтажа.';
+  const vague = 'Ну типа короче э монтировать ну ролики типа быстро э короче ну без денег типа э вот.';
+  it('слова-паразиты опускают момент ниже такого же чистого', () => {
+    const words = [...say(0, (clean + ' ').repeat(4).trim()), ...say(100, (vague + ' ').repeat(4).trim())];
+    const ms = findMoments(words, { min: 15, max: 35, count: 2 });
+    expect(ms[0].start).toBeLessThan(50);
+    expect(ms[0].f![SHORT_FEATURES.indexOf('filler')]).toBe(0);
+    expect(ms[1].f![SHORT_FEATURES.indexOf('filler')]).toBeGreaterThan(0.3);
+  });
+  it('концовка с развязкой (восклицание, эмоция) — выше, чем обрыв на ровном месте', () => {
+    const flat = (clean + ' ').repeat(4).trim();
+    const punch = (clean + ' ').repeat(3).trim() + ' И это реально работает, вообще невероятно!';
+    const words = [...say(0, flat), ...say(100, punch)];
+    const ms = findMoments(words, { min: 15, max: 35, count: 2 });
+    expect(ms[0].start).toBeGreaterThanOrEqual(100);
+    expect(ms[0].f![SHORT_FEATURES.indexOf('payoff')]).toBeGreaterThan(0);
+  });
+  it('вкус: человек снимает галку с моментов без цифр — в следующий раз моменты с цифрами выше', () => {
+    const f = (numbers: number, density: number) => SHORT_FEATURES.map((k) => (k === 'numbers' ? numbers : k === 'density' ? density : 0));
+    const offered = [0, 1, 2, 3].map((i) => ({ start: i * 40, end: i * 40 + 20, score: 1, hook: '', title: '', reasons: [], words: [], f: f(i % 2 ? 1 : 0, i % 2 ? 0.4 : 0.9) }));
+    let t = NO_TASTE;
+    for (let k = 0; k < 6; k++) t = learnTaste(t, offered, new Set([1, 3]));
+    expect(t.n).toBe(6);
+    expect(t.w[SHORT_FEATURES.indexOf('numbers')]).toBeGreaterThan(0.3);
+    expect(t.w[SHORT_FEATURES.indexOf('density')]).toBeLessThan(0);
+    for (const x of t.w) expect(Math.abs(x)).toBeLessThanOrEqual(TASTE_MAX);
+    // всё выбрано — сигнала нет
+    expect(learnTaste(t, offered, new Set([0, 1, 2, 3]))).toBe(t);
+    // с поправками момент с цифрами обгоняет плотный без цифр
+    const num = 'Мы долго проверяли разные варианты и вышло так: в 2025 году 3 из 5 роликов набрали 100 тысяч, а 2 по 500 тысяч.';
+    const words = [...say(0, (clean + ' ').repeat(4).trim(), 2.8), ...say(100, (num + ' ').repeat(4).trim(), 1.6)];
+    const plain = findMoments(words, { min: 15, max: 35, count: 1 })[0];
+    const tuned = findMoments(words, { min: 15, max: 35, count: 1, taste: t.w })[0];
+    expect(plain.start).toBeLessThan(50);
+    expect(tuned.start).toBeGreaterThanOrEqual(100);
+  });
+});
+

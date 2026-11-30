@@ -27,6 +27,7 @@ import { matchLut } from '../shared/colorMatch';
 import { bassBoost, dramaZoom, MEMES, slowMo, toBeContinued, type MemeId, type MemeSound } from '../shared/memes';
 import { groupCues, guessLang, langInline, splitTranslation, type LangCode } from '../shared/translate';
 import { FILTER_PRESETS } from '../shared/color';
+import { readTaste } from './shortsTaste';
 import { api, getState, takeEarlyPatches, type AutoParams } from './store';
 import { fmtDur, fmtTime, plural, uidShort } from './util';
 import { VoiceRecorder } from './recorder';
@@ -1939,7 +1940,8 @@ export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; co
   const words: Word[] = r.output.cues.flatMap((c) => c.words?.length ? c.words : [{ text: c.text, start: c.start, end: c.end }]);
   if (!words.length) { getState().toast(tx('Речь не найдена. Проверь, что у видео есть звук.')); return null; }
   const len = SHORT_LENS[o.len];
-  const ms = findMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration) });
+  const taste = readTaste();
+  const ms = findMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration), taste: taste.n ? taste.w : undefined });
   if (!ms.length) getState().toast(tx('Подходящих моментов нет: видео короче, чем нужно для шортса, или в нём мало речи.'));
   return ms;
 }

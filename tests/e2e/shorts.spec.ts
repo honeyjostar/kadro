@@ -40,10 +40,16 @@ test('длинное видео → моменты → проекты шортс
   expect(n).toBeLessThanOrEqual(3);
   await expect(win.getByTestId('shorts-item').first()).toContainText('«');
   await expect(win.getByTestId('shorts-why').first()).toContainText('Почему:');
+  // вкус: сними галку с неудачного — Kadro запомнит
+  await expect(win.getByTestId('shorts-taste')).toContainText('запомнит твой вкус');
+  const untick = n >= 2;
+  if (untick) await win.getByTestId('shorts-item').last().locator('input').uncheck();
   await win.getByTestId('shorts-make').click();
   await expect(win.getByTestId('shorts-done')).toBeVisible({ timeout: 120_000 });
+  const taste = await win.evaluate(() => JSON.parse(localStorage.getItem('kadro.shortsTaste') ?? 'null'));
+  if (untick) { expect(taste.n).toBe(1); expect(taste.w).toHaveLength(11); } else expect(taste).toBeNull();
   const files = fs.readdirSync(path.join(dir, 'talk-long')).filter((f) => f.endsWith('.kadro')).sort();
-  expect(files.length).toBe(n);
+  expect(files.length).toBe(untick ? n - 1 : n);
   const p = JSON.parse(fs.readFileSync(path.join(dir, 'talk-long', files[0]), 'utf8'));
   expect(p.settings.aspect).toBe('9:16');
   const main = p.tracks.find((t: any) => t.kind === 'main').clips[0];
