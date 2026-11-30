@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, nativeImage, shell, type BrowserWindow } from 'electron';
 import { bundledFile, dataDir } from './bins';
+import { integrateAppImage } from './linuxDesktop';
 import {
   CUSTOM_CSS_TEMPLATE, CUSTOM_README, THEME_JSON_TEMPLATE, pngToIco, shortcutPaths, themeJsonToCss, updateShortcutIcons,
   type Appearance,
@@ -60,6 +61,8 @@ export function applyWindowIcon(win: BrowserWindow | null, a: Appearance): void 
 
 /** Значок у ярлыков на рабочем столе, в «Пуске» и на панели задач (только Windows). Возвращает число изменённых. */
 export function applyShortcutIcons(a: Appearance): number {
+  // Linux, AppImage: значок ярлыка в меню приложений
+  if (process.platform === 'linux' && process.env.APPIMAGE) { integrateAppImage(iconPng(a), () => undefined); return 0; }
   if (process.platform !== 'win32') return 0;
   const paths = shortcutPaths(app.getPath('desktop'), app.getPath('appData'));
   return updateShortcutIcons(paths, iconIco(a), {

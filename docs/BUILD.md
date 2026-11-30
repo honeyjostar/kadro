@@ -136,6 +136,8 @@ xvfb-run -a node scripts/smoke-linux.mjs   # запускается ли соб�
 FFmpeg — сборка BtbN с библиотеками: `resources/bin/ffmpeg` ищет их в `resources/lib` (`$ORIGIN/../lib`).
 Внутри AppImage setuid-помощник не работает, поэтому `AppRun` запускает Kadro без песочницы Chromium только там,
 где закрыты пространства имён пользователя (Ubuntu 24.04+ с AppArmor) — иначе Electron не стартует вовсе.
+Ярлык AppImage в меню приложений Kadro кладёт сам при запуске (`~/.local/share/applications/kadro-appimage.desktop`,
+`src/main/linuxDesktop.ts`; переложили файл — путь обновится; если стоит .deb — не дублирует).
 Обновление AppImage: Kadro качает новый файл, сверяет SHA-256 по `SHA256SUMS.txt` и ставит его на место своего
 (`$APPIMAGE`), затем перезапускается. `.deb` открывает страницу релиза.
 

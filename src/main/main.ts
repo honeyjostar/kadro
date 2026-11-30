@@ -1745,6 +1745,8 @@ if (!lock) {
     const probeHw = () => { void hardwareInfo().then((h) => log('hw', JSON.stringify({ cpu: h.cpu, threads: h.threads, ram: h.ramGb, gpus: h.gpus, enc: h.encoders.map((e) => (e.ok ? e.id : `${e.id}:${e.code}${e.need ? `>=${e.need}` : ''}`)) }))); };
     void hardwareBasic().then((b) => setTimeout(probeHw, weakPc(b) ? 30000 : 3000));
     setTimeout(cleanTempOnStart, 6000); // временные файлы прошлых сеансов
+    // Linux, AppImage: ярлык в меню приложений (AppImage — просто файл, сам в меню не попадает)
+    if (process.platform === 'linux' && process.env.APPIMAGE) void import('./linuxDesktop').then(({ integrateAppImage }) => integrateAppImage(iconPng(appearance()), log));
     // свой Telegram-бот (если включён в настройках)
     void import('./tgbot').then(({ tgInit }) => tgInit({
       read: () => readSettings().tg ?? {},
