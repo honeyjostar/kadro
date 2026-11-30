@@ -34,11 +34,14 @@ export interface ReleaseInfo {
   sums: ReleaseAsset | null;
 }
 
+/** Как установлен Kadro: установщиком Windows (exe) или файлом AppImage в Linux — от этого зависит, что качать. */
+export type InstallKind = 'exe' | 'appimage';
+
 /**
  * Ответ GitHub API (releases/latest) → нужное Kadro. null — ответ не похож на релиз. Файлы — только с
  * github.com по https (allowFile — ещё и file://, для автотестов).
  */
-export function parseRelease(json: unknown, allowFile = false): ReleaseInfo | null {
+export function parseRelease(json: unknown, allowFile = false, kind: InstallKind = 'exe'): ReleaseInfo | null {
   if (!json || typeof json !== 'object') return null;
   const r = json as { tag_name?: unknown; name?: unknown; published_at?: unknown; body?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown; prerelease?: unknown };
   if (typeof r.tag_name !== 'string' || !/^v?\d+\.\d+\.\d+/.test(r.tag_name) || r.draft || r.prerelease) return null;
@@ -57,7 +60,7 @@ export function parseRelease(json: unknown, allowFile = false): ReleaseInfo | nu
     date: typeof r.published_at === 'string' && !Number.isNaN(Date.parse(r.published_at)) ? r.published_at : undefined,
     notes: typeof r.body === 'string' ? r.body.slice(0, 20_000) : '',
     page: typeof r.html_url === 'string' && r.html_url.startsWith('https://github.com/') ? r.html_url : `${RELEASES_PAGE}/tag/v${version}`,
-    setup: assets.find((a) => /^Kadro-Setup-.*\.exe$/i.test(a.name)) ?? null,
+    setup: assets.find((a) => (kind === 'appimage' ? /^Kadro.*x86_64\.AppImage$/i : /^Kadro-Setup-.*\.exe$/i).test(a.name)) ?? null,
     portable: assets.find((a) => /^Kadro-.*-portable\.zip$/i.test(a.name)) ?? null,
     sums: assets.find((a) => a.name === 'SHA256SUMS.txt') ?? null,
   };

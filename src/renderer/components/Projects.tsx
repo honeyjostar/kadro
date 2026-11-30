@@ -53,7 +53,7 @@ export function ProjectsSection({ list, busy, run, reload }: {
     if ('error' in res) toast(res.error, 'err'); else { toast(tx('Копия проекта готова'), 'ok'); reload(); }
   };
   const trash = async (r: RecentProject) => {
-    if (!confirm(tx('Удалить проект «{0}»? Файл проекта уйдёт в корзину Windows (видео и фото останутся на месте).', r.name))) return;
+    if (!confirm(tx('Удалить проект «{0}»? Файл проекта уйдёт в корзину (видео и фото останутся на месте).', r.name))) return;
     const res = await api.trashProject(r.path);
     if ('error' in res) toast(res.error, 'err'); else { toast(tx('Проект в корзине'), 'ok'); reload(); }
   };

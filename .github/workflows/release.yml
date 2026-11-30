@@ -1,7 +1,7 @@
-# Сборка установщика для Windows на серверах GitHub.
+# Сборка Kadro для Windows (установщик, zip) и Linux (AppImage, .deb) на серверах GitHub.
 # Когда запускается:
 #   • поменяли "version" в package.json и отправили в master — если релиза с этой версией ещё нет,
-#     он создаётся сам (тег vX.Y.Z), к нему прикладываются установщик и zip;
+#     он создаётся сам (тег vX.Y.Z), к нему прикладываются установщик, zip, AppImage и .deb;
 #     если релиз уже есть — у него только обновляется описание из docs/RELEASE_NOTES.md;
 #   • опубликовали релиз в интерфейсе GitHub или отправили тег vX.Y.Z — файлы прикладываются к нему;
 #   • вручную: Actions → Release → Run workflow (файлы — в артефактах сборки).
@@ -43,6 +43,9 @@ jobs:
     runs-on: ubuntu-24.04
     # с подписью сборка ждёт, пока заявки подтвердят (до двух часов каждую)
     timeout-minutes: ${{ vars.SIGNPATH_ORGANIZATION_ID && 330 || 60 }}
+    outputs:
+      skip: ${{ steps.ver.outputs.skip }}
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -224,3 +227,67 @@ jobs:
             release/Kadro-*-portable.zip
             release/Kadro-Web-Setup.exe
             release/SHA256SUMS.txt
+
+  # Linux: AppImage (любой дистрибутив, обновляется сам) и .deb (Ubuntu, Debian, Mint). Идёт после Windows — тесты
+  # там уже прошли, релиз уже создан: прикладываем файлы и дописываем их суммы в SHA256SUMS.txt.
+  linux:
+    needs: windows-installer
+    if: needs.windows-installer.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Инструменты
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip xz-utils xvfb
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Сборка кода
+        run: npm run build
+
+      - name: Electron, FFmpeg и appimagetool для Linux
+        run: |
+          EV=$(node -p "require('electron/package.json').version")
+          curl -fsSL -o electron-linux.zip "https://github.com/electron/electron/releases/download/v${EV}/electron-v${EV}-linux-x64.zip"
+          curl -fsSL -o ffmpeg-linux.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-shared-8.1.tar.xz"
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+
+      - name: AppImage и .deb
+        run: node scripts/pack-linux.mjs --electron electron-linux.zip --ffmpeg ffmpeg-linux.tar.xz --appimagetool ./appimagetool
+
+      - name: Проверка запуска
+        run: xvfb-run -a node scripts/smoke-linux.mjs
+
+      - name: Файлы в артефакты сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kadro-Linux
+          path: |
+            release/Kadro-x86_64.AppImage
+            release/Kadro-amd64.deb
+          retention-days: 14
+
+      - name: К релизу на GitHub
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.windows-installer.outputs.version) }}
+        run: |
+          cd release
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern SHA256SUMS.txt --clobber
+          # повторный запуск не дублирует строки
+          grep -v -E ' (Kadro-x86_64\.AppImage|Kadro-amd64\.deb)$' SHA256SUMS.txt > sums.tmp || true
+          sha256sum Kadro-x86_64.AppImage Kadro-amd64.deb >> sums.tmp
+          mv sums.tmp SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" Kadro-x86_64.AppImage Kadro-amd64.deb SHA256SUMS.txt --repo "${{ github.repository }}" --clobber

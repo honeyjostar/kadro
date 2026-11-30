@@ -195,7 +195,7 @@ test('тема: тёмная → светлая → как в Windows → тём
   await expect.poll(theme).toBe('light');
   await expect(win.getByTestId('theme-btn')).toContainText('Светлая');
   await win.getByTestId('theme-btn').click();
-  await expect(win.getByTestId('theme-btn')).toContainText('Как в Windows');
+  await expect(win.getByTestId('theme-btn')).toContainText(/Как в (Windows|системе)/);
   await win.getByTestId('theme-btn').click();
   await expect.poll(theme).toBe('dark');
   await win.getByTestId('theme-btn').click(); // светлая — проверим после перезапуска

@@ -15,7 +15,7 @@ import { importCapcut, newProjectAction, openDemo, openProject, templateFromFile
 import { startTour } from './Tour';
 import { api, getState, useStore } from '../store';
 import { fmtDur } from '../util';
-import { Seg, Toggle } from './controls';
+import { Seg, systemThemeLabel, Toggle } from './controls';
 import { ProjectsSection } from './Projects';
 import { HomeReel } from './HomeReel';
 
@@ -242,7 +242,7 @@ export function Home() {
         <div className="home-theme">
           <span className="hint">{tx('Тема')}</span>
           <Seg value={themePref} onChange={(v) => getState().setThemePref(v)}
-            options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: tx('Как в Windows') }]} />
+            options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: systemThemeLabel() }]} />
         </div>
         <button className="btn ghost small" onClick={() => getState().setSettingsOpen(true)} data-testid="home-settings-foot">{tx('Цвет, значок, своё оформление…')}</button>
         <span className="hint">{tx('Kadro работает без интернета и регистрации, видео сохраняется без водяных знаков.')}</span>

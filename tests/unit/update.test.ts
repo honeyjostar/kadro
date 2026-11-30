@@ -30,6 +30,18 @@ describe('обновления', () => {
     expect(parseRelease({ tag_name: 'v1.0.0', assets: [{ name: 'Kadro-Setup-1.0.0.exe', browser_download_url: 'http://github.com/x', size: 1 }] })!.setup).toBeNull();
   });
 
+  it('Linux: Kadro из AppImage качает AppImage, а не установщик Windows', () => {
+    const dl = (n: string) => `https://github.com/honeyjostar/kadro/releases/download/v1.2.0/${n}`;
+    const json = {
+      tag_name: 'v1.2.0',
+      assets: ['Kadro-Setup-1.2.0.exe', 'Kadro-x86_64.AppImage', 'Kadro-amd64.deb', 'SHA256SUMS.txt'].map((name, i) => ({ name, browser_download_url: dl(name), size: 100 + i })),
+    };
+    expect(parseRelease(json, false, 'appimage')!.setup?.name).toBe('Kadro-x86_64.AppImage');
+    expect(parseRelease(json, false, 'exe')!.setup?.name).toBe('Kadro-Setup-1.2.0.exe');
+    expect(parseRelease(json)!.setup?.name).toBe('Kadro-Setup-1.2.0.exe');
+    expect(parseRelease({ tag_name: 'v1.2.0', assets: [json.assets[0]] }, false, 'appimage')!.setup).toBeNull();
+  });
+
   it('SHA256SUMS.txt и «Что нового» без разметки', () => {
     const h = 'a'.repeat(64);
     expect([...parseSums(`${h}  Kadro-Setup-0.6.0.exe\r\n${'B'.repeat(64)} *Kadro-0.6.0-portable.zip\nмусор`)]).toEqual([

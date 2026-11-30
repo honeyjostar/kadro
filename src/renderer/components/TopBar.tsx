@@ -6,12 +6,14 @@ import { newProjectAction, openProject, packProjectAction, saveProject } from '.
 import { renameProject } from '../../shared/timeline';
 import { getState, useStore } from '../store';
 import { LogoMark } from './Home';
-import { Seg } from './controls';
+import { onWindows, Seg } from './controls';
 
 export const THEMES: Record<ThemePref, { label: string; short: string; icon: ReactNode; next: ThemePref }> = {
   dark: { label: tx('Тёмная тема'), short: tx('Тёмная'), icon: <Moon size={15} />, next: 'light' },
   light: { label: tx('Светлая тема'), short: tx('Светлая'), icon: <Sun size={15} />, next: 'system' },
-  system: { label: tx('Тема как в Windows'), short: tx('Как в Windows'), icon: <Monitor size={15} />, next: 'dark' },
+  system: onWindows()
+    ? { label: tx('Тема как в Windows'), short: tx('Как в Windows'), icon: <Monitor size={15} />, next: 'dark' }
+    : { label: tx('Тема как в системе'), short: tx('Как в системе'), icon: <Monitor size={15} />, next: 'dark' },
 };
 
 export function TopBar() {
@@ -41,7 +43,7 @@ export function TopBar() {
           options={[{ value: 'simple', label: tx('Простой') }, { value: 'pro', label: tx('Про') }]} />
       </div>
       <button className="btn ghost small search-btn" title={tx('Поиск по всему: эффекты, переходы, фильтры, команды (Ctrl+K)')} onClick={() => getState().setSearchOpen(true)} data-testid="topbar-search"><Search size={14} />{tx('Поиск')}<kbd>Ctrl+K</kbd></button>
-      <button className="btn ghost small" title={tx('{0}. Нажми, чтобы переключить: тёмная → светлая → как в Windows', th.label)}
+      <button className="btn ghost small" title={onWindows() ? tx('{0}. Нажми, чтобы переключить: тёмная → светлая → как в Windows', th.label) : tx('{0}. Нажми, чтобы переключить: тёмная → светлая → как в системе', th.label)}
         onClick={() => setThemePref(th.next)} data-testid="theme-btn">{th.icon}<span className="tb-label">{th.short}</span></button>
       <button className="icon-btn" title={tx('Настройки: тема, цвет акцента, значок программы, размер интерфейса, своё оформление')} onClick={() => getState().setSettingsOpen(true)} data-testid="topbar-settings"><Settings size={16} /></button>
       <button className={`icon-btn ${monOpen ? 'on' : ''}`} title={tx('Нагрузка ПК: процессор, память, видеокарта и температуры — и что из дел Kadro грузит сильнее')} onClick={() => getState().setMonOpen(!monOpen)} data-testid="topbar-sysmon" aria-pressed={monOpen}><Activity size={16} /></button>

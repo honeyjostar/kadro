@@ -12,7 +12,7 @@ import type { AspectKey } from '../../shared/types';
 import { ASPECTS } from '../../shared/defaults';
 import { ensureModel, ensureVoice } from '../actions';
 import { api, getState, useStore } from '../store';
-import { Seg } from './controls';
+import { onWindows, Seg, systemThemeLabel } from './controls';
 import { LogoMark } from './Home';
 import { HardwareSection } from './Settings';
 import { formatFor, SURVEY_COUNTER, surveyHits, type About, type EditKind, type Source } from '../../shared/survey';
@@ -105,7 +105,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         {page === 'lang' && (
           <>
             <h3>{BOTH.title}</h3>
-            <p className="hint">{tx('Бесплатный видеоредактор для Windows: без подписок, водяных знаков и регистрации.')}</p>
+            <p className="hint">{onWindows() ? tx('Бесплатный видеоредактор для Windows: без подписок, водяных знаков и регистрации.') : tx('Бесплатный видеоредактор для Linux: без подписок, водяных знаков и регистрации.')}</p>
             <div className="section-title">{BOTH.pick}</div>
             <div className="welcome-langs">
               {LANGS_UI.map((l) => (
@@ -119,7 +119,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             <div className="section-title">{tx('Тема')}</div>
             <div data-testid="welcome-theme">
               <Seg value={themePref} onChange={(v) => getState().setThemePref(v)}
-                options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: tx('Как в Windows') }]} />
+                options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: systemThemeLabel() }]} />
             </div>
           </>
         )}

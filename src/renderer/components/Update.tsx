@@ -6,7 +6,7 @@ import { ArrowUpCircle, ExternalLink, PartyPopper, RefreshCw, Sparkles, X } from
 import { useEffect, useState } from 'react';
 import { RELEASES_PAGE, notesLines, releaseDate, releaseTheme, type UpdateState } from '../../shared/update';
 import { api, getState, useStore } from '../store';
-import { Progress, Toggle } from './controls';
+import { onWindows, Progress, Toggle } from './controls';
 
 const mb = (n?: number) => (n ? tx('{0} МБ', Math.round(n / 1e6)) : '');
 const releasePage = (v: string) => `${RELEASES_PAGE}/tag/v${v}`;
@@ -53,7 +53,8 @@ export function UpdateCard() {
         {u.phase !== 'downloading' && u.phase !== 'installing' && <button className="icon-btn" title={tx('Позже')} onClick={() => setHidden(key)} data-testid="update-later"><X size={15} /></button>}</div>
       {themeOf(u) && <p className="update-theme" data-testid="update-theme">{themeOf(u)}</p>}
       {u.phase === 'available' && <p>{u.portable
-        ? tx('У тебя переносная версия — скачай новую со страницы релиза и распакуй поверх. Проекты и настройки сохранятся.')
+        ? onWindows() ? tx('У тебя переносная версия — скачай новую со страницы релиза и распакуй поверх. Проекты и настройки сохранятся.')
+          : tx('Скачай новую версию со страницы релиза и поставь её. Проекты и настройки сохранятся.')
         : tx('Обновление {0}. Проекты и настройки сохранятся.', mb(u.size))}</p>}
       {u.phase === 'downloading' && <>
         <p>{txj('Скачиваю… {0}%{1}', Math.round((u.progress ?? 0) * 100), u.size ? tx(' из {0}', mb(u.size)) : '')}</p>
@@ -124,7 +125,7 @@ export function UpdateSection() {
   return (
     <section className="settings-sec" data-testid="updates">
       <b><ArrowUpCircle size={14} />{tx('Обновления')}</b>
-      <p className="hint">{txj('Сейчас — {0}{1}. ', kadroOf(u), u.portable ? tx(', переносная версия') : '')}<span data-testid="update-status">{status}</span></p>
+      <p className="hint">{txj('Сейчас — {0}{1}. ', kadroOf(u), u.portable && onWindows() ? tx(', переносная версия') : '')}<span data-testid="update-status">{status}</span></p>
       <p className="faint small" data-testid="update-version">{tx('Версия {0} — для отчёта об ошибке', u.current)}</p>
       <Toggle label={tx('Проверять обновления при запуске')} hint={tx('Kadro раз в несколько часов спрашивает GitHub, нет ли новой версии. Сам ничего не ставит без твоего «Обновить».')}
         on={u.autoCheck} onChange={(v) => void api.setAutoUpdate(v)} testId="update-auto" />

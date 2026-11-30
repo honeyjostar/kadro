@@ -93,7 +93,11 @@ export function KeyButton({ state, onClick, testId }: { state: 'none' | 'animate
  *  шрифты Windows — внизу; поставить новый — кнопкой или перетащив файл в окно. */
 type PickCat = FontCat | 'all' | 'mine' | 'system' | 'fav';
 const BUILTIN_NAMES = new Set(FONTS.map((f) => f.family.toLowerCase()));
-export const systemFontsLabel = () => (navigator.userAgent.includes('Windows') ? tx('Шрифты Windows') : tx('Шрифты системы'));
+/** Kadro запущен в Windows (иначе — Linux): подписи «как в Windows» / «как в системе». */
+export const onWindows = () => navigator.userAgent.includes('Windows');
+export const systemFontsLabel = () => (onWindows() ? tx('Шрифты Windows') : tx('Шрифты системы'));
+/** Третий вариант темы: «Как в Windows» в Windows, «Как в системе» в Linux. */
+export const systemThemeLabel = () => (onWindows() ? tx('Как в Windows') : tx('Как в системе'));
 
 export function FontPicker({ value, onChange, testId }: { value: string; onChange: (family: string) => void; testId?: string }) {
   const [open, setOpen] = useState(false);

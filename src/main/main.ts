@@ -142,7 +142,7 @@ function applyTheme(pref: ThemePref): void {
   const c = chromeColors();
   if (win && !win.isDestroyed()) {
     win.setBackgroundColor(c.bg);
-    if (process.platform === 'win32') { try { win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: 40 }); } catch { /* старая система */ } }
+    if (process.platform !== 'darwin') { try { win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: 40 }); } catch { /* старая система */ } }
   }
 }
 
@@ -157,7 +157,8 @@ function createWindow(): void {
     title: 'Kadro',
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-    titleBarOverlay: process.platform === 'win32' ? { color: colors.bg, symbolColor: colors.symbol, height: 40 } : false,
+    // кнопки «свернуть / развернуть / закрыть» рисует сам Electron поверх нашей шапки — в Windows и в Linux
+    titleBarOverlay: process.platform !== 'darwin' ? { color: colors.bg, symbolColor: colors.symbol, height: 40 } : false,
     icon: iconPng(appearance()),
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),

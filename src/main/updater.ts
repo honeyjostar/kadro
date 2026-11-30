@@ -1,8 +1,9 @@
 // Автообновление: раз в несколько часов при запуске (и по кнопке в настройках) спрашиваем GitHub, нет ли
 // версии новее. Есть — окно показывает «Вышла X — Обновить». Установленный Kadro скачивает установщик,
 // сверяет SHA-256 из SHA256SUMS.txt релиза и запускает его с /UPDATE (без лишних вопросов: только полоска
-// установки), сам закрывается — установщик заменяет файлы и открывает новый Kadro. Переносная версия (zip)
-// сама себя не меняет — открываем страницу релиза.
+// установки), сам закрывается — установщик заменяет файлы и открывает новый Kadro. В Linux Kadro из AppImage
+// скачивает новый AppImage, сверяет сумму, ставит его на место своего файла и перезапускается. Переносная
+// версия (zip) и .deb сами себя не меняют — открываем страницу релиза.
 import { tx } from '../shared/i18n';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, net, shell } from 'electron';
-import { RELEASES_API, compareVersions, parseRelease, parseSums, type ReleaseInfo, type UpdateState } from '../shared/update';
+import { RELEASES_API, compareVersions, parseRelease, parseSums, type InstallKind, type ReleaseInfo, type UpdateState } from '../shared/update';
 import { cacheDir, dataDir } from './bins';
 
 interface Saved { autoCheck?: boolean; lastCheck?: number; lastVersion?: string }
@@ -24,9 +25,14 @@ const save = (patch: Saved) => { try { fs.writeFileSync(file(), JSON.stringify({
 
 const testMode = () => !!process.env.KADRO_UPDATE_URL;
 const apiUrl = () => process.env.KADRO_UPDATE_URL || RELEASES_API;
-/** Установлен через установщик (рядом лежит деинсталлятор) — значит, умеем обновиться сами. */
+/** Запущен из AppImage (его путь даёт сам AppImage) — обновляемся, заменяя этот файл. */
+const appImage = (): string | null => (process.platform === 'linux' && process.env.APPIMAGE ? process.env.APPIMAGE : null);
+const kind = (): InstallKind => (appImage() ? 'appimage' : 'exe');
+const writableDir = (f: string) => { try { fs.accessSync(path.dirname(f), fs.constants.W_OK); return true; } catch { return false; } };
+/** Установлен через установщик (рядом лежит деинсталлятор) или это AppImage в папке, куда можно писать — значит, умеем обновиться сами. */
 const installed = () => process.env.KADRO_UPDATE_INSTALLED === '1'
-  || (process.platform === 'win32' && fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall Kadro.exe')));
+  || (process.platform === 'win32' && fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall Kadro.exe')))
+  || (!!appImage() && writableDir(appImage()!));
 
 let state: UpdateState;
 let release: ReleaseInfo | null = null;
@@ -76,7 +82,7 @@ export async function check(manual: boolean): Promise<UpdateState> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20_000);
   try {
-    const rel = parseRelease(JSON.parse(await getText(apiUrl(), ctl.signal)), testMode());
+    const rel = parseRelease(JSON.parse(await getText(apiUrl(), ctl.signal)), testMode(), kind());
     if (!rel) throw new Error(tx('Не удалось понять ответ GitHub'));
     release = rel;
     const now = Date.now();
@@ -160,6 +166,8 @@ export function cancelDownload(): void { abort?.abort(); }
 /** Запустить установщик и закрыть Kadro (черновик сохраняется при закрытии окна). */
 export function install(): UpdateState {
   if (!ready || !fs.existsSync(ready)) return set({ phase: 'error', error: tx('Установщик не найден — скачай заново') });
+  const target = appImage();
+  if (target) return installAppImage(target, ready);
   set({ phase: 'installing' });
   log('update: run installer', ready);
   if (process.env.KADRO_UPDATE_NO_RUN) return state;
@@ -167,6 +175,31 @@ export function install(): UpdateState {
   // установщик запустился — закрываемся (он ждёт, пока файлы Kadro освободятся); не запустился — говорим
   child.once('spawn', () => { child.unref(); setTimeout(() => app.quit(), 400); });
   child.once('error', (e) => { log('update: installer failed', e); set({ phase: 'error', error: tx('Установщик не запустился: {0}', e.message) }); });
+  return state;
+}
+
+/**
+ * AppImage: новый файл ставим на место старого (переименование в той же папке — запущенный Kadro дорабатывает из
+ * уже открытого образа), и Kadro перезапускается уже новым. Путь к файлу не меняется — ярлыки продолжают работать.
+ */
+function installAppImage(target: string, file: string): UpdateState {
+  set({ phase: 'installing' });
+  const tmp = `${target}.update`;
+  try {
+    fs.copyFileSync(file, tmp);
+    fs.chmodSync(tmp, 0o755);
+    fs.renameSync(tmp, target);
+    fs.rmSync(file, { force: true });
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    log('update: appimage replace failed', e);
+    return set({ phase: 'error', error: tx('Не удалось заменить файл Kadro: {0}', e instanceof Error ? e.message : String(e)) });
+  }
+  ready = null;
+  log('update: appimage replaced', target);
+  if (process.env.KADRO_UPDATE_NO_RUN) return state;
+  app.relaunch({ execPath: target, args: [] });
+  setTimeout(() => app.quit(), 300);
   return state;
 }
 

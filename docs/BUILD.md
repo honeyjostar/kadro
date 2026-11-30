@@ -115,7 +115,34 @@ FFmpeg — стабильная ветка 8.1, а не `master`: в сборк�
 Скрипт сам подкладывает Windows-версии нативных модулей (sherpa-onnx, ONNX Runtime), FFmpeg, встроенные модели, значок и лицензии.
 Оформление установщика — картинки `resources/installer/wizard.bmp` (боковая панель) и `header.bmp` (шапка); их рисует `node scripts/make-installer-art.mjs` (HTML со шрифтами Kadro → снимок в 2× → BMP).
 
-### Выпуск новой версии
+## Kadro для Linux
+
+AppImage (запускается на любом дистрибутиве и обновляется сам) и `.deb` (Ubuntu, Debian, Mint, Pop!_OS — с
+настоящей песочницей Chromium через setuid-помощника `chrome-sandbox`, как у Chrome и VS Code):
+
+```bash
+sudo apt-get install -y unzip xz-utils
+npm ci && npm run build
+EV=$(node -p "require('electron/package.json').version")
+curl -fL -o electron-linux.zip "https://github.com/electron/electron/releases/download/v${EV}/electron-v${EV}-linux-x64.zip"
+curl -fL -o ffmpeg-linux.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-shared-8.1.tar.xz"
+curl -fL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage" && chmod +x appimagetool
+node scripts/pack-linux.mjs --electron electron-linux.zip --ffmpeg ffmpeg-linux.tar.xz --appimagetool ./appimagetool
+xvfb-run -a node scripts/smoke-linux.mjs   # запускается ли собранная программа
+```
+
+Результат — `release/Kadro-x86_64.AppImage` и `release/Kadro-amd64.deb` (около 450 МБ каждый) и папка `release/linux-unpacked`.
+Имена без номера версии, поэтому ссылка `releases/latest/download/Kadro-x86_64.AppImage` всегда ведёт на последний выпуск.
+FFmpeg — сборка BtbN с библиотеками: `resources/bin/ffmpeg` ищет их в `resources/lib` (`$ORIGIN/../lib`).
+Внутри AppImage setuid-помощник не работает, поэтому `AppRun` запускает Kadro без песочницы Chromium только там,
+где закрыты пространства имён пользователя (Ubuntu 24.04+ с AppArmor) — иначе Electron не стартует вовсе.
+Обновление AppImage: Kadro качает новый файл, сверяет SHA-256 по `SHA256SUMS.txt` и ставит его на место своего
+(`$APPIMAGE`), затем перезапускается. `.deb` открывает страницу релиза.
+
+В релизе Linux-файлы собирает задача `linux` в `.github/workflows/release.yml` — после Windows-сборки (тесты уже прошли,
+релиз уже создан): прикладывает AppImage и `.deb` и дописывает их суммы в `SHA256SUMS.txt`.
+
+## Выпуск новой версии
 
 1. Поменяй `version` в `package.json`, опиши изменения в `docs/RELEASE_NOTES.md` и обнови номер версии и размеры в прямых ссылках на скачивание (начало `README.md` и раздел «Установка», начало `docs/RELEASE_NOTES.md`).
 2. Закоммить и отправь в `master`: `git commit -am "Версия 0.4.0" && git push`.

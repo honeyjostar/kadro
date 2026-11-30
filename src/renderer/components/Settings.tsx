@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { ACCENTS, APP_ICONS, UI_SCALES, type Appearance } from '../../shared/appearance';
 import { collectPaths, fmtBytes, type CacheInfo } from '../../shared/cache';
 import { api, getState, useStore } from '../store';
-import { Progress, Seg, Toggle } from './controls';
+import { Progress, Seg, systemThemeLabel, Toggle } from './controls';
 import { DUCK_LEVELS, duckNow, setDuck, type DuckSettings } from '../../shared/duck';
 import { startTour } from './Tour';
 import { LogoMark } from './Home';
@@ -68,7 +68,7 @@ export function SettingsDialog() {
         <section className="settings-sec">
           <b>{tx('Тема')}</b>
           <Seg value={themePref} onChange={(v) => getState().setThemePref(v)}
-            options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: tx('Как в Windows') }]} />
+            options={[{ value: 'dark', label: tx('Тёмная') }, { value: 'light', label: tx('Светлая') }, { value: 'system', label: systemThemeLabel() }]} />
         </section>
 
         <section className="settings-sec" data-testid="format-pref">

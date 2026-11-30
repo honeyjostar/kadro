@@ -17,8 +17,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package
 const url = (f: string) => pathToFileURL(path.join(fx, f)).href;
 
 /** Ненастоящий релиз: установщик из случайных байт и суммы (bad — неверная сумма). */
-function release(version: string, opts: { bad?: boolean; sums?: boolean } = {}): string {
-  const setup = `Kadro-Setup-${version}.exe`;
+function release(version: string, opts: { bad?: boolean; sums?: boolean; appimage?: boolean } = {}): string {
+  const setup = opts.appimage ? 'Kadro-x86_64.AppImage' : `Kadro-Setup-${version}.exe`;
   const bytes = createHash('sha256').update(version).digest();
   const body = Buffer.alloc(3 * 1024 * 1024);
   for (let i = 0; i < body.length; i++) body[i] = bytes[i % 32] ^ (i & 255);
@@ -100,9 +100,11 @@ test('переносная версия — «Скачать» открывае�
   await setEnv({ KADRO_UPDATE_URL: release('99.0.2'), KADRO_UPDATE_INSTALLED: null });
   await store(win, 'setSettingsOpen', true);
   await win.getByTestId('update-check').click();
-  await expect(win.getByTestId('updates')).toContainText('переносная версия');
+  // в Windows это zip-версия; в Linux — .deb или AppImage в папке только для чтения: «скачай со страницы релиза»
+  if (process.platform === 'win32') await expect(win.getByTestId('updates')).toContainText('переносная версия');
+  else await expect(win.getByTestId('updates')).not.toContainText('переносная версия');
   await win.keyboard.press('Escape');
-  await expect(card()).toContainText('У тебя переносная версия');
+  await expect(card()).toContainText(process.platform === 'win32' ? 'У тебя переносная версия' : 'Скачай новую версию со страницы релиза');
   await card().getByTestId('update-go').click();
   await expect(card()).toHaveAttribute('data-phase', 'available'); // ничего не качали
   await setEnv({ KADRO_UPDATE_URL: release(pkg.version) });
@@ -112,6 +114,27 @@ test('переносная версия — «Скачать» открывае�
   await expect(win.getByTestId('update-version')).toContainText(pkg.version);
   await win.keyboard.press('Escape');
   await expect(card()).toHaveCount(0);
+});
+
+test('Linux, AppImage: качает новый AppImage, сверяет сумму и ставит на место своего файла', async () => {
+  test.skip(process.platform !== 'linux', 'AppImage — только в Linux');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kadro-appimage-'));
+  const target = path.join(dir, 'Kadro-x86_64.AppImage');
+  fs.writeFileSync(target, 'старый Kadro');
+  await setEnv({ KADRO_UPDATE_URL: release('99.0.3', { appimage: true }), KADRO_UPDATE_INSTALLED: null, KADRO_UPDATE_NO_RUN: '1', APPIMAGE: target });
+  await store(win, 'setSettingsOpen', true);
+  await win.getByTestId('update-check').click();
+  await expect(win.getByTestId('updates')).not.toContainText('переносная версия');
+  await win.keyboard.press('Escape');
+  await expect(card()).toContainText('Обновление 3 МБ');
+  await card().getByTestId('update-go').click();
+  await expect(card()).toHaveAttribute('data-phase', 'ready', { timeout: 60_000 });
+  await card().getByTestId('update-install').click();
+  await expect.poll(() => fs.readFileSync(path.join(data, 'kadro.log'), 'utf8')).toContain('update: appimage replaced');
+  expect(fs.readFileSync(target).equals(fs.readFileSync(path.join(fx, 'Kadro-x86_64.AppImage')))).toBe(true);
+  expect(fs.statSync(target).mode & 0o111).not.toBe(0);
+  expect(fs.readdirSync(dir)).toEqual(['Kadro-x86_64.AppImage']); // временный .update не остался
+  await setEnv({ APPIMAGE: null, KADRO_UPDATE_NO_RUN: '1' });
 });
 
 test('GitHub не отвечает — понятная ошибка в настройках; выключить проверку при запуске', async () => {
