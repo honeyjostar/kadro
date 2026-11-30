@@ -28,6 +28,7 @@ import { bassBoost, dramaZoom, MEMES, slowMo, toBeContinued, type MemeId, type M
 import { groupCues, guessLang, langInline, splitTranslation, type LangCode } from '../shared/translate';
 import { FILTER_PRESETS } from '../shared/color';
 import { readTaste } from './shortsTaste';
+import { applyBlogStyle, BLOG_STYLES } from '../shared/blogCaptions';
 import { api, getState, takeEarlyPatches, type AutoParams } from './store';
 import { fmtDur, fmtTime, plural, uidShort } from './util';
 import { VoiceRecorder } from './recorder';
@@ -2557,8 +2558,11 @@ const cmdVideo = (withSound = false): MediaClip[] => {
 };
 
 /** Выполнить команды словами («убери паузы, музыку тише»). Что сделано — подписи для подсказки. */
-export async function runCommands(text: string): Promise<{ done: string[]; unknown: string[] }> {
-  const { cmds, unknown } = parseCommands(text);
+export async function runCommands(text: string, opts: { skip?: Command['kind'][] } = {}): Promise<{ done: string[]; unknown: string[] }> {
+  const parsed = parseCommands(text);
+  // из Telegram: без того, что требует человека у экрана (выделение, окна) — экспорт бот делает сам
+  const cmds = parsed.cmds.filter((c) => !opts.skip?.includes(c.kind));
+  const { unknown } = parsed;
   const done: string[] = [];
   const s = () => getState();
   // экспорт и обложка — после всего остального
@@ -2582,7 +2586,13 @@ export async function runCommands(text: string): Promise<{ done: string[]; unkno
       case 'captions': {
         if (s().project.tracks.some(isCaptionTrack)) s().commit((p) => ({ ...p, tracks: p.tracks.map((t) => (isCaptionTrack(t) ? { ...t, hidden: false } : t)) }));
         else if (!(await makeCaptions('multi', false))) break;
-        done.push(tx('субтитры'));
+        // «субтитры как у Хормози» — сразу в этом стиле
+        const blog = c.style ? BLOG_STYLES.find((b) => b.id === c.style) : undefined;
+        if (blog) {
+          const vertical = s().project.settings.height > s().project.settings.width;
+          s().commit((p) => applyBlogStyle(p, blog, vertical));
+          done.push(tx('субтитры «{0}»', blog.label));
+        } else done.push(tx('субтитры'));
         break;
       }
       case 'noCaptions':

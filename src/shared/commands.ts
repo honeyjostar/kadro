@@ -7,7 +7,7 @@ import type { AspectKey } from './types';
 export type Command =
   | { kind: 'pauses' }
   | { kind: 'fillers' }
-  | { kind: 'captions' }
+  | { kind: 'captions'; style?: string }
   | { kind: 'noCaptions' }
   | { kind: 'music'; factor: number }
   | { kind: 'voice'; factor: number }
@@ -76,7 +76,11 @@ export function parseOne(part: string): Command | null {
   if (/(паузы?|тишин|pause|silence)/.test(s) && /(убер|удал|выреж|вырез|убра|без|remove|cut)/.test(s)) return { kind: 'pauses' };
   if (/(паразит|э-?э|мычан|заминк|filler)/.test(s)) return { kind: 'fillers' };
   if (/(лиц[оаы]?(?![а-я])|лица|faces?)/.test(s) && /(скр|размо|размы|замаж|замаз|спряч|спрят|закр|blur|hide)/.test(s)) return { kind: 'hideFaces' };
-  if (/(субтитр|caption|subtitle)/.test(s)) return /(убер|удал|без|спрят|спряч|выключ|remove|hide)/.test(s) ? { kind: 'noCaptions' } : { kind: 'captions' };
+  if (/(субтитр|caption|subtitle)/.test(s)) {
+    if (/(убер|удал|без|спрят|спряч|выключ|remove|hide)/.test(s)) return { kind: 'noCaptions' };
+    const style = captionStyleIn(s);
+    return style ? { kind: 'captions', style } : { kind: 'captions' };
+  }
   // «музыку на 30%», «громкость голоса 150%»
   const pct = /(\d{1,3})\s*(?:%|процент)/.exec(s);
   if (pct && /(музык|голос|речь|звук|громкост|music|voice|volume)/.test(s)) {
@@ -119,15 +123,29 @@ export function parseOne(part: string): Command | null {
   return null;
 }
 
+/** Стиль субтитров «как у блогеров» по названию во фразе: «как у Хормози», «MrBeast», «караоке», «неон», «по слову». */
+export function captionStyleIn(s: string): string | undefined {
+  if (/(хормоз|hormozi)/.test(s)) return 'hormozi';
+  if (/(бист|beast)/.test(s)) return 'beast';
+  if (/(караок|karaoke)/.test(s)) return 'karaoke';
+  if (/(неон|neon)/.test(s)) return 'neonblog';
+  if (/(по слову|по одному слову|one word|word by word)/.test(s)) return 'word';
+  return undefined;
+}
+
+/** Фраза → куски («убери паузы», «сделай субтитры») и команда каждого (null — не поняли). */
+export function commandParts(text: string): { part: string; cmd: Command | null }[] {
+  const parts = text.split(/[,.;!?\n]+|\s+(?:и|а потом|потом|затем|then|and)\s+/i).map((x) => x.trim()).filter(Boolean); // i18n-data
+  return parts.map((part) => ({ part, cmd: parseOne(part) }));
+}
+
 /** Вся фраза → команды по порядку и куски, которые не поняли. */
 export function parseCommands(text: string): { cmds: Command[]; unknown: string[] } {
-  const parts = text.split(/[,.;!\n]+|\s+(?:и|а потом|потом|затем|then|and)\s+/i).map((x) => x.trim()).filter(Boolean); // i18n-data
   const cmds: Command[] = [];
   const unknown: string[] = [];
-  for (const p of parts) {
-    const c = parseOne(p);
-    if (c) cmds.push(c);
-    else unknown.push(p);
+  for (const { part, cmd } of commandParts(text)) {
+    if (cmd) cmds.push(cmd);
+    else unknown.push(part);
   }
   return { cmds, unknown };
 }

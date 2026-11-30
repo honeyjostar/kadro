@@ -3,6 +3,7 @@
 // Здесь — то, что не зависит от сети: код привязки, разбор сообщений, тексты ответов.
 import { tx } from './i18n';
 import type { ReachReport } from './reach';
+import { commandParts } from './commands';
 
 /** Что видно в настройках. */
 export interface TgState {
@@ -19,9 +20,9 @@ export interface TgState {
   error: string | null;
 }
 
-/** Что сделать с присланными видео. */
-export type TgTaskKind = 'auto' | 'subs' | 'shorts' | 'reach';
-export interface TgTask { id: string; kind: Exclude<TgTaskKind, 'reach'>; files: string[]; out: string }
+/** Что сделать с присланными видео. cmd — команды словами (подпись к видео, текст или голосовое). */
+export type TgTaskKind = 'auto' | 'subs' | 'shorts' | 'reach' | 'cmd';
+export interface TgTask { id: string; kind: Exclude<TgTaskKind, 'reach'>; files: string[]; out: string; /** cmd: что сказали */ text?: string }
 /** file — один ролик; files — несколько (шортсы) */
 export interface TgResult { file?: string; files?: string[]; error?: string; note?: string }
 
@@ -62,7 +63,33 @@ export function taskKeyboard(n: number): { inline_keyboard: { text: string; call
   };
 }
 
-export const tgHelp = () => tx('Пришли одно или несколько видео — обычным сообщением, не файлом (так Telegram их сожмёт, и бот сможет скачать: до 20 МБ). Потом выбери, что сделать: авто-ролик, субтитры, шортсы или проверку охватов. Kadro сделает всё на твоём компьютере и пришлёт результат сюда. Компьютер должен быть включён, а Kadro — открыт (можно свернуть к часам).');
+export const tgHelp = () => tx('Пришли одно или несколько видео — обычным сообщением, не файлом (так Telegram их сожмёт, и бот сможет скачать: до 20 МБ). Потом выбери, что сделать: авто-ролик, субтитры, шортсы или проверку охватов. Kadro сделает всё на твоём компьютере и пришлёт результат сюда. Компьютер должен быть включён, а Kadro — открыт (можно свернуть к часам).') + '\n\n' + tx('Или просто скажи, что сделать, — голосовым, подписью к видео или текстом: {0}.', CMD_EXAMPLES());
+
+/** Примеры команд для бота. */
+export const CMD_EXAMPLES = () => tx('«убери паузы и сделай субтитры», «музыку тише», «стабилизируй», «сделай вертикально», «нарежь шортсы»');
+/** Эти команды бот не выполняет: им нужен человек у экрана (выделение, курсор) или их бот и так делает сам. */
+const BOT_SKIP = new Set(['help', 'undo', 'redo', 'export', 'cover', 'split', 'delete', 'freeze']);
+/**
+ * Что из сказанного бот сделает: понятые куски фразы по порядку и куда их отправить — шортсы отдельной задачей,
+ * остальное — монтажом одного ролика. Ничего не поняли — kind null.
+ */
+export function botCommands(text: string): { kind: 'cmd' | 'shorts' | null; said: string[]; unknown: string[] } {
+  const parts = commandParts(text);
+  const ok = parts.filter((x) => x.cmd && !BOT_SKIP.has(x.cmd.kind));
+  const unknown = parts.filter((x) => !x.cmd).map((x) => x.part);
+  if (!ok.length) return { kind: null, said: [], unknown };
+  return { kind: ok.some((x) => x.cmd?.kind === 'shorts') ? 'shorts' : 'cmd', said: ok.map((x) => x.part), unknown };
+}
+
+/** Голосовое (или звуковой файл) из сообщения. */
+export function voiceOf(msg: Record<string, unknown>): { id: string; size: number; name: string } | null {
+  const v = (msg.voice ?? null) as TgFileRef | null;
+  const a = msg.audio as TgFileRef | undefined;
+  const f = v ?? (a && /^audio\//.test(a.mime_type ?? '') ? a : null);
+  if (!f?.file_id) return null;
+  const ext = v ? '.ogg' : (f.file_name?.match(/\.[a-z0-9]+$/i)?.[0] ?? '.mp3').toLowerCase();
+  return { id: f.file_id, size: f.file_size ?? 0, name: `voice${ext}` };
+}
 
 /** Короткий отчёт «Проверки охватов» для чата. */
 export function reachText(r: ReachReport): string {

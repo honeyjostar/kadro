@@ -210,6 +210,19 @@ export function talkVideo(): string {
       '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', f]);
   });
 }
+/** Голосовое для Telegram (ogg/opus) — фраза голосом «Ирина». */
+export function voiceNote(name: string, text: string): string {
+  return media(name, (f) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const sherpa = require('sherpa-onnx-node');
+    const m = `${MODELS}/vits-piper-ru_RU-irina-medium`;
+    const tts = new sherpa.OfflineTts({ model: { vits: { model: `${m}/ru_RU-irina-medium.onnx`, tokens: `${m}/tokens.txt`, dataDir: `${m}/espeak-ng-data` }, numThreads: 2 } });
+    const a = tts.generate({ text, sid: 0, speed: 0.95 });
+    const wav = f + '.wav';
+    sherpa.writeWave(wav, { samples: a.samples, sampleRate: tts.sampleRate });
+    ff(['-i', wav, '-af', 'apad=pad_dur=0.6', '-c:a', 'libopus', '-b:a', '32k', f]);
+  });
+}
 export function personVideo(): string | null {
   const img = [process.env.KADRO_TEST_PERSON, '/tmp/kadro-tests/ai/girl1.jpg', '/tmp/asr/girl1.jpg'].find((p): p is string => !!p && fs.existsSync(p));
   if (!img) return null;

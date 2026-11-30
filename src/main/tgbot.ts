@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeStorage } from 'electron';
 import { tx } from '../shared/i18n';
-import { isPairing, makeCode, taskKeyboard, tgHelp, TG_DOWNLOAD_MAX, TG_UPLOAD_MAX, videoOf, type TgResult, type TgState, type TgTask, type TgTaskKind } from '../shared/tgbot';
+import { botCommands, CMD_EXAMPLES, isPairing, makeCode, taskKeyboard, tgHelp, TG_DOWNLOAD_MAX, TG_UPLOAD_MAX, videoOf, voiceOf, type TgResult, type TgState, type TgTask, type TgTaskKind } from '../shared/tgbot';
 
 export interface TgConf { token?: string; on?: boolean; owner?: number; ownerName?: string; code?: string; bot?: string }
 export interface TgDeps {
@@ -16,6 +16,8 @@ export interface TgDeps {
   task(t: TgTask): void;
   /** проверка охватов файла → текст для чата */
   reach(file: string): Promise<string>;
+  /** голосовое → текст (распознавание речи на этом компьютере) */
+  transcribe(file: string): Promise<string>;
   outDir(): string;
   log(...a: unknown[]): void;
 }
@@ -30,8 +32,8 @@ let ac: AbortController | null = null;
 let status: TgState['status'] = 'off';
 let lastError: string | null = null;
 let offset = 0;
-/** присланные видео, ждущие выбора (по чату) */
-let batch: { files: string[]; at: number } = { files: [], at: 0 };
+/** присланные видео, ждущие выбора (по чату); cmd — подпись к видео с командами (тогда кнопки не нужны) */
+let batch: { files: string[]; at: number; cmd?: string } = { files: [], at: 0 };
 let kbTimer: ReturnType<typeof setTimeout> | null = null;
 const pending = new Map<string, number>(); // задача → чат
 const strangers = new Map<number, number>(); // чат → когда последний раз отвечали чужому
@@ -117,6 +119,29 @@ async function onMessage(m: Record<string, unknown>): Promise<void> {
   }
   const v = videoOf(m);
   if (!v) {
+    // голосовое или текст — что сделать с присланными видео
+    const voice = voiceOf(m);
+    const fresh = batch.files.length > 0 && Date.now() - batch.at < 15 * 60_000;
+    if (voice || (text && !text.startsWith('/'))) {
+      if (!fresh) { await send(chat.id, voice ? tx('Сначала пришли видео, потом скажи голосом, что с ним сделать.') : tgHelp()); return; }
+      if (!voice) { await startCmd(chat.id, text!, null); return; }
+      if (voice.size > TG_DOWNLOAD_MAX) { await send(chat.id, tx('Голосовое слишком длинное — скажи короче.')); return; }
+      const to = path.join(deps.outDir(), 'in', `${stamp()}_${voice.name}`);
+      let heard = '';
+      try {
+        await call('sendChatAction', { chat_id: chat.id, action: 'typing' }).catch(() => undefined);
+        await download(voice.id, to);
+        heard = (await deps.transcribe(to)).trim();
+      } catch (e) {
+        await send(chat.id, tx('Не получилось разобрать голосовое: {0}', e instanceof Error ? e.message : String(e)));
+        return;
+      } finally {
+        fs.rmSync(to, { force: true });
+      }
+      if (!heard) { await send(chat.id, tx('Не расслышал — скажи ещё раз, чуть громче.')); return; }
+      await startCmd(chat.id, heard, heard);
+      return;
+    }
     if (text) await send(chat.id, tgHelp());
     return;
   }
@@ -132,13 +157,35 @@ async function onMessage(m: Record<string, unknown>): Promise<void> {
   if (Date.now() - batch.at > 15 * 60_000) batch = { files: [], at: 0 };
   batch.files.push(to);
   batch.at = Date.now();
+  // подпись к видео с командами («убери паузы») — делаем сразу, без кнопок
+  const caption = typeof m.caption === 'string' ? m.caption.trim() : '';
+  if (caption && botCommands(caption).kind) batch.cmd = caption;
   // несколько видео подряд (альбом) — одни кнопки после последнего
   if (kbTimer) clearTimeout(kbTimer);
   kbTimer = setTimeout(() => {
     kbTimer = null;
+    if (batch.cmd) { void startCmd(chat.id, batch.cmd, null); return; }
     const n = batch.files.length;
-    void send(chat.id, n > 1 ? tx('Получил видео: {0}. Что сделать?', n) : tx('Видео получено. Что сделать?'), { reply_markup: taskKeyboard(n) });
+    void send(chat.id, n > 1 ? tx('Получил видео: {0}. Что сделать?', n) : tx('Видео получено. Что сделать?') + ' ' + tx('Нажми кнопку или скажи голосом.'), { reply_markup: taskKeyboard(n) });
   }, Number(process.env.KADRO_TG_DEBOUNCE ?? 1500));
+}
+
+/** Команды словами к присланным видео: понятное — в Kadro на компьютере, в чат — что именно поняли. */
+async function startCmd(chat: number, said: string, heard: string | null): Promise<void> {
+  if (!deps) return;
+  const echo = heard ? `🎙 «${heard}»\n` : '';
+  const b = botCommands(said);
+  if (!b.kind) { await send(chat, echo + tx('Не понял, что сделать. Скажи, например: {0}.', CMD_EXAMPLES())); return; }
+  const files = batch.files.filter((f) => fs.existsSync(f));
+  if (!files.length) { await send(chat, tx('Сначала пришли видео.')); return; }
+  if (kbTimer) { clearTimeout(kbTimer); kbTimer = null; }
+  const id = `tg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const out = path.join(deps.outDir(), `${b.kind}_${stamp()}.mp4`);
+  pending.set(id, chat);
+  batch = { files: [], at: 0 };
+  deps.task({ id, kind: b.kind, files: b.kind === 'shorts' ? files.slice(-1) : files, out, text: said });
+  const skipped = b.unknown.length ? '\n' + tx('Не понял: {0}', b.unknown.map((u) => `«${u}»`).join(', ')) : '';
+  await send(chat, echo + tx('Принял — делаю на компьютере: {0}. Пришлю сюда.', b.said.join(', ')) + skipped);
 }
 
 async function onCallback(q: Record<string, unknown>): Promise<void> {

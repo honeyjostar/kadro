@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
-import { colorsVideo, launch, store, type Kadro } from './kadro';
+import { colorsVideo, launch, store, talkVideo, voiceNote, type Kadro } from './kadro';
 
 const TOKEN = '123456789:AAH_fake_token_abcdefghijklmnop';
 const OWNER = 777;
@@ -15,6 +15,8 @@ interface Sent { method: string; body: any; bytes?: number }
 
 function fakeTelegram(video: string) {
   const sent: Sent[] = [];
+  /** file_id → файл (голосовые, другие видео); остальное — video */
+  const files: Record<string, string> = {};
   const updates: any[] = [];
   let id = 1;
   let waiters: (() => void)[] = [];
@@ -24,7 +26,7 @@ function fakeTelegram(video: string) {
     req.on('end', async () => {
       const url = req.url ?? '';
       const ok = (result: unknown) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ok: true, result })); };
-      if (url.startsWith(`/file/bot${TOKEN}/`)) { res.end(fs.readFileSync(video)); return; }
+      if (url.startsWith(`/file/bot${TOKEN}/`)) { const id = decodeURIComponent(url.split('/').pop() ?? ''); res.end(fs.readFileSync(files[id] ?? video)); return; }
       const m = /^\/bot([^/]+)\/(\w+)/.exec(url);
       if (!m || m[1] !== TOKEN) { res.statusCode = 401; res.end(JSON.stringify({ ok: false, error_code: 401, description: 'Unauthorized' })); return; }
       const method = m[2];
@@ -36,13 +38,13 @@ function fakeTelegram(video: string) {
         if (!take().length) await new Promise<void>((r) => { waiters.push(r); setTimeout(r, 1000); });
         return ok(take());
       }
-      if (method === 'getFile') return ok({ file_id: body.file_id, file_path: 'videos/file_1.mp4' });
+      if (method === 'getFile') return ok({ file_id: body.file_id, file_path: `files/${encodeURIComponent(body.file_id)}` });
       sent.push({ method, body, bytes: method === 'sendVideo' ? raw.length : undefined });
       return ok(true);
     });
   });
   const push = (u: any) => { updates.push({ update_id: id++, ...u }); const w = waiters; waiters = []; w.forEach((f) => f()); };
-  return { server, sent, push };
+  return { server, sent, push, files };
 }
 
 let K: Kadro;
@@ -114,3 +116,30 @@ test('шортсы из видео без речи — бот честно от�
   await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 20_000 }).toContain('режу шортсы');
   await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 150_000 }).toMatch(/мало речи|не скачалась|Не получилось/);
 });
+
+test('подпись к видео — команды словами: паузы и субтитры «как у Хормози», ролик приходит в чат', async () => {
+  tg.files.talk1 = talkVideo();
+  const before = tg.sent.filter((x) => x.method === 'sendVideo').length;
+  tg.push(msg(OWNER, { video: { file_id: 'talk1', file_size: 300_000, mime_type: 'video/mp4' }, caption: 'Убери паузы и сделай субтитры как у Хормози' }));
+  await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 20_000 }).toContain('Принял — делаю на компьютере: Убери паузы, сделай субтитры как у Хормози');
+  await expect.poll(() => tg.sent.filter((x) => x.method === 'sendVideo').length, { timeout: 240_000 }).toBeGreaterThan(before);
+  expect(K.errors).toEqual([]);
+});
+
+test('голосовое после видео: бот распознаёт речь на компьютере и делает', async () => {
+  tg.files.talk2 = talkVideo();
+  tg.files.voice1 = voiceNote('voice-captions.ogg', 'Сделай субтитры.');
+  const before = tg.sent.filter((x) => x.method === 'sendVideo').length;
+  tg.push(msg(OWNER, { video: { file_id: 'talk2', file_size: 300_000, mime_type: 'video/mp4' } }));
+  await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 20_000 }).toContain('скажи голосом');
+  tg.push(msg(OWNER, { voice: { file_id: 'voice1', file_size: 9000, mime_type: 'audio/ogg', duration: 2 } }));
+  await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 120_000 }).toMatch(/🎙 «[^»]*убтитр[^»]*»\nПринял — делаю на компьютере/);
+  await expect.poll(() => tg.sent.filter((x) => x.method === 'sendVideo').length, { timeout: 240_000 }).toBeGreaterThan(before);
+  const cap = String(tg.sent.filter((x) => x.method === 'sendVideo').pop()?.bytes ?? 0);
+  expect(Number(cap)).toBeGreaterThan(10_000);
+  // голосовое без видео — бот просит сначала видео
+  tg.push(msg(OWNER, { voice: { file_id: 'voice1', file_size: 9000, mime_type: 'audio/ogg', duration: 2 } }));
+  await expect.poll(() => msgs(OWNER).join('\n'), { timeout: 20_000 }).toContain('Сначала пришли видео, потом скажи голосом');
+  expect(K.errors).toEqual([]);
+});
+

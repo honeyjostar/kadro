@@ -1756,6 +1756,16 @@ if (!lock) {
         void track('tg/reach');
         return reachText(await reachScan(file, 'tiktok', () => undefined));
       },
+      transcribe: async (file) => {
+        // русская модель точнее на русском; какой из двух уже скачана — той и слушаем
+        const order: AsrModelId[] = (process.env.KADRO_LANG ?? 'ru') === 'ru' ? ['ru', 'multi'] : ['multi', 'ru'];
+        const model = order.find((m) => asrModelReady(m));
+        if (!model) throw new Error(tx('модель распознавания речи ещё не скачана — сделай в Kadro субтитры к любому видео один раз'));
+        void track('tg/voice');
+        const wav = path.join(cacheDir('tmp'), `tgvoice_${Date.now()}.wav`);
+        await runFfmpeg(['-hide_banner', '-y', '-i', file, '-vn', '-ac', '1', '-ar', '16000', wav], { low: true });
+        try { return (await transcribeOn(`tgv_${Date.now()}`, wav, model)).text; } finally { fs.rmSync(wav, { force: true }); }
+      },
       outDir: () => process.env.KADRO_TG_OUT ?? path.join(app.getPath('videos'), 'Kadro', 'Telegram'),
       log,
     }));

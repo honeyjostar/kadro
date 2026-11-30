@@ -7,7 +7,7 @@ import { newProject } from '../shared/defaults';
 import { aspectOf } from '../shared/refEdit';
 import type { TgTask } from '../shared/tgbot';
 import { shortProject } from '../shared/shorts';
-import { buildAutoEdit, exportTo, findShortMoments, importPaths, makeCaptions, replaceProject } from './actions';
+import { buildAutoEdit, exportTo, findShortMoments, importPaths, makeCaptions, replaceProject, runCommands } from './actions';
 import { api, getState } from './store';
 
 /** Сколько ждать после последнего щелчка или нажатия (автотесты ставят window.__kadroTgIdle = 0). */
@@ -47,12 +47,28 @@ async function runShorts(t: TgTask): Promise<void> {
   getState().toast(tx('Telegram: шортсы отправлены ({0})', files.length), 'ok');
 }
 
+/** Команды словами из Telegram («убери паузы и сделай субтитры»): видео — новым проектом, команды — по порядку, ролик — в чат. */
+async function runCmd(t: TgTask): Promise<void> {
+  const info = await api.probeVideo(t.files[0]);
+  const name = t.files[0].split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') ?? tx('Ролик');
+  await replaceProject(newProject(name, info ? aspectOf(info.width, info.height) : '9:16'));
+  await importPaths(t.files, { mode: 'main', at: 0 });
+  const r = await runCommands(t.text ?? '', { skip: ['help', 'undo', 'redo', 'export', 'cover', 'split', 'delete', 'freeze', 'shorts'] });
+  if (!r.done.length) { await api.tgResult(t.id, { error: tx('ничего не получилось сделать — открой Kadro на компьютере') }); return; }
+  const out = await exportTo(t.out, 720, 30);
+  if (!out.ok || !out.path) { await api.tgResult(t.id, { error: out.error ?? tx('экспорт не получился') }); return; }
+  await api.tgResult(t.id, { file: out.path, note: tx('Готово: {0}. Поправить можно на компьютере — проект открыт.', r.done.join(', ')) });
+  getState().toast(tx('Telegram: ролик отправлен'), 'ok');
+}
+
 async function run(t: TgTask): Promise<void> {
   await waitIdle();
   const s = getState();
-  s.toast(t.kind === 'auto' ? tx('Telegram: собираю авто-ролик ({0} видео)', t.files.length) : t.kind === 'shorts' ? tx('Telegram: режу шортсы') : tx('Telegram: делаю субтитры'), 'info');
+  s.toast(t.kind === 'auto' ? tx('Telegram: собираю авто-ролик ({0} видео)', t.files.length) : t.kind === 'shorts' ? tx('Telegram: режу шортсы')
+    : t.kind === 'cmd' ? tx('Telegram: {0}', t.text ?? '') : tx('Telegram: делаю субтитры'), 'info');
   try {
     if (t.kind === 'shorts') { await runShorts(t); return; }
+    if (t.kind === 'cmd') { await runCmd(t); return; }
     if (t.kind === 'auto') {
       const sum = await buildAutoEdit({ files: t.files, music: null, style: 'energy', aspect: '9:16', length: 'auto', title: '', videoSound: 'on', hook: true }, { fresh: true });
       if (!sum) { await api.tgResult(t.id, { error: tx('ролик не собрался — открой Kadro на компьютере') }); return; }
