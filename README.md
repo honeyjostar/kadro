@@ -6,6 +6,7 @@
   <a href="https://github.com/honeyjostar/kadro/releases/latest"><img src="https://img.shields.io/github/v/release/honeyjostar/kadro?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=ff3d7f" alt="Версия"></a>
   <a href="https://github.com/honeyjostar/kadro/releases"><img src="https://img.shields.io/github/downloads/honeyjostar/kadro/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&color=15131a" alt="Скачиваний"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-15131a" alt="Windows 10 и 11">
+  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20.deb-15131a" alt="Linux: AppImage и .deb">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPL--3.0-15131a" alt="Лицензия GPL-3.0"></a>
   <a href="https://alternativeto.net/software/kadro-video-editor/about/"><img src="https://img.shields.io/badge/AlternativeTo-Kadro-0f8de6" alt="Kadro на AlternativeTo"></a>
   <a href="https://t.me/kadroOffical"><img src="https://img.shields.io/badge/Telegram-%D0%BA%D0%B0%D0%BD%D0%B0%D0%BB_Kadro-26a5e4?logo=telegram&logoColor=white" alt="Канал Kadro в Telegram"></a>
@@ -13,16 +14,17 @@
 
 <h1 align="center">Kadro</h1>
 
-<p align="center"><b>Как CapCut Pro — только бесплатно и работает в России.</b> Видеоредактор для Windows с ИИ-функциями, которые работают прямо на твоём компьютере: без подписки, оплаты картой и VPN.<br>
+<p align="center"><b>Как CapCut Pro — только бесплатно и работает в России.</b> Видеоредактор для Windows и Linux с ИИ-функциями, которые работают прямо на твоём компьютере: без подписки, оплаты картой и VPN.<br>
 Монтаж для TikTok, Reels, Shorts и YouTube: субтитры как у блогеров, нарезка длинного видео в шортсы, дубляж с переводом, мем-кнопки, клон себя, авто-ролик под музыку, ролик по сценарию, 181 переход, 54 эффекта, 47 фильтров, плагины-шейдеры,
 текст с анимацией, 3D-объекты, перспектива, автосубтитры, удаление фона, чистый голос, 19 шаблонов. Экспорт до 4K без водяных знаков, без подписок и регистрации.</p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.1.0/Kadro-Setup-1.1.0.exe"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D0%B4%D0%BB%D1%8F_Windows-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D1%89%D0%B8%D0%BA_335_%D0%9C%D0%91-ff3d7f?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать для Windows — установщик, 335 МБ"></a>
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.1.0/Kadro-1.1.0-portable.zip"><img src="https://img.shields.io/badge/%D0%91%D0%B5%D0%B7_%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B8-zip_535_%D0%9C%D0%91-2e2938?style=for-the-badge" alt="Без установки — zip, 535 МБ"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D0%B4%D0%BB%D1%8F_Windows-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D1%89%D0%B8%D0%BA_335_%D0%9C%D0%91-ff3d7f?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать для Windows — установщик, 335 МБ"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip"><img src="https://img.shields.io/badge/%D0%91%D0%B5%D0%B7_%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B8-zip_535_%D0%9C%D0%91-2e2938?style=for-the-badge" alt="Без установки — zip, 535 МБ"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage"><img src="https://img.shields.io/badge/%D0%94%D0%BB%D1%8F_Linux-AppImage-2e2938?style=for-the-badge&logo=linux&logoColor=white" alt="Для Linux — AppImage"></a>
 </p>
 
-<p align="center">Kadro для Windows 10 и 11 · после установки занимает около 1 ГБ ·
+<p align="center">Kadro для Windows 10 и 11 и Linux · после установки занимает около 1 ГБ ·
   <a href="https://kadro-editor.github.io/">Сайт</a> · <a href="docs/GUIDE.md">Руководство</a> · <a href="https://t.me/kadroOffical">Канал в Telegram</a> · <a href="docs/BUILD.md">Сборка из исходников</a> · <a href="README.en.md">English</a></p>
 
 > [!IMPORTANT]
@@ -148,21 +150,25 @@ Kadro — обычная программа, а не сайт. Видео не �
 
 ## Системные требования
 
-- Windows 10 или 11, 64-бит
+- Windows 10 или 11, 64-бит — или Linux x86-64: Ubuntu 22.04+, Debian 12+, Mint 21+, Fedora 34+ и другие с glibc 2.32+
 - 8 ГБ оперативной памяти (для 4K и удаления фона — лучше 16 ГБ)
 - Около 1 ГБ на диске для программы (с переводом русский ⇄ английский) + место под модели ИИ по желанию (распознавание речи — до 0.5 ГБ, перевод на другие языки — ~165 МБ на направление)
 - Видеокарта не обязательна; NVIDIA (драйвер 570+), AMD и Intel ускоряют экспорт
 
 ## Установка
 
-1. Скачай [**Kadro-Setup-1.1.0.exe**](https://github.com/honeyjostar/kadro/releases/download/v1.1.0/Kadro-Setup-1.1.0.exe) (336 МБ). Все версии — на странице [Releases](https://github.com/honeyjostar/kadro/releases/latest), в разделе **Assets**.
+1. Скачай [**Kadro-Setup-1.2.0.exe**](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe) (336 МБ). Все версии — на странице [Releases](https://github.com/honeyjostar/kadro/releases/latest), в разделе **Assets**.
    Браузер может спросить, точно ли сохранить редко скачиваемый файл, — выбери «Сохранить».
 2. Запусти. Windows может показать «Система Windows защитила ваш компьютер» — это потому, что у установщика нет платной цифровой подписи. Нажми **Подробнее → Выполнить в любом случае**. Мы подали заявку на бесплатную подпись кода через SignPath Foundation ([политика подписи](CODE_SIGNING.md)) — после неё предупреждение пропадёт.
 3. Установщик ставит программу в `%LOCALAPPDATA%\Programs\Kadro` (около 1 ГБ, права администратора не нужны) и создаёт ярлык **Kadro** на рабочем столе и в меню «Пуск» — по нему программа и запускается.
 
-**Без установки:** скачай [Kadro-1.1.0-portable.zip](https://github.com/honeyjostar/kadro/releases/download/v1.1.0/Kadro-1.1.0-portable.zip) (535 МБ), распакуй в любую папку (хоть на флешку) и запусти `Kadro.exe` внутри.
+**Без установки:** скачай [Kadro-1.2.0-portable.zip](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip) (535 МБ), распакуй в любую папку (хоть на флешку) и запусти `Kadro.exe` внутри.
 
 **Маленький веб-установщик:** [Kadro-Web-Setup.exe](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) (590 КБ) — сам скачает свежий Kadro, сверит контрольную сумму и поставит.
+
+**Linux** (Ubuntu, Debian, Mint, Fedora, Arch и другие, x86-64):
+- [**Kadro-x86_64.AppImage**](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) — один файл для любого дистрибутива: `chmod +x Kadro-x86_64.AppImage && ./Kadro-x86_64.AppImage`. Kadro сам добавит себя в меню приложений и будет обновляться сам. Если система пишет про FUSE — запусти с `--appimage-extract-and-run`.
+- [**Kadro-amd64.deb**](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) — Ubuntu, Debian, Mint, Pop!_OS: `sudo apt install ./Kadro-amd64.deb`. Программа встанет в `/opt/Kadro`, ярлык — в меню.
 
 **Обновление** — начиная с 0.6.0 Kadro обновляется сам («Вышел Kadro X» → «Обновить»); можно и просто поставить новую версию поверх, проекты и настройки сохранятся.
 **Удаление** — «Параметры → Приложения → Kadro → Удалить». Модели и черновики лежат в `%USERPROFILE%\.kadro`, эту папку можно удалить вручную.

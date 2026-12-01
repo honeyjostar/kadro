@@ -6,18 +6,19 @@
   <a href="https://github.com/honeyjostar/kadro/releases/latest"><img src="https://img.shields.io/github/v/release/honeyjostar/kadro?label=version&color=ff3d7f" alt="Version"></a>
   <a href="https://github.com/honeyjostar/kadro/releases"><img src="https://img.shields.io/github/downloads/honeyjostar/kadro/total?label=downloads&color=15131a" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-15131a" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20.deb-15131a" alt="Linux: AppImage and .deb">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-15131a" alt="GPL-3.0 license"></a>
   <a href="https://t.me/kadroOffical"><img src="https://img.shields.io/badge/Telegram-Kadro_channel-26a5e4?logo=telegram&logoColor=white" alt="Kadro channel on Telegram"></a>
 </p>
 
 <h1 align="center">Kadro</h1>
 
-<p align="center"><b>A free video editor for Windows with AI features that run right on your computer.</b><br>
+<p align="center"><b>A free video editor for Windows and Linux with AI features that run right on your computer.</b><br>
 Editing for TikTok, Reels, Shorts and YouTube: blogger-style captions, cutting long videos into shorts, dubbing with translation, meme buttons, clone yourself, Auto Video to the beat, Script to Video, 181 transitions, 54 effects, 47 filters, shader plugins,
 animated text, 3D objects, perspective, auto captions and offline caption translation, background removal, clean voice, 19 templates.
 Export up to 4K with no watermark, no subscription and no sign-up.</p>
 
-<p align="center"><b><a href="https://github.com/honeyjostar/kadro/releases/latest">⬇ Download Kadro for Windows</a></b> — the installer is <code>Kadro-Setup-X.Y.Z.exe</code> under <b>Assets</b>.<br>
+<p align="center"><b><a href="https://github.com/honeyjostar/kadro/releases/latest">⬇ Download Kadro for Windows</a></b> — the installer is <code>Kadro-Setup-X.Y.Z.exe</code> under <b>Assets</b>. Linux: <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage">AppImage</a> or <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb">.deb</a>.<br>
 <a href="https://kadro-editor.github.io/en/">Website</a> · <a href="README.md">Русский</a> · <a href="https://t.me/kadroOffical">Telegram channel</a> · <a href="docs/BUILD.md">Building from source</a> (in Russian)</p>
 
 > [!IMPORTANT]
@@ -81,7 +82,7 @@ time you use it, and to check for updates (you can turn that off).
 
 ## System requirements
 
-- Windows 10 or 11, 64-bit
+- Windows 10 or 11, 64-bit — or Linux x86-64: Ubuntu 22.04+, Debian 12+, Mint 21+, Fedora 34+ and others with glibc 2.32+
 - 8 GB RAM (16 GB is better for 4K and background removal)
 - About 1 GB of disk space plus optional AI models (speech recognition up to 0.5 GB, translation ~165 MB per direction)
 - A graphics card is optional; NVIDIA (driver 570+), AMD and Intel speed up export
@@ -93,6 +94,8 @@ time you use it, and to check for updates (you can turn that off).
 3. Kadro installs into `%LOCALAPPDATA%\Programs\Kadro` (no administrator rights needed) and adds shortcuts to the desktop and the Start menu.
 
 The portable version is the `Kadro-X.Y.Z-portable.zip` file: unpack it anywhere and run `Kadro.exe`. The installed version updates itself.
+
+**Linux:** [Kadro-x86_64.AppImage](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) for any distro (`chmod +x` and run; it adds itself to the app menu and updates itself; if it complains about FUSE, run it with `--appimage-extract-and-run`), or [Kadro-amd64.deb](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) for Ubuntu, Debian and Mint (`sudo apt install ./Kadro-amd64.deb`).
 
 ## Quick start
 

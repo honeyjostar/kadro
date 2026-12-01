@@ -1,24 +1,24 @@
 {
-  "id": "2026-12-after-1.1",
+  "id": "2026-12-after-1.2",
   "ru": {
-    "title": "Звуки для монтажа, ровный цвет и ещё быстрее на слабых ПК",
+    "title": "Склейки точно в ритм, звуки для монтажа и ровный цвет",
     "when": "в декабре",
     "items": [
+      "Склейки точно на сильных долях — новая нейросеть ритма",
       "Звуки для монтажа: свисты, удары, щелчки, переходы — бесплатно и без авторских прав",
       "Авто-монтаж выравнивает не только свет, но и цвет между кусками",
       "Kadro открывается быстрее на старых ноутбуках",
-      "Анимированные мемы с маскотом Kadro",
       "Игровые шрифты для заголовков"
     ]
   },
   "en": {
-    "title": "Sound effects, even color and even faster on low-end PCs",
+    "title": "Cuts right on the beat, sound effects and even color",
     "when": "in December",
     "items": [
+      "Cuts land exactly on the downbeats — a new rhythm neural network",
       "Sound effects for editing: whooshes, hits, clicks, transitions — free and copyright-safe",
       "Auto-edit evens out color between shots, not just light",
       "Kadro opens faster on old laptops",
-      "Animated memes with the Kadro mascot",
       "Gaming fonts for titles"
     ]
   }
