@@ -79,9 +79,14 @@ jobs:
 
       - name: Инструменты (NSIS, zip, FFmpeg для тестов)
         if: steps.ver.outputs.skip != 'true'
+        # зеркала Ubuntu иногда виснут — с ограничением по времени и тремя попытками
         run: |
-          sudo apt-get update
-          sudo apt-get install -y nsis unzip zip ffmpeg mono-mcs libmono-system-windows-forms4.0-cil binutils-mingw-w64-x86-64
+          APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          for i in 1 2 3; do
+            sudo timeout 300 apt-get $APT update && sudo timeout 900 apt-get $APT install -y nsis unzip zip ffmpeg mono-mcs libmono-system-windows-forms4.0-cil binutils-mingw-w64-x86-64 && break
+            echo "apt: попытка $i не удалась"; sleep 20
+            if [ "$i" = 3 ]; then exit 1; fi
+          done
 
       - name: Зависимости
         if: steps.ver.outputs.skip != 'true'
@@ -245,8 +250,12 @@ jobs:
 
       - name: Инструменты
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip xz-utils xvfb
+          APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          for i in 1 2 3; do
+            sudo timeout 300 apt-get $APT update && sudo timeout 600 apt-get $APT install -y unzip xz-utils xvfb && break
+            echo "apt: попытка $i не удалась"; sleep 20
+            if [ "$i" = 3 ]; then exit 1; fi
+          done
 
       - name: Зависимости
         run: npm ci
