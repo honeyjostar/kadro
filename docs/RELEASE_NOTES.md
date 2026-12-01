@@ -33,6 +33,7 @@ Kadro 0.6.0 и новее обновится сам. Проекты и наст�
 - **ИИ видит, что в кадре** (модель CLIP, скачивается один раз): титры, заставки с текстом, логотипы и чёрный экран почти не попадают в ролик.
 - **Лица крупным планом** — живых людей и аниме-персонажей: куски с героем ценятся выше общих планов.
 - **Экшен — на дроп**: под громкие места песни Kadro ставит куски с движением, под тихие — спокойные.
+- **Сильные доли нейросетью** (Beat This!, скачивается один раз): Kadro точнее знает, где начало такта, — на него встают главные склейки и эффекты дропа.
 
 ### Монтаж под бит
 - **«Вся песня»** — клип на всю длину музыки, склейки на долях. Раньше с длинным видео выходило 3–4 склейки.
@@ -67,7 +68,7 @@ Kadro 0.6.0 и новее обновится сам. Проекты и наст�
 
 **Kadro 1.2 — smarter AI auto edit, edit from your phone by voice, Minecraft edits, seamless loops and Kadro for Linux.**
 
-- **Smarter Auto Video**: AI sees what's in the frame (credits, title cards, logos and black screens stay out), prefers close-ups of people and anime characters, and puts action on the drop.
+- **Smarter Auto Video**: AI sees what's in the frame (credits, title cards, logos and black screens stay out), prefers close-ups of people and anime characters, puts action on the drop, and a rhythm neural network (Beat This!) finds the downbeats.
 - **Pixel style for Minecraft edits**: a Blocks transition, pixel captions and a pixel title.
 
 - **Linux**: AppImage (any distro, updates itself) and .deb (Ubuntu, Debian, Mint).
