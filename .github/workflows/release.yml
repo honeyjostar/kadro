@@ -83,10 +83,15 @@ jobs:
         run: |
           APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
           for i in 1 2 3; do
-            sudo timeout 300 apt-get $APT update && sudo timeout 900 apt-get $APT install -y nsis unzip zip ffmpeg mono-mcs libmono-system-windows-forms4.0-cil binutils-mingw-w64-x86-64 && break
+            sudo timeout 300 apt-get $APT update && sudo timeout 600 apt-get $APT install -y --no-install-recommends nsis unzip zip mono-mcs libmono-system-windows-forms4.0-cil binutils-mingw-w64-x86-64 && break
             echo "apt: попытка $i не удалась"; sleep 20
             if [ "$i" = 3 ]; then exit 1; fi
           done
+          # FFmpeg для тестов — статическая сборка с GitHub (из apt тянет за собой десятки пакетов, на них зеркала и виснут)
+          curl -fsSL -o /tmp/ff.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz"
+          mkdir -p /tmp/ff && tar xJf /tmp/ff.tar.xz -C /tmp/ff --strip-components=1
+          sudo cp /tmp/ff/bin/ffmpeg /tmp/ff/bin/ffprobe /usr/local/bin/
+          ffmpeg -hide_banner -version | head -1
 
       - name: Зависимости
         if: steps.ver.outputs.skip != 'true'
@@ -252,7 +257,7 @@ jobs:
         run: |
           APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
           for i in 1 2 3; do
-            sudo timeout 300 apt-get $APT update && sudo timeout 600 apt-get $APT install -y unzip xz-utils xvfb && break
+            sudo timeout 300 apt-get $APT update && sudo timeout 600 apt-get $APT install -y --no-install-recommends unzip xz-utils xvfb && break
             echo "apt: попытка $i не удалась"; sleep 20
             if [ "$i" = 3 ]; then exit 1; fi
           done
