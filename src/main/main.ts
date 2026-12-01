@@ -501,7 +501,7 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       // авто-ролик: ещё и смысл кадров (модель CLIP) — титры, логотипы и чёрный экран не попадут в ролик
       if (job.smart) {
         const { withMeaning } = await import('./ai/clip');
-        hl = await withMeaning(job.path, job.duration, hl, { light: job.light, signal: ac.signal, onProgress: (p, label) => send(0.7 + 0.3 * p, label), log });
+        hl = await withMeaning(job.path, job.duration, hl, { light: job.light, signal: ac.signal, onProgress: (p, label) => send(0.7 + 0.3 * p, label), log, width: job.width, height: job.height });
       }
       // громкость (уровень RMS) на тех же шагах — для игр, где моменты ищутся по звуку, а не по речи
       let loud: number[] | undefined;

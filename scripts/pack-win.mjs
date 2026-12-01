@@ -157,6 +157,7 @@ async function buildApp() {
     '- Real-ESRGAN realesr-general-x4v3 — улучшение качества (Xintao Wang и др.; BSD-3-Clause), переведена в ONNX: resources/models/realesr_general_x4v3.onnx',
     '- Depth Anything V2 Small — глубина для 3D-фото (Apache-2.0; ONNX — fabio-sim/Depth-Anything-ONNX), скачивается при первом использовании',
     '- CLIP ViT-B/32 — что в кадре для авто-ролика (OpenAI, MIT; ONNX — Xenova), скачивается при первом авто-ролике; описания — resources/models/clip_prompts.json',
+    '- Детектор аниме-лиц deepghs/anime_face_detection v1.4 n (MIT) — крупные планы персонажей в авто-ролике, скачивается вместе с CLIP',
     '- RNNoise / arnndn-models (BSD-3-Clause)',
     '- gl-transitions — 123 перехода-шейдера (MIT; InvertedPageCurl — BSD-3-Clause, Hewlett-Packard; StereoViewer — BSD-2-Clause, Theodore K Schundler); авторы и тексты лицензий — licenses/gl-transitions.md',
     '- Модели распознавания речи скачиваются при первом использовании: NVIDIA Parakeet TDT v3 (CC-BY-4.0), GigaAM v2 (MIT)',

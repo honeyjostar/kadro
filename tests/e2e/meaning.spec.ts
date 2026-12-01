@@ -42,3 +42,28 @@ test('титры — вниз, океан и город — как были', as
   expect(K.errors).toEqual([]);
   await K.app.close();
 });
+
+test('лицо крупно поднимает оценку: 6 с узора без людей, 6 с лица крупным планом', async () => {
+  test.skip(!fs.existsSync(model), 'нет модели CLIP');
+  test.setTimeout(180_000);
+  const img = path.join(ROOT, 'tests/fixtures/astronaut.jpg');
+  const file = media('meaning-face.mp4', (f) => ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-loop', '1', '-t', '6', '-i', img,
+    '-filter_complex', "[1]scale=640:640,crop=640:360:0:'40+10*t',setsar=1,fps=30[b];[0]setsar=1[a];[a][b]concat=n=2:v=1:a=0[v]",
+    '-map', '[v]', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '30', '-pix_fmt', 'yuv420p', f]));
+  const K = await launch();
+  const job = (smart: boolean) => act(K.win, 'runJob', 'Смотрю видео', { kind: 'highlights', jobId: `hf_${smart ? 1 : 0}`, path: file, duration: 12, smart, width: 640, height: 360 });
+  const plain = (await job(false)).output.hl;
+  const smart = (await job(true)).output.hl;
+  const mean = (hl: { step: number; score: number[] }, a: number, b: number) => {
+    const xs = hl.score.filter((_, i) => i * hl.step >= a && i * hl.step < b);
+    return xs.reduce((s, x) => s + x, 0) / xs.length;
+  };
+  // лицо — заметно выше узора без людей, чем было без ИИ (чёткий портрет и так у потолка оценки — смотрим на разницу)
+  const gap = (hl: typeof plain) => mean(hl, 6.5, 11.5) / mean(hl, 0.5, 5.5);
+  expect(gap(smart) / gap(plain)).toBeGreaterThan(1.12);
+  expect(mean(smart, 6.5, 11.5)).toBeGreaterThan(0.95);
+  const log = fs.readFileSync(path.join(K.data, 'kadro.log'), 'utf8');
+  expect(log).toMatch(/clip meaning-face\.mp4 \d+ frames in \d+ ms, faces [1-9]/);
+  expect(K.errors).toEqual([]);
+  await K.app.close();
+});

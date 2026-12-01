@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { applyMeaning, interestOf, meaningRate, type ClipPrompts } from '../../src/shared/meaning';
+import { applyMeaning, faceValue, interestOf, meaningRate, yoloFaceShare, type ClipPrompts } from '../../src/shared/meaning';
 import type { Highlights } from '../../src/shared/autoEdit';
 
 describe('что в кадре (CLIP)', () => {
@@ -33,5 +33,24 @@ describe('что в кадре (CLIP)', () => {
     expect(j.vec).toHaveLength(j.pos.length + j.neg.length);
     expect(j.neg).toContain('white text credits on a dark background');
     for (const v of j.vec) { expect(v).toHaveLength(512); expect(Math.hypot(...v)).toBeCloseTo(1, 3); }
+  });
+  it('лица: самое крупное уверенное из выхода YOLO, общий план — 0, крупный план — 1; кадры с героем — выше кадров без него', () => {
+    // 3 находки: мелкая уверенная, крупная неуверенная, средняя уверенная; картинка 640×360 в квадрате 640
+    const n = 3;
+    const out = new Float32Array(5 * n);
+    const put = (i: number, w: number, h: number, c: number) => { out[2 * n + i] = w; out[3 * n + i] = h; out[4 * n + i] = c; };
+    put(0, 20, 20, 0.9); put(1, 300, 300, 0.1); put(2, 120, 120, 0.8);
+    expect(yoloFaceShare(out, n, 360, 0.35)).toBeCloseTo(120 / 360, 5);
+    expect(yoloFaceShare(out, n, 360, 0.95)).toBe(0);
+    expect(faceValue(0.03)).toBe(0);
+    expect(faceValue(0.4)).toBe(1);
+    const hl: Highlights = { step: 1, score: [1, 1, 1], cuts: [] };
+    // чёткие кадры у потолка оценки: кадр с крупным лицом остаётся выше кадров без лица
+    const r = applyMeaning(hl, { step: 1, v: [0.4, 0.4, 0.4], face: [0, 1, 0.5] });
+    expect(r.score[1]).toBe(1);
+    expect(r.score[0]).toBeCloseTo(0.82, 2);
+    expect(r.score[2]).toBeGreaterThan(r.score[0]);
+    // в видео нет крупных лиц — оценки не трогаем
+    expect(applyMeaning(hl, { step: 1, v: [0.4, 0.4, 0.4], face: [0, 0.1, 0] }).score).toEqual([1, 1, 1]);
   });
 });

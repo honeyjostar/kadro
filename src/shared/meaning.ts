@@ -5,8 +5,24 @@ import type { Highlights } from './autoEdit';
 
 /** Описания и их векторы (посчитаны заранее текстовой частью той же модели — в программе её нет). */
 export interface ClipPrompts { model: string; scale: number; pos: string[]; neg: string[]; vec: number[][] }
-/** Разбор файла: «интересность» кадров 0…1 с шагом step секунд. */
-export interface Meaning { step: number; v: number[] }
+/** Разбор файла: «интересность» кадров 0…1 с шагом step секунд; face — крупность лица в кадре 0…1 (0 — лица нет или оно мелкое). */
+export interface Meaning { step: number; v: number[]; face?: number[] }
+
+/**
+ * Самое крупное лицо из выхода YOLOv8 [1, 5, n] (cx, cy, w, h, уверенность — в точках входа модели): сторона лица
+ * в долях короткой стороны картинки (short — в тех же точках). Нет лица увереннее minConf — 0.
+ */
+export function yoloFaceShare(out: ArrayLike<number>, n: number, short: number, minConf: number): number {
+  let best = 0;
+  for (let i = 0; i < n; i++) {
+    if (out[4 * n + i] < minConf) continue;
+    const side = Math.sqrt(Math.max(0, out[2 * n + i]) * Math.max(0, out[3 * n + i])) / Math.max(1, short);
+    if (side > best) best = side;
+  }
+  return best;
+}
+/** Крупность лица → 0…1: мелкое на общем плане (до 6% кадра) — 0, крупный план (от трети кадра) — 1. */
+export const faceValue = (share: number): number => Math.round(clamp((share - 0.06) / 0.27, 0, 1) * 1000) / 1000;
 
 /** Вектор кадра (как выдала модель) → доля «интересных» описаний среди всех (softmax по сходству). */
 export function interestOf(emb: ArrayLike<number>, p: ClipPrompts): number {
@@ -34,8 +50,15 @@ export function applyMeaning(hl: Highlights, m: Meaning | null): Highlights {
   if (!m?.v.length || !hl.score.length || m.step <= 0) return hl;
   // обычный для этого видео кадр (медиана) и всё, что интереснее, — без поправки
   const ref = Math.max(0.04, median(m.v) * 0.9);
-  const at = (t: number) => m.v[clamp(Math.round(t / m.step), 0, m.v.length - 1)];
-  const score = hl.score.map((s, i) => Math.round(s * (0.45 + 0.55 * clamp(at(i * hl.step) / ref, 0, 1)) * 1000) / 1000);
+  const k = (t: number) => clamp(Math.round(t / m.step), 0, m.v.length - 1);
+  // лица: в эдитах смотрят на героев, а не на фон. Если в видео вообще есть лица крупно, кадры без них — до −18%
+  // (не «плюс» лицам: чёткие кадры и так у потолка оценки, прибавка бы ничего не меняла). Видео без лиц — как было.
+  const faces = m.face?.length === m.v.length && m.face.some((x) => x >= 0.3) ? m.face : null;
+  const score = hl.score.map((s, i) => {
+    const j = k(i * hl.step);
+    const f = faces ? 0.82 + 0.18 * faces[j] : 1;
+    return Math.round(clamp(s * (0.45 + 0.55 * clamp(m.v[j] / ref, 0, 1)) * f, 0, 1) * 1000) / 1000;
+  });
   return { ...hl, score };
 }
 

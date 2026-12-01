@@ -1752,7 +1752,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
     while (!autoStopped && next < todo.length) {
       const a = todo[next++];
       const src = a.proxy === 'ready' && a.previewPath ? a.previewPath : a.path;
-      const job: AiJob = { kind: 'highlights', jobId: `hl_${uidShort()}`, path: src, duration: a.duration, speech: a.hasAudio, light: getState().lowEnd, smart: true };
+      const job: AiJob = { kind: 'highlights', jobId: `hl_${uidShort()}`, path: src, duration: a.duration, speech: a.hasAudio, light: getState().lowEnd, smart: true, ...(a.rotation % 180 ? { width: a.height, height: a.width } : { width: a.width, height: a.height }) };
       running.set(job.jobId, a.path);
       stage({ label: todo.length > 1 ? tx('Смотрю видео {0} из {1}', Math.min(todo.length, done + 1), todo.length) : tx('Смотрю видео'), jobId: job.jobId, step: step + done, steps: Math.max(1, steps) });
       autoCancel = () => { for (const id of running.keys()) void api.cancelAi(id); };
