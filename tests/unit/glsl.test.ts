@@ -155,4 +155,10 @@ describe('свои переходы Kadro', () => {
     expect(fire.params.find((p) => p.name === 'flameColor')?.color).toBe(true);
     expect(fire.params.find((p) => p.name === 'band')).toMatchObject({ min: 0.02, max: 0.25, label: 'Ширина раскалённой кромки' });
   });
+  it('«Блоки»: картинка пикселится и рассыпается на блоки; число блоков и разброс — ползунками', () => {
+    const blocks = builtinTransitions(KADRO_TRANSITIONS).find((t) => t.id === 'gl:KadroBlocks')!;
+    expect(blocks.name).toBe('Блоки');
+    expect(blocks.glsl).toMatch(/vec4\s+transition\s*\(\s*vec2\s+uv\s*\)/);
+    expect(blocks.params.map((p) => [p.name, p.min, p.max])).toEqual([['columns', 4, 24], ['spread', 0, 1]]);
+  });
 });

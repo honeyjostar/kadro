@@ -85,6 +85,57 @@ vec4 transition(vec2 uv) {
 }
 `;
 
+/** «Блоки»: картинка пикселится и рассыпается на квадратные блоки — по каждому бежит трещина, и он падает, открывая новый кадр. */
+const BLOCKS = `// Author: Kadro
+// License: GPL-3.0
+// Description: The image turns into pixels, then breaks into square blocks: each one cracks and falls away, revealing the next shot
+// Tags: blocks, pixel, voxel, break
+
+// @range(4, 24) Блоков по ширине
+uniform float columns; // = 10.0
+// @range(0, 1) Разброс по времени
+uniform float spread; // = 0.6
+
+float hash(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec4 transition(vec2 uv) {
+  if (progress <= 0.0) return getFromColor(uv);
+  if (progress >= 1.0) return getToColor(uv);
+  float t = progress;
+  float cols = max(2.0, floor(columns + 0.5));
+  vec2 grid = vec2(cols, max(1.0, floor(cols / ratio + 0.5)));
+  vec2 cell = floor(uv * grid);
+  vec2 local = fract(uv * grid);
+  // у каждого блока свой момент: волна сверху вниз и случайность
+  float order = (cell.y + 0.5) / grid.y * (1.0 - spread) + hash(cell) * spread;
+  float start = 0.2 + order * 0.5;
+  float lp = clamp((t - start) / 0.3, 0.0, 1.0);
+  // блок трескается, сжимается и проваливается внутрь — под ним новый кадр
+  float k = lp * lp;
+  float size = 1.0 - k;
+  vec2 q = (local - 0.5) / max(0.001, size) + 0.5 - vec2(0.0, 0.15 * k);
+  vec4 to = getToColor(uv);
+  if (lp >= 1.0 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return to;
+  // старый кадр мельчает до крупных пикселей (6 на блок) — как в пиксельной игре
+  float px = mix(48.0, 6.0, smoothstep(0.0, 0.35, t));
+  vec2 fine = grid * px;
+  vec2 src = (cell + q) / grid;
+  vec4 from = getFromColor((floor(src * fine) + 0.5) / fine);
+  // трещина от центра блока
+  vec2 c = q - 0.5;
+  float ang = atan(c.y, c.x) + hash(cell + 1.7) * 6.28;
+  float crack = (1.0 - smoothstep(0.0, 0.035, abs(sin(ang * 2.5)) * length(c))) * smoothstep(0.0, 0.2, lp);
+  // тень по краю блока — видно, что это блоки
+  float edge = 1.0 - smoothstep(0.0, 0.07, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)));
+  vec3 col = from.rgb * (1.0 - 0.6 * crack) * (1.0 - 0.4 * edge * smoothstep(0.0, 0.25, t)) * (1.0 - 0.4 * k);
+  return vec4(col, 1.0);
+}
+`;
+
 export const KADRO_TRANSITIONS: GlTransitionJson[] = [
   {
     name: 'KadroFire', author: 'Kadro', license: 'GPL-3.0',
@@ -93,5 +144,13 @@ export const KADRO_TRANSITIONS: GlTransitionJson[] = [
     defaultParams: { band: 0.08, flames: 0.16, flameColor: [1, 0.42, 0.06] },
     paramsTypes: { band: 'float', flames: 'float', flameColor: 'vec3' },
     glsl: FIRE,
+  },
+  {
+    name: 'KadroBlocks', author: 'Kadro', license: 'GPL-3.0',
+    description: 'The image turns into pixels, then breaks into square blocks: each one cracks and falls away, revealing the next shot',
+    tags: ['blocks', 'pixel', 'voxel', 'break'],
+    defaultParams: { columns: 10, spread: 0.6 },
+    paramsTypes: { columns: 'float', spread: 'float' },
+    glsl: BLOCKS,
   },
 ];

@@ -216,6 +216,30 @@ test('новые стили: «Велосити» — ускорение и за
   expect(Math.abs(probe(out).duration - total)).toBeLessThan(0.25);
 });
 
+test('«Пиксель» для Minecraft: переходы «Блоки», пиксельная надпись, удар в ритм — и экспортируется', async () => {
+  await win.getByTestId('tab-templates').click();
+  await win.getByTestId('tpl-auto').click();
+  await win.getByTestId('auto-music-demo').click();
+  await win.getByTestId('auto-style-pixel').click();
+  await expect(win.getByTestId('auto-style-hint')).toContainText('Minecraft');
+  await win.getByTestId('auto-len-15').click();
+  await win.getByTestId('auto-build').click();
+  await expect(dialog()).toHaveCount(0, { timeout: 60_000 });
+  const p = await project(win);
+  const z = p.tracks[0].clips as MediaClip[];
+  expect(z.some((c) => c.transitionOut?.type === 'gl:KadroBlocks' || c.transitionOut?.type === 'pixelize')).toBe(true);
+  expect(z.some((c) => (c.keyframes?.scale?.length ?? 0) >= 4)).toBe(true);
+  const title = p.tracks.flatMap((t) => t.clips).find((c) => c.type === 'text') as { style: { font: string } } | undefined;
+  if (title) expect(title.style.font).toBe('Press Start 2P');
+  await onBeats();
+  const total = Math.max(...z.map((c) => c.start + (c.out - c.in) / c.speed));
+  const out = path.join(os.tmpdir(), 'kadro-e2e', 'auto_pixel.mp4');
+  fs.rmSync(out, { force: true });
+  const r = await act(win, 'exportTo', out, 360, 30);
+  expect(r.ok, r.error).toBe(true);
+  expect(Math.abs(probe(out).duration - total)).toBeLessThan(0.25);
+});
+
 test('много файлов → «Весь материал»: ролик на минуты из всех файлов по порядку съёмки, звук видео, музыка по кругу', async () => {
   // 12 файлов по 20 с (разная картинка — и цвет, и яркость, иначе это дубли), имена — как с камеры, но выбраны вразнобой
   const files = Array.from({ length: 12 }, (_, k) => media(`SHOT_${String(k + 1).padStart(4, '0')}.mp4`, (f) => ff(['-f', 'lavfi', '-i', `testsrc2=s=320x180:r=30:d=20,hue=h=${k * 30},eq=brightness=${(((k % 4) - 1.5) * 0.12).toFixed(2)}`,

@@ -41,6 +41,9 @@ export const BLOG_STYLES: BlogStyle[] = [
     style: { font: 'Rubik', bold: true, uppercase: true, size: 70, color: '#ffffff', strokeColor: '#000000', strokeWidth: 6, shadow: false, bgOpacity: 0, highlight: { mode: 'box', color: '#7c3aed' } } },
   { id: 'neonblog', label: tx('Неон'), group: '3', keywords: true, emoji: false, anim: { type: 'zoom', dur: 0.16 },
     style: { font: 'Unbounded', bold: true, uppercase: true, size: 64, color: '#ffffff', strokeColor: '#c21cff', strokeWidth: 6, shadow: true, bgOpacity: 0, highlight: { mode: 'color', color: '#3df5ff' }, keyColor: '#ff4fd8' } },
+  // пиксельный шрифт с тёмной обводкой и тенью — для эдитов по Minecraft и пиксельным играм
+  { id: 'pixel', label: tx('Пиксель'), group: '2', keywords: true, emoji: false, anim: { type: 'pop', dur: 0.1 },
+    style: { font: 'Press Start 2P', bold: false, uppercase: false, size: 50, color: '#ffffff', strokeColor: '#3f3f3f', strokeWidth: 7, shadow: true, bgOpacity: 0, highlight: { mode: 'color', color: '#55ff55' }, keyColor: '#ffff55' } },
   { id: 'karaoke', label: tx('Караоке'), group: 'line', keywords: false, emoji: false, anim: { type: 'fade', dur: 0.12 },
     style: { font: 'Montserrat', bold: true, uppercase: false, size: 60, color: '#ffffff', strokeColor: '#000000', strokeWidth: 7, shadow: false, bgOpacity: 0, highlight: { mode: 'karaoke', color: '#ffd400' } } },
 ];

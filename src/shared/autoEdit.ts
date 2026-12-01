@@ -428,7 +428,7 @@ export function pickWindows(hl: Highlights | null | undefined, needs: number[], 
 }
 
 // ---------- стили ----------
-export type AutoStyle = 'energy' | 'smooth' | 'cinema' | 'retro' | 'velocity' | 'flash' | 'zoom3d' | 'kinetic' | 'glitch' | 'clean';
+export type AutoStyle = 'energy' | 'smooth' | 'cinema' | 'retro' | 'velocity' | 'pixel' | 'flash' | 'zoom3d' | 'kinetic' | 'glitch' | 'clean';
 export interface AutoStyleDef {
   id: AutoStyle;
   label: string;
@@ -514,6 +514,17 @@ export const AUTO_STYLES: AutoStyleDef[] = [
     title: { preset: 'classic', style: { font: 'Dela Gothic One', size: 104, uppercase: true }, anim: { in: { type: 'pop', dur: 0.3 }, out: { type: 'zoom', dur: 0.2 } } },
     swatch: 'linear-gradient(135deg,#111827,#f43f5e 60%,#fde047)',
     dyn: 0.7, burst: true, accentEvery: 8, dropFx: [{ type: 'quake', amount: 0.3 }], velocity: true,
+  },
+  {
+    id: 'pixel', label: tx('Пиксель'), hint: tx('Для Minecraft и пиксельных игр: кадр рассыпается на блоки, удар в ритм, тряска на дропе, пиксельная надпись'),
+    bpm: 128, cut: 1.2, first: 1.5, pattern: [1, 1, 2, 1], trEvery: 3,
+    trans: ['gl:KadroBlocks', 'pixelize'],
+    trDur: (b) => clamp(b * 0.75, 0.3, 0.6),
+    color: { preset: 'vivid', presetAmount: 0.45, contrast: 1.06 }, effects: [], accent: { type: 'flash', amount: 0.3 },
+    zoom: 0.05, zoomVideo: 0, fadeIn: false,
+    title: { preset: 'outline', style: { font: 'Press Start 2P', size: 64, color: '#ffffff', strokeColor: '#3f3f3f', strokeWidth: 8, uppercase: true }, anim: { in: { type: 'typewriter', dur: 0.6 }, out: { type: 'fade', dur: 0.3 } } },
+    swatch: 'linear-gradient(135deg,#5a9e2f 0 33%,#86603e 33% 66%,#3d8fd8 66%)',
+    dyn: 0.65, burst: true, accentEvery: 8, dropFx: [{ type: 'shake', amount: 0.35 }], punch: 0.03,
   },
   {
     id: 'flash', label: tx('Бит-флеш'), hint: tx('Очень частые склейки, белые вспышки на сильных долях, на дропе — двоение цвета'),

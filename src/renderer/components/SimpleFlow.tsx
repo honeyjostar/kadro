@@ -11,7 +11,7 @@ import { Progress } from './controls';
 
 const fmt = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 /** Стили, которые понятны без объяснений. */
-const STYLES: AutoStyle[] = ['energy', 'smooth', 'cinema', 'glitch'];
+const STYLES: AutoStyle[] = ['energy', 'smooth', 'cinema', 'glitch', 'pixel'];
 const ASPECTS: { value: AspectKey; label: string }[] = [
   { value: '9:16', label: '9:16' }, { value: '16:9', label: '16:9' }, { value: '1:1', label: '1:1' },
 ];

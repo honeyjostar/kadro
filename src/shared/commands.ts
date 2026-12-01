@@ -132,6 +132,7 @@ export function captionStyleIn(s: string): string | undefined {
   if (/(караок|karaoke)/.test(s)) return 'karaoke';
   if (/(неон|neon)/.test(s)) return 'neonblog';
   if (/(по слову|по одному слову|one word|word by word)/.test(s)) return 'word';
+  if (/(пиксел|майнкрафт|майн(?![а-я])|minecraft|pixel)/.test(s)) return 'pixel';
   return undefined;
 }
 

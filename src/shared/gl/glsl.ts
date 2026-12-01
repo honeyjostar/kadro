@@ -176,7 +176,7 @@ export function prettyName(name: string): string {
 /** Русские названия переходов gl-transitions. */
 export const GL_RU: Record<string, string> = {
   BlockDissolve: tx('Блоки'), BookFlip: tx('Листание книги'), Bounce: tx('Падение с отскоком'), BowTie: tx('Бабочка'), BowTieHorizontal: tx('Бабочка по горизонтали'),
-  BowTieVertical: tx('Бабочка по вертикали'), Box: tx('Коробка'), BurnThrough: tx('Прожигание'), KadroFire: tx('Огонь'), ButterflyWaveScrawler: tx('Волны-каракули'), Chessboard: tx('Шахматы'),
+  BowTieVertical: tx('Бабочка по вертикали'), Box: tx('Коробка'), BurnThrough: tx('Прожигание'), KadroFire: tx('Огонь'), KadroBlocks: tx('Блоки'), ButterflyWaveScrawler: tx('Волны-каракули'), Chessboard: tx('Шахматы'),
   CircleIris: tx('Круг через цвет'), CircleOpen: tx('Мягкий круг'), ClockWipe: tx('Часы'), ColorCoords: tx('Цветовой сдвиг'), ColorDistance: tx('По цвету'),
   ColorPhase: tx('Каналы по очереди'), ColorWrap: tx('Психоделика'), CrazyParametricFun: tx('Безумная спираль'), CrossWarp: tx('Перекрёстный зум'), CrossZoom: tx('Зум-размытие'),
   Crosshatch: tx('Штриховка'), Cube: tx('Куб'), DefocusBlur: tx('Расфокус'), Directional: tx('Толчок'), DirectionalEased: tx('Толчок плавный'),
