@@ -695,6 +695,7 @@
  "Длинные кадры, мягкие переходы, медленные наезды": "Long shots, soft transitions, slow zoom-ins",
  "Длительности клипов основной дорожки, переходы, цвет, эффекты, наезды и надписи станут шаблоном — без самих видео.": "Main-track clip lengths, transitions, color, effects, zooms and text become a template — without the videos themselves.",
  "Длительность": "Duration",
+ "Для Minecraft и пиксельных игр: кадр рассыпается на блоки, удар в ритм, тряска на дропе, пиксельная надпись": "For Minecraft and pixel games: the shot breaks into blocks, punches on the beat, shake on the drop, pixel title",
  "Для {0} нужен вертикальный кадр 9:16, а у проекта {1}. По бокам будут чёрные полосы.": "{0} needs a vertical 9:16 frame, but the project is {1}. There will be black bars on the sides.",
  "Для вертикального ролика из горизонтального видео: кадр сам следует за человеком.": "For a vertical video from horizontal footage: the frame follows the person automatically.",
  "Для видео до 720p": "For video up to 720p",
@@ -1507,6 +1508,9 @@
  "Неизвестная задача": "Unknown task",
  "Нейросеть": "Neural network",
  "Нейросеть {0}: кадр {1} из {2}, осталось ~{3} мин": "Neural network {0}: frame {1} of {2}, about {3} min left",
+ "Нейросеть ритма не скачалась: {0}": "The rhythm neural network didn't download: {0}",
+ "Нейросеть ритма скачалась с ошибкой — попробуй ещё раз": "The rhythm neural network downloaded with an error — try again",
+ "Нейросеть слушает сильные доли": "The neural network is listening for downbeats",
  "Немецкий": "German",
  "Немного о тебе": "A bit about you",
  "Неон": "Neon",
@@ -2376,6 +2380,7 @@
  "Скачиваю модель глубины (100 МБ, один раз)": "Downloading the depth model (100 MB, once)",
  "Скачиваю модель перевода": "Downloading the translation model",
  "Скачиваю модель распознавания": "Downloading the recognition model",
+ "Скачиваю нейросеть ритма — один раз": "Downloading the rhythm neural network — only once",
  "Скачиваю обновление… {0}%": "Downloading the update… {0}%",
  "Скачиваются один раз и дальше работают без интернета. Не скачивается — нажми значок глобуса: файл скачает браузер, потом укажи его кнопкой со стрелкой («Из файла…»).": "Downloaded once, then they work offline. If a download fails, click the globe icon: your browser downloads the file, then select it with the arrow button (“From file…”).",
  "Скачиваю… {0}%{1}": "Downloading… {0}%{1}",
@@ -3468,6 +3473,5 @@
  "🎬 Авто-ролик": "🎬 Auto-edit",
  "🎬 Авто-ролик из {0} видео": "🎬 Auto-edit from {0} videos",
  "💬 Субтитры как у блогеров": "💬 Creator-style subtitles",
- "🛡 Проверка охватов": "🛡 Reach check",
- "Для Minecraft и пиксельных игр: кадр рассыпается на блоки, удар в ритм, тряска на дропе, пиксельная надпись": "For Minecraft and pixel games: the shot breaks into blocks, punches on the beat, shake on the drop, pixel title"
+ "🛡 Проверка охватов": "🛡 Reach check"
 }

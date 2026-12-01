@@ -478,6 +478,11 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       return { ok: true, output: { kind: 'translate', texts: r.texts } };
     }
     if (job.kind === 'beats') {
+      // нейросеть ритма — скачиваем один раз (в собранной программе); не вышло — ритм как раньше
+      if (app.isPackaged || process.env.KADRO_CLIP_DOWNLOAD === '1') {
+        const { beatNetReady, downloadBeatNet } = await import('./ai/beatNet');
+        if (!beatNetReady()) await downloadBeatNet((p) => send(p * 0.5, tx('Скачиваю нейросеть ритма — один раз'))).catch((e) => log('beatnet download', e instanceof Error ? e.message : e));
+      }
       const r = await workerCall<{ beats: number[]; bpm: number; shape?: import('../shared/beats').MusicShape }>(id, { kind: 'beats', path: job.path });
       return { ok: true, output: { kind: 'beats', beats: r.beats, bpm: r.bpm, shape: r.shape } };
     }

@@ -112,8 +112,16 @@ port.on('message', async (e) => {
       const pcm = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + Math.floor(buf.length / 4) * 4));
       progress(0.5, tx('Ищу доли такта'));
       const found = detectBeats(pcm, sr);
-      progress(0.8, tx('Слушаю, где музыка громче'));
-      result = { ...found, shape: found.beats.length ? musicShape(pcm, sr, found.beats) : undefined };
+      progress(0.7, tx('Слушаю, где музыка громче'));
+      let shape = found.beats.length ? musicShape(pcm, sr, found.beats) : undefined;
+      let beats = found.beats;
+      // нейросеть ритма (если скачана): сдвиг сетки и начало такта точнее
+      if (shape) {
+        const { refineBeats } = await import('../main/ai/beatNet');
+        const r = await refineBeats(m.path, beats, shape.phase, { signal: ac.signal, onProgress: (p) => progress(0.75 + 0.24 * p, tx('Нейросеть слушает сильные доли')), log: (...a) => console.log(...a) });
+        if (r) { beats = r.beats; shape = { ...shape, phase: r.phase }; }
+      }
+      result = { ...found, beats, shape };
     } else if (m.kind === 'reframe') {
       const { trackPerson } = await import('../main/ai/matting');
       result = { points: await trackPerson({ src: m.path, ss: m.in, dur: m.out - m.in, width: m.width, height: m.height, onProgress: (p) => progress(p, tx('Слежу за человеком')), signal: ac.signal }) };
