@@ -90,6 +90,22 @@ describe('авто-ролик: разбор видео', () => {
     expect(flat[0]).toBeLessThan(10);
     expect(flat[1]).toBeGreaterThanOrEqual(flat[0] + 2);
   });
+  it('громкое место песни — кусок с движением, тихое — спокойный; без музыки — как раньше', () => {
+    // 60 с, везде одинаково хорошо; движение: спокойно 0–20, экшен 20–40, спокойно 40–60
+    const n = 240;
+    const hl: Highlights = { step: 0.25, score: Array(n).fill(0.7), cuts: [], act: Array.from({ length: n }, (_, i) => (i >= 80 && i < 160 ? 0.9 : 0.1)) };
+    const inAct = (x: number, len: number) => x >= 20 - 0.13 && x + len <= 40 + 0.13;
+    // тихо — громко — тихо
+    const s = pickWindows(hl, [2, 2, 2], 0, 60, undefined, [0.1, 0.95, 0.1]);
+    expect(s.map((x) => inAct(x, 2))).toEqual([false, true, false]);
+    // громко — тихо — громко: экшен один, по порядку времени — первый громкий кадр берёт его, третий — уже нет
+    const t = pickWindows(hl, [2, 2, 2], 0, 60, undefined, [1, 0, 0]);
+    expect(inAct(t[0], 2)).toBe(true);
+    expect(inAct(t[1], 2) || inAct(t[2], 2)).toBe(false);
+    // без громкости музыки — движение не влияет (оценки равны)
+    const u = pickWindows(hl, [2, 2, 2], 0, 60);
+    expect(u.every((x, r) => r === 0 || x >= u[r - 1] + 2 - 1e-6)).toBe(true);
+  });
 });
 
 describe('авто-ролик: сборка', () => {

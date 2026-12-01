@@ -302,7 +302,12 @@ const MAX_STARTS = 1500;
 /** Сколько лучших прошлых кусков сравнивать на похожесть с новым. */
 const TOP_K = 8;
 
-export function pickWindows(hl: Highlights | null | undefined, needs: number[], a0: number, a1: number, noise?: () => number): number[] {
+/**
+ * want[r] — громкость музыки под кадром r (0…1; дроп — 1): громким местам — куски, где больше движения, тихим —
+ * спокойные. Порядок по времени видео сохраняется, поэтому это добавка к оценке, а не перестановка кусков.
+ */
+export const ENERGY_W = 0.22;
+export function pickWindows(hl: Highlights | null | undefined, needs: number[], a0: number, a1: number, noise?: () => number, want?: number[]): number[] {
   const span = a1 - a0;
   const total = needs.reduce((x, y) => x + y, 0);
   const R = needs.length;
@@ -320,11 +325,22 @@ export function pickWindows(hl: Highlights | null | undefined, needs: number[], 
     // склейка внутри куска — двоичным поиском по отсортированным склейкам (а не перебором всех на каждый вариант)
     const cutsSorted = [...hl.cuts].sort((x, y) => x - y);
     const firstAfter = (t: number) => { let lo = 0; let hi = cutsSorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cutsSorted[m] <= t) lo = m + 1; else hi = m; } return lo; };
-    const value = (s: number, len: number) => {
+    // движение куска относительно этого видео: −1 (спокойнее обычного) … 1 (живее обычного)
+    const act = want && hl.act?.length === sc.length ? hl.act : null;
+    const preAct = [0];
+    if (act) for (const v of act) preAct.push(preAct[preAct.length - 1] + v);
+    const actMid = act ? quantile(act, 0.5) : 0;
+    const actSpread = act ? Math.max(0.05, quantile(act, 0.9) - quantile(act, 0.1)) : 1;
+    const value = (s: number, len: number, r: number) => {
       const x = at(s); const y = Math.max(x + 1, at(s + len) + 1);
       const i = firstAfter(s + 0.08);
       const cut = i < cutsSorted.length && cutsSorted[i] < s + len - 0.08;
-      return windowValue(sc, pre, x, y) - (cut ? 0.6 : 0) + (noise ? noise() * 0.06 : 0);
+      let v = windowValue(sc, pre, x, y) - (cut ? 0.6 : 0) + (noise ? noise() * 0.06 : 0);
+      if (act && want![r] !== undefined) {
+        const rel = clamp(((preAct[y] - preAct[x]) / (y - x) - actMid) / actSpread, -1, 1);
+        v += ENERGY_W * (2 * clamp(want![r], 0, 1) - 1) * rel;
+      }
+      return v;
     };
     // соседние куски, похожие как две капли (камера стоит, ничего не происходит), — штраф: ролик не должен повторяться
     const sigOf = new Map<string, number[] | null>();
@@ -378,7 +394,7 @@ export function pickWindows(hl: Highlights | null | undefined, needs: number[], 
           prev = bv;
           arg[p] = ba;
         }
-        cur[p] = prev + value(s, needs[r]);
+        cur[p] = prev + value(s, needs[r], r);
       }
       best.push(cur);
       from.push(arg);
@@ -878,6 +894,14 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   /** Сколько секунд исходника съест кадр (при скорости 1×). */
   const srcNeed = (j: number, q: number) => { const v = velSplit(j, q); return v ? v.tA * VEL_FAST + v.tB * VEL_SLOW : durOf(j, q); };
 
+  /** Громкость музыки под кадром j (0…1): средняя по кадру, кадр с дропа — 1. */
+  const slotEnergy = (j: number) => {
+    if (dropIdx.includes(idx[j])) return 1;
+    const a = B[j]; const b = B[j + 1];
+    let s = 0; let n = 0;
+    for (let t = a; t < b; t += Math.max(0.1, (b - a) / 8)) { s += energyAt(t); n++; }
+    return n ? s / n : 0.5;
+  };
   // куски видео: лучшие моменты, по времени видео
   const windows = new Map<number, { start: number; speed: number }[]>();
   media.forEach((m, i) => {
@@ -901,7 +925,9 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     // видео короче нужного — чуть замедляем все его куски
     const speed = total > u.len ? Math.max(0.25, u.len / total) : 1;
     const src = needs.map((n) => Math.min(n * speed, u.len));
-    const starts = pickWindows(m.hl, src, u.a0, u.a1, rand);
+    // громкость музыки под каждым кадром: на дроп и громкие места — куски живее, в тихих местах — спокойнее
+    const want = shape ? mine.map((x) => slotEnergy(x.j)) : undefined;
+    const starts = pickWindows(m.hl, src, u.a0, u.a1, rand, want);
     windows.set(i, starts.map((start, r) => ({ start, speed: src[r] < needs[r] * speed - 1e-6 ? Math.max(0.25, src[r] / needs[r]) : speed })));
   });
   const used = new Map<number, number>();

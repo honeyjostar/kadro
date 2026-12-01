@@ -164,6 +164,7 @@ async function buildApp() {
     '- YuNet face detection (OpenCV Zoo; MIT)',
     '- Real-ESRGAN realesr-general-x4v3 (BSD-3-Clause), converted to ONNX',
     '- Depth Anything V2 Small (Apache-2.0; ONNX by fabio-sim), downloaded on first use',
+    '- CLIP ViT-B/32 — what is in the frame for Auto Video (OpenAI, MIT; ONNX by Xenova), downloaded on first Auto Video; prompts in resources/models/clip_prompts.json',
     '- RNNoise / arnndn-models (BSD-3-Clause)',
     '- gl-transitions — 123 shader transitions (MIT; InvertedPageCurl — BSD-3-Clause, Hewlett-Packard; StereoViewer — BSD-2-Clause, Theodore K Schundler); see licenses/gl-transitions.md',
     '- Speech recognition models, downloaded on first use: NVIDIA Parakeet TDT v3 (CC-BY-4.0), GigaAM v2 (MIT)',

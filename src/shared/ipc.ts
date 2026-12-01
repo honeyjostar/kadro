@@ -53,7 +53,7 @@ export type AiJob =
   | { kind: 'modelImport'; jobId: string; what: 'asr' | 'tts'; id: string; file: string }
   | { kind: 'stab'; jobId: string; path: string; in: number; out: number; strength: number; offset?: number }
   | { kind: 'beats'; jobId: string; path: string }
-  | { kind: 'highlights'; jobId: string; path: string; duration: number; /** ещё и громкость звука на той же сетке (игры) */ loud?: boolean; /** громкость с шагом 0.1 с — склейки в паузах речи (авто-ролик) */ speech?: boolean; /** слабый ПК: вдвое реже кадры разбора */ light?: boolean }
+  | { kind: 'highlights'; jobId: string; path: string; duration: number; /** ещё и громкость звука на той же сетке (игры) */ loud?: boolean; /** громкость с шагом 0.1 с — склейки в паузах речи (авто-ролик) */ speech?: boolean; /** слабый ПК: вдвое реже кадры разбора */ light?: boolean; /** авто-ролик: ИИ смотрит, что в кадре (титры, логотипы, чёрный экран — вниз) */ smart?: boolean }
   | { kind: 'refEdit'; jobId: string; path: string }
   | { kind: 'reframe'; jobId: string; path: string; in: number; out: number; width: number; height: number }
   | { kind: 'faces'; jobId: string; path: string; in: number; out: number; width: number; height: number; image?: boolean }

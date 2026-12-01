@@ -497,7 +497,12 @@ async function runAi(job: AiJob): Promise<AiResponse> {
     if (job.kind === 'highlights') {
       const ac = new AbortController();
       aiAborts.set(id, ac);
-      const hl = await highlights(job.path, job.duration, (p) => send(p, tx('Смотрю видео')), ac.signal, job.light);
+      let hl = await highlights(job.path, job.duration, (p) => send(job.smart ? p * 0.7 : p, tx('Смотрю видео')), ac.signal, job.light);
+      // авто-ролик: ещё и смысл кадров (модель CLIP) — титры, логотипы и чёрный экран не попадут в ролик
+      if (job.smart) {
+        const { withMeaning } = await import('./ai/clip');
+        hl = await withMeaning(job.path, job.duration, hl, { light: job.light, signal: ac.signal, onProgress: (p, label) => send(0.7 + 0.3 * p, label), log });
+      }
       // громкость (уровень RMS) на тех же шагах — для игр, где моменты ищутся по звуку, а не по речи
       let loud: number[] | undefined;
       let speech: number[] | undefined;
