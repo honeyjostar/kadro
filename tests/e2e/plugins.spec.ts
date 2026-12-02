@@ -51,9 +51,9 @@ test('переход-шейдер gl-transitions в плеере: «Шторка
   expect(near(right, [255, 0, 0], 40), `справа ${right}`).toBe(true);
 });
 
-test('раздел «Переходы»: 181 встроенный переход, разделы шейдеров и плагин пользователя', async () => {
+test('раздел «Переходы»: 183 встроенных перехода, разделы шейдеров и плагин пользователя', async () => {
   await store(win, 'setLeftTab', 'transitions');
-  await expect(win.locator('.panel-head').first()).toContainText('Переходы · 182'); // 58 + 123 + 1 плагин
+  await expect(win.locator('.panel-head').first()).toContainText('Переходы · 184'); // 58 + 123 + «Огонь» и «Блоки» + 1 плагин
   await win.getByTestId('trcat-gl3d').click();
   await expect(win.getByTestId('tr-gl:Cube')).toBeVisible();
   await expect(win.getByTestId('tr-gl:Cube')).toContainText('Куб');

@@ -335,7 +335,7 @@ export const DEMO_TEMPLATE: Template = {
   texts: [
     { start: 0.2, duration: 1.9, text: 'KADRO', preset: 'classic', style: { size: 136, font: 'Unbounded', bold: true }, anim: { in: { type: 'pop', dur: 0.45 }, out: { type: 'zoom', dur: 0.3 } }, y: 0.42 },
     { start: 0.6, duration: 1.5, text: tx('бесплатный видеоредактор'), preset: 'classic', style: { size: 44, font: 'Montserrat', bold: true }, anim: { in: { type: 'slideUp', dur: 0.4 } }, y: 0.55 },
-    { start: bar(1), duration: 1.8, text: tx('181 переход'), preset: 'boxwhite', style: { size: 66, font: 'Rubik', bold: true }, anim: { in: { type: 'pop', dur: 0.3 } }, y: 0.66 },
+    { start: bar(1), duration: 1.8, text: tx('183 перехода'), preset: 'boxwhite', style: { size: 66, font: 'Rubik', bold: true }, anim: { in: { type: 'pop', dur: 0.3 } }, y: 0.66 },
     { start: bar(2), duration: 1.8, text: tx('54 эффекта'), preset: 'box', style: { size: 66, font: 'Rubik', bold: true }, anim: { in: { type: 'pop', dur: 0.3 } }, y: 0.66 },
     { start: bar(3), duration: 1.8, text: tx('47 фильтров'), preset: 'boxwhite', style: { size: 66, font: 'Rubik', bold: true }, anim: { in: { type: 'pop', dur: 0.3 } }, y: 0.66 },
     { start: bar(4), duration: 1.8, text: tx('122 шрифта'), preset: 'box', style: { size: 60, font: 'Press Start 2P' }, anim: { in: { type: 'typewriter', dur: 0.5 } }, y: 0.66 },
