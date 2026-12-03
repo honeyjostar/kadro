@@ -224,6 +224,9 @@ export interface KadroApi {
   onPluginsChanged(cb: (list: PluginFile[]) => void): () => void;
   pluginCatalog(): Promise<import('./pluginCatalog').CatalogResult>;
   installPlugins(ids: string[]): Promise<import('./pluginCatalog').InstallResult>;
+  /** Платный пак: код покупки KP-… → расшифровать и поставить; обновить купленный. */
+  activatePack(code: string): Promise<import('./pluginCatalog').PackResult>;
+  refreshPack(id: string): Promise<import('./pluginCatalog').PackResult>;
   installPluginFiles(paths: string[]): Promise<import('./pluginCatalog').InstallResult>;
   pickPluginFiles(): Promise<import('./pluginCatalog').InstallResult>;
   removePlugin(file: string): Promise<boolean>;

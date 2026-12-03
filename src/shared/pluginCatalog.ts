@@ -22,7 +22,9 @@ export interface CatalogEntry {
 export interface CatalogIndex { version: 1; plugins: CatalogEntry[] }
 /** Что видит окно: запись каталога, текст шейдера и установлен ли он у человека. */
 export interface CatalogItem extends CatalogEntry { src: string; state: 'new' | 'installed' | 'update' }
-export interface CatalogResult { ok: boolean; items: CatalogItem[]; error?: string }
+export interface CatalogResult { ok: boolean; items: CatalogItem[]; error?: string; /** платные паки (shared/packs) */ packs?: import('./packs').PackState[] }
+/** Итог активации пака: что поставлено, и почему не вышло (format — не код пака, typo — опечатка, nomatch — код не от этих паков). */
+export interface PackResult extends InstallResult { pack?: string; error?: 'format' | 'typo' | 'nomatch' | 'net'; message?: string }
 export interface InstallResult { ok: boolean; installed: { kind: PluginKind; file: string; name: string }[]; errors: string[] }
 
 const DIR_OF: Record<PluginKind, string> = { transition: 'transitions', effect: 'effects', template: 'templates' };

@@ -13,5 +13,7 @@ for (const dir of ['transitions', 'effects', 'templates']) {
   }
 }
 const index = buildIndex(files);
-fs.writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
+// платные паки (npm run pack:make) — не трогаем
+const old = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')) as { packs?: unknown[] };
+fs.writeFileSync(path.join(root, 'index.json'), `${JSON.stringify(old.packs?.length ? { ...index, packs: old.packs } : index, null, 2)}\n`);
 console.log(`index.json: ${index.plugins.length} плагинов`);

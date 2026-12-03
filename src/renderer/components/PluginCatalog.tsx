@@ -3,10 +3,11 @@
 // перетаскиванием в окно Kadro; своё прислать в Мастерскую — через форму на GitHub.
 import { tx } from '../../shared/i18n';
 import { txj } from '../txj';
-import { BookOpen, Check, Download, FileUp, LayoutTemplate, Puzzle, RefreshCw, Search, Send, Trash2, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Check, Download, FileUp, KeyRound, LayoutTemplate, Package, Puzzle, RefreshCw, Search, Send, ShoppingBag, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pluginDef } from '../../shared/gl/glsl';
-import type { CatalogItem, InstallResult } from '../../shared/pluginCatalog';
+import type { CatalogItem, InstallResult, PackResult } from '../../shared/pluginCatalog';
+import type { PackState } from '../../shared/packs';
 import { glPlugins, useGlCatalog } from '../glRegistry';
 import { drawPreview } from '../pluginPreview';
 import { useSamplesReady } from '../sampleFrames';
@@ -30,6 +31,7 @@ export function reportInstall(r: InstallResult): void {
 export function PluginCatalog() {
   useGlCatalog();
   const [items, setItems] = useState<CatalogItem[] | null>(null);
+  const [packs, setPacks] = useState<PackState[]>([]);
   const [error, setError] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [q, setQ] = useState('');
@@ -37,7 +39,7 @@ export function PluginCatalog() {
   const close = () => getState().setPluginCatalogOpen(false);
   const load = () => {
     setItems(null); setError('');
-    void api.pluginCatalog().then((r) => { if (r.ok) setItems(r.items); else { setItems([]); setError(r.error ?? tx('Каталог не загрузился')); } });
+    void api.pluginCatalog().then((r) => { if (r.ok) { setItems(r.items); setPacks(r.packs ?? []); } else { setItems([]); setError(r.error ?? tx('Каталог не загрузился')); } });
   };
   useEffect(load, []);
   useEffect(() => { api.track('workshop/open'); }, []);
@@ -109,6 +111,12 @@ export function PluginCatalog() {
         )}
         {items && !error && shown.length === 0 && <p className="hint catalog-state">{tx('Ничего не нашлось.')}</p>}
 
+        {kind === 'all' && !q.trim() && packs.length > 0 && (
+          <div className="pack-row" data-testid="catalog-packs">
+            {packs.map((p) => <PackCard key={p.id} p={p} onDone={(st) => setPacks((cur) => cur.map((x) => (x.id === p.id ? { ...x, state: st } : x)))} />)}
+          </div>
+        )}
+
         <div className="catalog-grid">
           {shown.map((it) => (it.kind === 'template'
             ? <TemplateCard key={it.id} it={it} busy={busy === it.id} onInstall={() => void install(it)} onRemove={() => void remove(it)} />
@@ -121,6 +129,57 @@ export function PluginCatalog() {
           <button className="btn ghost small" onClick={() => api.openDocs('plugins')}><BookOpen size={13} />{tx('Как сделать свой')}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Что сказать после ввода кода пака. */
+function reportPack(r: PackResult): void {
+  const s = getState();
+  if (r.error === 'format') { s.toast(tx('Это не код пака: он начинается с KP- и состоит из 27 букв и цифр'), 'err'); return; }
+  if (r.error === 'typo') { s.toast(tx('В коде опечатка — проверь буквы (скопируй код целиком)'), 'err'); return; }
+  if (r.error === 'nomatch') { s.toast(tx('Код не подходит ни к одному паку'), 'err'); return; }
+  if (r.error === 'net') { s.toast(tx('Пак не скачался: {0}', r.message ?? r.errors.join(', ')), 'err'); return; }
+  if (r.pack) s.toast(tx('Пак «{0}» открыт: {1} шт. уже в «Плагинах» и «Моих шаблонах»', tx(r.pack), r.installed.length), 'ok');
+  for (const e of r.errors) s.toast(tx('Плагин не установлен: {0}', e), 'err');
+}
+
+/** Платный пак: что внутри, цена, «Купить» и поле для кода покупки. */
+function PackCard({ p, onDone }: { p: PackState; onDone: (st: PackState['state']) => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const activate = async () => {
+    setBusy(true);
+    const r = p.state === 'update' ? await api.refreshPack(p.id) : await api.activatePack(code);
+    setBusy(false);
+    reportPack(r);
+    if (r.pack && r.ok) { onDone('owned'); setCode(''); api.track('workshop/install'); }
+  };
+  const names = (k: string) => p.items.filter((x) => x.kind === k).map((x) => tx(x.name));
+  return (
+    <div className={`pack-card ${p.state}`} data-testid={`pack-${p.id}`}>
+      <div className="pack-head">
+        <Package size={18} />
+        <div className="pack-title"><b>{tx(p.name)}</b>{p.description && <p>{tx(p.description)}</p>}</div>
+        {p.state === 'locked' && <span className="pack-price">{p.price}</span>}
+      </div>
+      <ul className="pack-items">
+        {[['transition', tx('Переходы')], ['effect', tx('Эффекты')], ['template', tx('Шаблоны')]].map(([k, label]) => names(k).length > 0 && (
+          <li key={k}><span>{label}</span>{names(k).join(', ')}</li>
+        ))}
+      </ul>
+      {p.state === 'owned' && <span className="catalog-ok" data-testid="pack-owned"><Check size={14} />{tx('Куплено — всё уже в «Плагинах» и «Моих шаблонах»')}</span>}
+      {p.state === 'update' && <button className="btn small primary" disabled={busy} onClick={() => void activate()}><RefreshCw size={13} />{tx('Обновить пак')}</button>}
+      {p.state === 'locked' && (
+        <div className="pack-buy">
+          <button className="btn small primary" onClick={() => { api.track('workshop/open'); void api.openUrl(p.buy); }} data-testid="pack-buy"><ShoppingBag size={13} />{tx('Купить за {0}', p.price)}</button>
+          <label className="pack-code"><KeyRound size={13} />
+            <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder={tx('Код покупки: KP-…')} spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Enter' && code.trim()) void activate(); }} data-testid="pack-code" />
+          </label>
+          <button className="btn small" disabled={busy || !code.trim()} onClick={() => void activate()} data-testid="pack-activate">{tx('Открыть')}</button>
+        </div>
+      )}
     </div>
   );
 }

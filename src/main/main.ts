@@ -13,7 +13,7 @@ import { Readable } from 'node:stream';
 import type { AiJob, AiResponse, DemoFiles, ExportReq, HomeInfo, LibFolder, ModelInfo, RecentProject, ThemePref, VoiceInfo } from '../shared/ipc';
 import { countDeep, forgetLibMeta, libMeta, listDir, searchDir } from './library';
 import { cacheInfo, cleanTempOnStart, clearCache, knownProjectPaths } from './cache';
-import { ensurePluginDirs, installFiles, installFromCatalog, listPlugins, loadCatalog, removePlugin, removeWorkshopTemplate, watchPlugins } from './plugins';
+import { activatePack, ensurePluginDirs, installFiles, installFromCatalog, listPlugins, loadCatalog, refreshPack, removePlugin, removeWorkshopTemplate, watchPlugins } from './plugins';
 import { FONT_EXT, installFonts, listUserFonts, loadableFace, removeUserFonts, systemFontDirs, systemFonts, userFontsDir } from './fonts';
 import { packProject, packageExtras, relinkProject } from './pack';
 import { referenceTemplate } from './refEdit';
@@ -1643,6 +1643,8 @@ function registerIpc(): void {
   // каталог плагинов на GitHub и установка
   ipcMain.handle('plugins:catalog', () => loadCatalog());
   ipcMain.handle('plugins:install', (_e, ids: string[]) => installFromCatalog(Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : []));
+  ipcMain.handle('packs:activate', (_e, code: unknown) => activatePack(typeof code === 'string' ? code.slice(0, 120) : ''));
+  ipcMain.handle('packs:refresh', (_e, id: unknown) => refreshPack(typeof id === 'string' ? id.slice(0, 40) : ''));
   ipcMain.handle('plugins:installFiles', (_e, paths: string[]) => installFiles(Array.isArray(paths) ? paths.filter((x) => typeof x === 'string') : []));
   ipcMain.handle('plugins:pickFiles', async () => {
     let paths: string[];

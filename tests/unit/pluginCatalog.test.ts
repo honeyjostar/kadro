@@ -1,3 +1,4 @@
+import { validPack, type PackEntry } from '../../src/shared/packs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +15,15 @@ const files = ['transitions', 'effects', 'templates'].flatMap((d) => fs.readdirS
 
 describe('каталог плагинов сообщества', () => {
   it('index.json совпадает с файлами (после правки шейдера — npm run plugins:index)', () => {
-    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')) as CatalogIndex;
+    const { packs, ...index } = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')) as CatalogIndex & { packs?: unknown[] };
     expect(index).toEqual(buildIndex(files));
+    // платные паки: запись проходит проверку, файл пака на месте и совпадает по SHA-256
+    for (const p of packs ?? []) {
+      expect(validPack(p)).toBe(true);
+      const buf = fs.readFileSync(path.join(root, (p as PackEntry).file));
+      expect(createHash('sha256').update(buf).digest('hex')).toBe((p as PackEntry).sha256);
+      expect(buf.toString('utf8')).not.toMatch(/vec4 (transition|effect)\(/); // в открытом виде содержимого нет
+    }
   });
 
   it('каждый плагин: название, описание, автор, лицензия, без ошибок разбора, проходит проверку записи', () => {

@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { net, shell } from 'electron';
 import {
   CATALOG_URL, MAX_PLUGIN_BYTES, kindOfSource, pluginDirName, safePluginFile, validEntry, workshopTemplateId,
-  type CatalogEntry, type CatalogItem, type CatalogResult, type InstallResult, type PluginKind,
+  type CatalogEntry, type CatalogItem, type CatalogResult, type InstallResult, type PackResult, type PluginKind,
 } from '../shared/pluginCatalog';
+import { MAX_PACK_BYTES, codeToKey, validPack, type PackEntry, type PackState } from '../shared/packs';
+import { openPack } from './packCrypto';
 import { parseGlsl } from '../shared/gl/glsl';
 import { isTemplate } from '../shared/templates';
 
@@ -140,7 +142,15 @@ async function fetchText(url: string, limit: number, timeoutMs = 15_000): Promis
   } finally { clearTimeout(timer); }
 }
 
-let cache: { url: string; items: CatalogItem[] } | null = null;
+let cache: { url: string; items: CatalogItem[]; packs: PackEntry[] } | null = null;
+
+/** Купленные паки: id → ключ (base64) и SHA-256 поставленной версии — чтобы показать «Куплено» и обновить без кода. */
+type Owned = Record<string, { key: string; sha256: string }>;
+const packsFile = () => path.join(dataDir(), 'packs.json');
+function readOwned(): Owned {
+  try { const j = JSON.parse(fs.readFileSync(packsFile(), 'utf8')) as unknown; return j && typeof j === 'object' && !Array.isArray(j) ? j as Owned : {}; } catch { return {}; }
+}
+const packState = (e: PackEntry, o: Owned): PackState['state'] => (!o[e.id] ? 'locked' : o[e.id].sha256 === e.sha256 ? 'owned' : 'update');
 
 /** Куда ставится запись каталога: шейдер — в папку плагинов, шаблон — в «Мои шаблоны» под именем ws-<файл>.json. */
 function localFile(kind: PluginKind, fileName: string): string {
@@ -156,7 +166,7 @@ function localState(e: CatalogEntry): CatalogItem['state'] {
 export async function loadCatalog(): Promise<CatalogResult> {
   const url = catalogUrl();
   try {
-    const index = JSON.parse(await fetchText(url, 1024 * 1024)) as { version?: number; plugins?: unknown[] };
+    const index = JSON.parse(await fetchText(url, 1024 * 1024)) as { version?: number; plugins?: unknown[]; packs?: unknown[] };
     if (index.version !== 1 || !Array.isArray(index.plugins)) throw new Error(tx('Каталог в непонятном формате — обнови Kadro'));
     const entries = index.plugins.filter(validEntry).slice(0, 300);
     const base = url.slice(0, url.lastIndexOf('/') + 1);
@@ -175,8 +185,10 @@ export async function loadCatalog(): Promise<CatalogResult> {
     const order = new Map(entries.map((e, i) => [e.id, i]));
     items.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     if (entries.length && !items.length) throw new Error(tx('Не удалось скачать ни одного плагина'));
-    cache = { url, items };
-    return { ok: true, items };
+    const packs = (Array.isArray(index.packs) ? index.packs : []).filter(validPack).slice(0, 20);
+    cache = { url, items, packs };
+    const owned = readOwned();
+    return { ok: true, items, packs: packs.map((p) => ({ ...p, state: packState(p, owned) })) };
   } catch (e) {
     const msg = e instanceof Error ? (e.name === 'AbortError' ? tx('Сервер не ответил вовремя') : e.message) : String(e);
     return { ok: false, items: [], error: msg };
@@ -216,6 +228,62 @@ export async function installFromCatalog(ids: string[]): Promise<InstallResult> 
   }
   res.ok = res.errors.length === 0;
   return res;
+}
+
+/** Расшифровать и поставить пак ключом; null — ключ не от этого пака. */
+async function installPack(e: PackEntry, key: Uint8Array, base: string): Promise<PackResult | null> {
+  const text = await fetchText(base + e.file, MAX_PACK_BYTES, 60_000);
+  if (sha256(Buffer.from(text, 'utf8')) !== e.sha256) return { ok: false, installed: [], errors: [tx('{0}: файл повреждён', e.name)], error: 'net' };
+  const p = openPack(text, e.id, key);
+  if (!p) return null;
+  const res: PackResult = { ok: true, installed: [], errors: [], pack: e.name };
+  for (const it of p.items) {
+    try {
+      if (it.kind !== 'template' && (kindOfSource(it.src) !== it.kind || Buffer.byteLength(it.src) > MAX_PLUGIN_BYTES)) throw new Error(tx('не шейдер Kadro'));
+      writePlugin(it.kind, it.file, it.src);
+      res.installed.push({ kind: it.kind, file: it.file, name: it.kind === 'template' ? (JSON.parse(it.src) as { name: string }).name : parseGlsl(it.src).name ?? it.file });
+    } catch (err) { res.errors.push(`${it.file}: ${err instanceof Error ? err.message : String(err)}`); }
+  }
+  res.ok = res.errors.length === 0;
+  const owned = readOwned();
+  owned[e.id] = { key: Buffer.from(key).toString('base64'), sha256: e.sha256 };
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(packsFile(), JSON.stringify(owned, null, 2));
+  return res;
+}
+
+/** Ввели код покупки: найти его пак, расшифровать и поставить всё содержимое. */
+export async function activatePack(code: string): Promise<PackResult> {
+  const key = codeToKey(code);
+  if (!key) return { ok: false, installed: [], errors: [], error: 'format' };
+  if (key === 'typo') return { ok: false, installed: [], errors: [], error: 'typo' };
+  try {
+    if (!cache || cache.url !== catalogUrl()) await loadCatalog();
+    const url = catalogUrl();
+    const base = url.slice(0, url.lastIndexOf('/') + 1);
+    for (const e of cache?.packs ?? []) {
+      const r = await installPack(e, key, base);
+      if (r) return r;
+    }
+    return { ok: false, installed: [], errors: [], error: 'nomatch' };
+  } catch (e) {
+    return { ok: false, installed: [], errors: [], error: 'net', message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Обновить купленный пак до новой версии (ключ уже сохранён). */
+export async function refreshPack(id: string): Promise<PackResult> {
+  const o = readOwned()[id];
+  if (!o) return { ok: false, installed: [], errors: [], error: 'nomatch' };
+  try {
+    if (!cache || cache.url !== catalogUrl()) await loadCatalog();
+    const e = cache?.packs.find((x) => x.id === id);
+    if (!e) return { ok: false, installed: [], errors: [], error: 'nomatch' };
+    const url = catalogUrl();
+    return (await installPack(e, new Uint8Array(Buffer.from(o.key, 'base64')), url.slice(0, url.lastIndexOf('/') + 1))) ?? { ok: false, installed: [], errors: [], error: 'nomatch' };
+  } catch (e) {
+    return { ok: false, installed: [], errors: [], error: 'net', message: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Поставить файлы .glsl с диска (перетащили в окно или выбрали): переход или эффект — по тексту. */

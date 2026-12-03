@@ -1093,6 +1093,19 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.4; user-sele
 .catalog-ok { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
 .catalog-foot { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
 .catalog-modal .warn .btn { margin-left: auto; flex: none; }
+.pack-row { display: grid; gap: 12px; margin-bottom: 14px; }
+.pack-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--accent-soft); border-radius: var(--radius-m); background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--bg); }
+.pack-card.owned { border-color: var(--line); }
+.pack-head { display: flex; align-items: flex-start; gap: 10px; color: var(--accent); }
+.pack-title { flex: 1; color: var(--text); }
+.pack-title b { font-size: 14px; }
+.pack-title p { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pack-price { padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pack-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--text); }
+.pack-items span { color: var(--muted); margin-right: 6px; }
+.pack-buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pack-code { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.pack-code .input { flex: 1; font-family: var(--mono, ui-monospace, monospace); letter-spacing: 0.02em; }
 .settings-sec .warn span { white-space: pre-wrap; word-break: break-word; }
 .fx-gl .field { margin-bottom: 4px; }
 

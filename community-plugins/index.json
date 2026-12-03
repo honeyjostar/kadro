@@ -263,5 +263,35 @@
       "sha256": "c0f520cd53a8482592470acd33d26bd02634c416920f8e4affc8f05d450024d8",
       "size": 3436
     }
+  ],
+  "packs": [
+    {
+      "id": "blocks",
+      "name": "Блочный пак",
+      "description": "Для майнкрафт-эдитов: блок ломается и осыпается, мир грузится чанками, взрыв, красный «урон»",
+      "price": "99 ₽",
+      "buy": "https://t.me/kadroOffical",
+      "file": "packs/blocks.kpack",
+      "sha256": "2a8faf4db7fb699f0efeefe9c6eb22d97a295695e80710ec6ffa7153067a11b8",
+      "size": 8655,
+      "items": [
+        {
+          "kind": "transition",
+          "name": "Взрыв"
+        },
+        {
+          "kind": "transition",
+          "name": "Ломаю блок"
+        },
+        {
+          "kind": "transition",
+          "name": "Загрузка чанков"
+        },
+        {
+          "kind": "effect",
+          "name": "Урон"
+        }
+      ]
+    }
   ]
 }
