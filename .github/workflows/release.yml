@@ -207,7 +207,10 @@ jobs:
         if: steps.ver.outputs.skip != 'true'
         run: |
           cd release
-          sha256sum Kadro-Setup-*.exe Kadro-*-portable.zip Kadro-Web-Setup.exe > SHA256SUMS.txt
+          # копия установщика без номера версии: ссылка releases/latest/download/Kadro-Setup.exe всегда ведёт на свежий
+          # (в постах и на сайте она не устаревает; Kadro и веб-установщик по-прежнему берут файл с номером)
+          cp Kadro-Setup-${{ steps.ver.outputs.version }}.exe Kadro-Setup.exe
+          sha256sum Kadro-Setup-*.exe Kadro-Setup.exe Kadro-*-portable.zip Kadro-Web-Setup.exe > SHA256SUMS.txt
           # сколько Kadro займёт после установки — веб-установщик показывает по этому числу ход распаковки
           if [ -d win-unpacked ]; then echo "# installed-bytes $(du -sb win-unpacked | cut -f1)" >> SHA256SUMS.txt; fi
           cat SHA256SUMS.txt
@@ -234,6 +237,7 @@ jobs:
           body_path: docs/RELEASE_NOTES.md
           files: |
             release/Kadro-Setup-*.exe
+            release/Kadro-Setup.exe
             release/Kadro-*-portable.zip
             release/Kadro-Web-Setup.exe
             release/SHA256SUMS.txt

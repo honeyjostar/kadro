@@ -18,6 +18,9 @@ SITE = ROOT / 'site'
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'https://kadro-editor.github.io').rstrip('/')
 REPO = 'https://github.com/honeyjostar/kadro'
 LATEST = f'{REPO}/releases/latest'
+# кнопка «Скачать» — сразу файл установщика (страница релиза со списком файлов путает); app.js подменяет её на свежий
+# выпуск по API GitHub. Когда в выпусках появится Kadro-Setup.exe без номера — сюда {REPO}/releases/latest/download/Kadro-Setup.exe
+DL = f'{REPO}/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe'
 TG = 'https://t.me/kadroOffical'
 SRC_CAPCUT = 'https://dtf.ru/howto/5311103-capcut-v-rossii-kak-oplatit-capcut-pro'
 SRC_PREMIERE = 'https://costbench.com/software/video-editing/adobe-premiere-pro/'
@@ -300,7 +303,7 @@ def page(t: dict) -> str:
     <a class="brand" href="./"><img src="{a}/logo.svg" alt="" width="24" height="24">Kadro</a>
 {nav}
     <a class="l lang" href="{t['other']}" hreflang="{t['other_lang']}" lang="{t['other_lang']}">{esc(t['other_name'])}</a>
-    <a class="pill" data-dl href="{LATEST}">{esc(t['nav_dl'])}</a>
+    <a class="pill" data-dl data-goatcounter-click="download-windows" href="{DL}">{esc(t['nav_dl'])}</a>
   </div>
 </header>
 
@@ -311,7 +314,7 @@ def page(t: dict) -> str:
     <h1>{t['h1']}</h1>
     <p class="sub">{esc(t['sub'])}</p>
     <div class="cta">
-      <a class="btn" data-dl href="{LATEST}">{DL_ICON}{esc(t['dl'])}</a>
+      <a class="btn" data-dl data-goatcounter-click="download-windows" href="{DL}">{DL_ICON}{esc(t['dl'])}</a>
       <a class="link" href="#features">{esc(t['see'])}</a>
     </div>
     <p class="note" data-size="{esc(t['note'][0])}">{esc(t['note'][1])}</p>
@@ -371,7 +374,7 @@ def page(t: dict) -> str:
 <section class="get" id="download">
   <img class="icon rise" src="{a}/logo.svg" alt="" width="108" height="108">
   <h2 class="rise">{esc(t['g_h2'])}</h2>
-  <div class="cta"><a class="btn" data-dl href="{LATEST}">{DL_ICON}{esc(t['dl'])}</a></div>
+  <div class="cta"><a class="btn" data-dl data-goatcounter-click="download-windows" href="{DL}">{DL_ICON}{esc(t['dl'])}</a></div>
   <p class="note" style="margin-top:18px;font-size:14px;color:var(--muted)" data-size="{esc(t['note'][0])}">{esc(t['note'][1])}</p>
   <ol class="steps">
 {steps}

@@ -269,3 +269,18 @@ body.doc-page footer { color: #6e6e73; border-top-color: rgba(0, 0, 0, 0.08); }
 .doc-more { margin-top: 48px; }
 .ref-bar { position: relative; z-index: 45; padding: 12px 24px; text-align: center; font-size: 15px; background: #ff3d7f; color: #fff; }
 .ref-bar b { letter-spacing: .04em; }
+
+/* после «Скачать»: что делать дальше (экран SmartScreen) — карточка внизу, загрузке не мешает */
+.after-dl { position: fixed; z-index: 60; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); box-sizing: border-box; padding: 26px 28px 20px; border-radius: 22px; background: var(--tile); border: 1px solid var(--line); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6); color: var(--text); animation: after-dl-in 0.25s ease; }
+.after-dl[hidden] { display: none; }
+.after-dl h2 { margin: 0 32px 14px 0; font: 800 22px/1.2 Onest, sans-serif; }
+.after-dl ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.5; }
+.after-dl ol li::marker { color: var(--pink); font-weight: 800; }
+.after-dl b { color: #fff; font-weight: 500; }
+.after-dl .more { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
+.after-dl .more a { color: #ff6b9b; }
+.after-dl .x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--text); font: 400 22px/1 Onest, sans-serif; cursor: pointer; }
+.after-dl .x:hover { background: rgba(255, 255, 255, 0.16); }
+.after-dl .x:focus-visible, .after-dl a:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+@keyframes after-dl-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (prefers-reduced-motion: reduce) { .after-dl { animation: none; } }

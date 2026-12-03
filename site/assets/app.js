@@ -10,7 +10,10 @@ if (location.hostname === 'honeyjostar.github.io') {
   // прямая ссылка на установщик последней версии и его размер; звёзды
   const mb = (b) => Math.round(b / 1048576);
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => (r.ok ? r.json() : null)).then((rel) => {
-    const a = rel?.assets?.find((x) => /Setup.*\.exe$/i.test(x.name));
+    // полный установщик, не веб-установщик: маленький загрузчик без подписи антивирусы с ИИ-эвристикой считают
+    // подозрительным (12 из 69 на VirusTotal против 1 из 53 у полного); имя без номера — если есть в выпуске
+    const as = rel?.assets ?? [];
+    const a = as.find((x) => x.name === 'Kadro-Setup.exe') ?? as.find((x) => /^Kadro-Setup-[\d.]+\.exe$/i.test(x.name));
     if (!a) return;
     document.querySelectorAll('[data-dl]').forEach((el) => { el.href = a.browser_download_url; });
     document.querySelectorAll('[data-size]').forEach((el) => { el.textContent = el.dataset.size.replace('{mb}', mb(a.size)); });
@@ -88,6 +91,49 @@ if (location.hostname === 'honeyjostar.github.io') {
     if (visible && !video.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(() => undefined);
     else video.pause();
   }), { threshold: 0.3 }).observe(video.parentElement);
+})();
+
+// после «Скачать» — что делать дальше. Без подписи Windows встречает установщик экраном «Система Windows защитила
+// ваш компьютер», и большинство на нём останавливается: показываем, куда нажать, пока файл скачивается.
+(() => {
+  const btns = [...document.querySelectorAll('[data-dl]')];
+  if (!btns.length) return;
+  const en = document.documentElement.lang === 'en';
+  const T = en ? {
+    title: 'Kadro is downloading',
+    s1: 'Open <b>Kadro-Setup</b> from your browser’s downloads. If the browser asks whether to keep the file, choose <b>Keep</b>.',
+    s2: 'Windows may show <b>“Windows protected your PC”</b>. Click <b>More info</b>, then <b>Run anyway</b>. Windows says this about every new app without a paid signature; Kadro’s code is open on GitHub.',
+    s3: 'The rest is a normal install, about a minute.',
+    again: 'Download didn’t start?', direct: 'Direct link', help: 'Questions?', close: 'Close',
+  } : {
+    title: 'Kadro скачивается',
+    s1: 'Открой <b>Kadro-Setup</b> в загрузках браузера. Если браузер спросит, сохранить ли файл, — <b>Сохранить</b>.',
+    s2: 'Windows может показать <b>«Система Windows защитила ваш компьютер»</b>. Нажми <b>«Подробнее»</b>, затем <b>«Выполнить в любом случае»</b>. Так Windows встречает любую новую программу без платной подписи; код Kadro открыт на GitHub.',
+    s3: 'Дальше обычная установка, около минуты.',
+    again: 'Загрузка не началась?', direct: 'Прямая ссылка', help: 'Вопросы?', close: 'Закрыть',
+  };
+  let box = null;
+  const close = () => { if (box) box.hidden = true; };
+  const open = (href) => {
+    if (!box) {
+      box = document.createElement('aside');
+      box.className = 'after-dl';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-labelledby', 'after-dl-title');
+      box.innerHTML = `<button class="x" type="button" aria-label="${T.close}">×</button>
+        <h2 id="after-dl-title">${T.title}</h2>
+        <ol><li>${T.s1}</li><li>${T.s2}</li><li>${T.s3}</li></ol>
+        <p class="more">${T.again} <a class="direct" href="">${T.direct}</a> · ${T.help} <a href="https://t.me/kadroOffical">Telegram</a></p>`;
+      box.querySelector('.x').addEventListener('click', close);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      document.body.append(box);
+    }
+    box.querySelector('.direct').href = href;
+    box.hidden = false;
+    box.querySelector('.x').focus({ preventScroll: true });
+  };
+  // загрузку не трогаем: ссылка ведёт на файл как обычно, окно — рядом
+  btns.forEach((b) => b.addEventListener('click', () => setTimeout(() => open(b.href), 0)));
 })();
 
 // приглашение от друга: ?ref=КОД — показываем, что ввести в Kadro
