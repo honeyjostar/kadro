@@ -4,7 +4,7 @@ import { txj } from '../txj';
 import {
   Clapperboard, Activity, Gamepad2, Lock, Puzzle, Send, ImagePlay,
   Zap, AudioLines, BellRing, Blend, Volume2, Captions, Crop, Film, Image as ImageIcon, Layers, Mic, Move, Music, Palette, Plus,
-  LayoutTemplate, Smile, Sparkles, SlidersHorizontal, Trash2, Type, Upload, Wand2, FolderOpen, Box, Shuffle, WandSparkles, MoreHorizontal, Search, SkipBack, ArrowRightToLine, Scissors, FileText, Languages, Play, Pause, FileUp, Download, Users, ZoomIn, ArrowLeftCircle, Speaker, Timer, Star, History, MonitorPlay,
+  LayoutTemplate, Smile, Sparkles, SlidersHorizontal, Trash2, Type, Upload, Wand2, FolderOpen, Box, Boxes, Shuffle, WandSparkles, MoreHorizontal, Search, SkipBack, ArrowRightToLine, Scissors, FileText, Languages, Play, Pause, FileUp, Download, Users, ZoomIn, ArrowLeftCircle, Speaker, Timer, Star, History, MonitorPlay,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_CATS, FILTER_PRESETS, applyColorToPixel, effectiveColor, type FilterCat } from '../../shared/color';
@@ -31,7 +31,7 @@ import { applyPixelEffects } from '../engine/effectsPreview';
 import type { EffectType, MediaAsset, MediaClip, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, TransitionType, WordHighlight } from '../../shared/types';
 import {
   addAssetToTimeline, autoReframe, disableDenoise, disableRemoveBg, disableStab, enhanceVoice, importPaths, makeCaptions, pickAndImport, removeBackground, removePauses, translateCaptions,
-  setVoiceEffect, stabilizeClip, retouchClip, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
+  setVoiceEffect, stabilizeClip, retouchClip, blockWorldClip, disableBlockWorld, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
   loadDemoFiles, tryTemplate, autoVariant, importAudio, findOnTimeline, importSubtitles, exportSubtitles, dubProject, setPersonFx, addSubscribe, cloneSelf, applyMeme, addSticker, addTextTheme, openFriends, addLogoSpin,
   enhanceClip, disableEnhance, addAdjustmentLayer, beatPunch } from '../actions';
 import { aiAllowed, enhanceTarget } from '../../shared/enhance';
@@ -46,6 +46,7 @@ import { useClipJob, useJobRunning, useSelected } from '../hooks';
 import { api, getState, useStore, type LeftTab } from '../store';
 import { fmtDur, fmtTime, peakLevel } from '../util';
 import { ColorField, FontPicker, Progress, Seg, Slider, Toggle } from './controls';
+import type { BlockSize } from '../../shared/blockWorld';
 import { aiCovers, aiSource } from '../../shared/ai';
 import { NEON_DEFAULT, personWanted } from '../../shared/person';
 import { SUBSCRIBE_COLORS } from '../../shared/subscribe';
@@ -1487,6 +1488,8 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
   const [smooth, setSmooth] = useState(clip?.beauty?.smooth ?? 0.6);
   const [bright, setBright] = useState(clip?.beauty?.bright ?? 0.3);
   useEffect(() => { if (clip?.beauty) { setSmooth(clip.beauty.smooth); setBright(clip.beauty.bright); } }, [clip?.id, clip?.beauty]);
+  const [blockSize, setBlockSize] = useState<BlockSize>(clip?.blocks?.size ?? 'medium');
+  useEffect(() => { if (clip?.blocks) setBlockSize(clip.blocks.size); }, [clip?.id, clip?.blocks]);
   return (
     <>
       {!compact && (
@@ -1600,6 +1603,28 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
                   {clip.beauty?.enabled ? tx('Применить заново') : tx('Применить')}
                 </button>
                 {clip.beauty?.enabled && <button className="btn" onClick={() => disableRetouch(clip.id)} data-testid="ai-beauty-off">{tx('Убрать')}</button>}
+              </div>
+            </>
+          ) : <div className="hint small">{tx('Нужен видеоклип')}</div>}
+        </div>
+      )}
+
+      {asset?.kind !== 'audio' && (
+        <div className={`ai-card ${!clip || !isVideo ? 'off' : ''}`} data-testid="blocks-card">
+          <h4><Boxes size={15} />{tx('Блочный мир')}</h4>
+          <p className="hint">{tx('Видео собирается из кубиков: вблизи блоки крупнее, вдали мельче — глубину видит нейросеть.')}</p>
+          {clip && isVideo ? (
+            <>
+              <Seg value={blockSize} onChange={setBlockSize} testId="blocks-size"
+                options={[{ value: 'small', label: tx('Мелкие') }, { value: 'medium', label: tx('Средние') }, { value: 'large', label: tx('Крупные') }]} />
+              {clip.blocks?.enabled && (aiCovers(clip.blocks, clip.in, clip.out)
+                ? <div className="status-line ok">{tx('Готово — уже в превью и экспорте')}</div>
+                : <div className="status-line err">{tx('Клип обрезали после обработки — примени заново')}</div>)}
+              <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <button className="btn grow" disabled={busy} onClick={() => void blockWorldClip(clip.id, blockSize)} data-testid="ai-blocks">
+                  {clip.blocks?.enabled ? tx('Применить заново') : tx('Собрать из блоков')}
+                </button>
+                {clip.blocks?.enabled && <button className="btn" onClick={() => disableBlockWorld(clip.id)} data-testid="ai-blocks-off">{tx('Убрать')}</button>}
               </div>
             </>
           ) : <div className="hint small">{tx('Нужен видеоклип')}</div>}

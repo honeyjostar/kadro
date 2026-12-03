@@ -63,6 +63,7 @@ export type AiJob =
   | { kind: 'beauty'; jobId: string; path: string; in: number; out: number; offset: number; smooth: number; bright: number; width: number; height: number }
   | { kind: 'depth'; jobId: string; path: string; width: number; height: number; at?: number }
   | { kind: 'enhance'; jobId: string; mode: 'fast' | 'ai'; path: string; in: number; out: number; offset: number; width: number; height: number; fps: number }
+  | { kind: 'blocks'; jobId: string; path: string; in: number; out: number; offset: number; width: number; height: number; fps: number; size: import('./blockWorld').BlockSize; depth: boolean }
   | { kind: 'translate'; jobId: string; texts: string[]; from: import('./translate').LangCode; to: import('./translate').LangCode }
   | { kind: 'reach'; jobId: string; path: string; platform: import('./safezones').Platform | null };
 
@@ -87,6 +88,7 @@ export type AiOutput =
   | { kind: 'beauty'; path: string; range: [number, number] }
   | { kind: 'depth'; path: string; w: number; h: number }
   | { kind: 'enhance'; path: string; range: [number, number]; size: [number, number]; device?: 'gpu' | 'cpu' }
+  | { kind: 'blocks'; path: string; range: [number, number] }
   | { kind: 'reach'; report: import('./reach').ReachReport };
 
 export interface AiResponse { ok: boolean; output?: AiOutput; error?: string }

@@ -61,6 +61,17 @@ function ffBytes(args: string[], input?: Buffer): Promise<Buffer> {
 
 const N = 518;
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+/** Сторона квадратного входа нейросети (экспорт ONNX рассчитан ровно на 518 × 518). */
+export const DEPTH_N = N;
+
+/** Близость по кадру, уже сжатому до 518 × 518 RGB: 0…255, больше — ближе (нормировано по этому кадру). */
+export async function depthOfSquare(rgb: Uint8Array): Promise<Uint8Array> {
+  const sess = await getSession();
+  const x = new Float32Array(3 * N * N);
+  for (let i = 0; i < N * N; i++) for (let c = 0; c < 3; c++) x[c * N * N + i] = (rgb[i * 3 + c] / 255 - MEAN[c]) / STD[c];
+  const res = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, N, N]) });
+  return normalizeDepth(res[sess.outputNames[0]].data as Float32Array);
+}
 
 /** Карта глубины фото (или кадра видео в момент at) → серая PNG. Возвращает путь и размер карты. */
 export async function estimateDepth(src: string, width: number, height: number, out: string, at = 0): Promise<{ path: string; w: number; h: number }> {

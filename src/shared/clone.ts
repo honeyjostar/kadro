@@ -75,6 +75,7 @@ export function addClone(p: Project, clipId: string, src: CloneSource): { projec
       stab: undefined,
       beauty: undefined,
       enhance: undefined,
+      blocks: undefined,
       voice: undefined,
       person: undefined,
       transitionOut: undefined,

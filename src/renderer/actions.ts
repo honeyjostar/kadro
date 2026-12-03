@@ -58,6 +58,7 @@ import { mediaKeyTime } from '../shared/anim';
 import { addAdjustLayer } from '../shared/adjust';
 import { canvasToSource, followKeys, objectPath } from '../shared/follow';
 import { aiAllowed, type EnhanceMode } from '../shared/enhance';
+import type { BlockSize } from '../shared/blockWorld';
 import type { Photo3d, Photo3dMotion } from '../shared/photo3d';
 
 // ---------- импорт ----------
@@ -456,14 +457,52 @@ export function disableStab(clipId: string): void {
   void rebuildAfter(clipId, 'stab');
 }
 
-/** Обработки картинки идут цепочкой (стабилизация → ретушь → без фона): после смены звена пересобираем следующие. */
-async function rebuildAfter(clipId: string, changed: 'enhance' | 'stab' | 'beauty'): Promise<void> {
+/** Обработки картинки идут цепочкой (улучшение → стабилизация → ретушь → блоки → без фона): после смены звена
+ *  пересобираем следующие (каждое звено само пересобирает идущие за ним). */
+async function rebuildAfter(clipId: string, changed: 'enhance' | 'stab' | 'beauty' | 'blocks'): Promise<void> {
   const c = mediaClip(clipId)?.clip;
   if (!c) return;
-  if (changed === 'enhance' && c.stab?.enabled) { await stabilizeClip(clipId); return; }
-  if (changed === 'enhance' && c.beauty?.enabled) { await retouchClip(clipId, c.beauty.smooth, c.beauty.bright); return; }
-  if (changed === 'stab' && c.beauty?.enabled) { await retouchClip(clipId, c.beauty.smooth, c.beauty.bright); return; }
+  const order = ['enhance', 'stab', 'beauty', 'blocks'] as const;
+  const after = order.slice(order.indexOf(changed) + 1);
+  if (after.includes('stab') && c.stab?.enabled) { await stabilizeClip(clipId); return; }
+  if (after.includes('beauty') && c.beauty?.enabled) { await retouchClip(clipId, c.beauty.smooth, c.beauty.bright); return; }
+  if (after.includes('blocks') && c.blocks?.enabled) { await blockWorldClip(clipId, c.blocks.size); return; }
   if (c.removeBg.enabled) await removeBackground(clipId);
+}
+
+// ---------- «Блочный мир» ----------
+/** Видео из блоков: вблизи — крупные, вдали — мелкие (глубину видит нейросеть, модель скачивается один раз). */
+export async function blockWorldClip(clipId: string, size: BlockSize = 'medium'): Promise<boolean> {
+  const m = mediaClip(clipId);
+  if (!m || gifBlocked(m.p, m.clip, tx('Блочный мир'))) return false;
+  const a = m.p.assets.find((x) => x.id === m.clip.assetId);
+  if (!a || a.kind !== 'video') { getState().toast(tx('«Блочный мир» работает с видео')); return false; }
+  const inp = videoInputFor(m.clip, 'blocks');
+  const src = inp ? { path: inp.path, off: inp.offset } : { path: a.path, off: 0 };
+  const r = await runJob(tx('Собираю мир из блоков'), {
+    kind: 'blocks', jobId: `bl_${uidShort()}`, path: src.path, in: m.clip.in - src.off, out: m.clip.out - src.off, offset: src.off,
+    width: a.width, height: a.height, fps: Math.min(30, a.fps || 30), size, depth: true,
+  }, clipId);
+  if (!r.ok || r.output?.kind !== 'blocks') { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return false; }
+  const out = r.output;
+  getState().commit((p) => updateClip(p, clipId, { blocks: { enabled: true, status: 'ready', path: out.path, range: out.range, size } }));
+  getState().toast(tx('Мир из блоков готов — уже в превью и экспорте'), 'ok');
+  await rebuildAfter(clipId, 'blocks');
+  return true;
+}
+/** Ctrl+K «Блочный мир»: выделенные видеоклипы, а без выделения — видео основной дорожки. */
+export async function blockWorldSelected(size: BlockSize = 'medium'): Promise<void> {
+  const vids = cmdVideo().filter((v) => assetOf(v)?.kind === 'video');
+  if (!vids.length) { getState().toast(tx('«Блочный мир» работает с видео')); return; }
+  for (const x of vids) if (!(await blockWorldClip(x.id, size))) break;
+}
+export function disableBlockWorld(clipId: string): void {
+  getState().commit((p) => {
+    const f = findClip(p, clipId);
+    if (!f || f.clip.type !== 'media' || !f.clip.blocks) return p;
+    return updateClip(p, clipId, { blocks: { ...f.clip.blocks, enabled: false } });
+  });
+  void rebuildAfter(clipId, 'blocks');
 }
 
 // ---------- улучшение качества ----------
@@ -750,6 +789,8 @@ async function reprocessAi(clipId: string): Promise<void> {
   if (m.clip.stab?.enabled && aiStale(m.clip, 'stab')) await stabilizeClip(clipId); // сама пересоберёт ретушь и фон
   const c1 = mediaClip(clipId)?.clip;
   if (c1?.beauty?.enabled && aiStale(c1, 'beauty')) await retouchClip(clipId, c1.beauty.smooth, c1.beauty.bright);
+  const c2 = mediaClip(clipId)?.clip;
+  if (c2?.blocks?.enabled && aiStale(c2, 'blocks')) await blockWorldClip(clipId, c2.blocks.size);
   if (mediaClip(clipId)?.clip.removeBg.enabled && aiStale(mediaClip(clipId)!.clip, 'removeBg')) await removeBackground(clipId);
   if (mediaClip(clipId)?.clip.denoise.enabled && aiStale(mediaClip(clipId)!.clip, 'denoise')) await enhanceVoice(clipId);
   else await refreshVoice(clipId);
@@ -2730,6 +2771,14 @@ export async function runCommands(text: string, opts: { skip?: Command['kind'][]
         break;
       case 'shorts': s().setShortsOpen(true); done.push(tx('шортсы')); break;
       case 'loop': if (loopVideo()) done.push(tx('ролик зациклен')); break;
+      case 'blocks': {
+        const vids = cmdVideo().filter((v) => assetOf(v)?.kind === 'video');
+        if (!c.on) { let n = 0; for (const x of vids) if (x.blocks?.enabled) { disableBlockWorld(x.id); n++; } if (n) done.push(tx('блоки убраны')); break; }
+        let n = 0;
+        for (const x of vids) if (await blockWorldClip(x.id, 'medium')) n++;
+        if (n) done.push(tx('мир из блоков'));
+        break;
+      }
       case 'undo': s().undo(); break;
       case 'redo': s().redo(); break;
       case 'help':

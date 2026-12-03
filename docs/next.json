@@ -1,10 +1,10 @@
 {
-  "id": "2026-12-after-1.2",
+  "id": "2026-12-blocks",
   "ru": {
-    "title": "Склейки точно в ритм, звуки для монтажа и ровный цвет",
+    "title": "Мир из блоков, звуки для монтажа и ровный цвет",
     "when": "в декабре",
     "items": [
-      "Склейки точно на сильных долях — новая нейросеть ритма",
+      "«Блочный мир»: видео собирается из кубиков — вблизи крупнее, вдали мельче, глубину видит нейросеть",
       "Звуки для монтажа: свисты, удары, щелчки, переходы — бесплатно и без авторских прав",
       "Авто-монтаж выравнивает не только свет, но и цвет между кусками",
       "Kadro открывается быстрее на старых ноутбуках",
@@ -12,10 +12,10 @@
     ]
   },
   "en": {
-    "title": "Cuts right on the beat, sound effects and even color",
+    "title": "Block world, sound effects and even color",
     "when": "in December",
     "items": [
-      "Cuts land exactly on the downbeats — a new rhythm neural network",
+      "Block world: your video rebuilt from cubes — bigger up close, smaller far away, depth seen by a neural network",
       "Sound effects for editing: whooshes, hits, clicks, transitions — free and copyright-safe",
       "Auto-edit evens out color between shots, not just light",
       "Kadro opens faster on old laptops",

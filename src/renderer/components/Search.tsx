@@ -9,7 +9,7 @@ import { TRANSITIONS } from '../../shared/defaults';
 import { searchItems, type SearchItem } from '../../shared/search';
 import type { EffectType, TransitionType } from '../../shared/types';
 import {
-  autoZoomWords, autoSwitchCameras, importCapcut, syncByAudio, addAdjustmentLayer, addEffectTo, addMarkerAtPlayhead, applyTransition, deleteSelection, duplicateSelection, saveFrame, saveProject, selectedVisualClips, setFilterOn, splitAtPlayhead, beatPunch, loopVideo } from '../actions';
+  autoZoomWords, autoSwitchCameras, importCapcut, syncByAudio, addAdjustmentLayer, addEffectTo, addMarkerAtPlayhead, applyTransition, deleteSelection, duplicateSelection, saveFrame, saveProject, selectedVisualClips, setFilterOn, splitAtPlayhead, beatPunch, loopVideo, blockWorldSelected } from '../actions';
 import { useFavs } from '../favs';
 import { glEffects, glTransitions, useGlCatalog } from '../glRegistry';
 import { getState, type LeftTab } from '../store';
@@ -49,6 +49,7 @@ function buildItems(fav: ReturnType<typeof useFavs.getState>['s']): Item[] {
     { id: 'cmd-adjust', group: cmd, label: tx('Корректирующий слой'), keywords: [tx('фильтр на всё'), 'adjustment', tx('цвет на всё')], run: () => { addAdjustmentLayer(); } },
     { id: 'cmd-beatpunch', group: cmd, label: tx('Удар в ритм'), keywords: [tx('бит'), tx('ритм'), tx('толчок'), 'beat'], run: () => void beatPunch() },
     { id: 'cmd-loop', group: cmd, label: tx('Бесконечный ролик'), keywords: [tx('цикл'), tx('зациклить'), tx('повтор'), tx('по кругу'), 'loop'], run: () => void loopVideo() },
+    { id: 'cmd-blocks', group: cmd, label: tx('Блочный мир'), keywords: [tx('майнкрафт'), tx('блоки'), tx('кубики'), tx('воксели'), 'minecraft', 'voxel'], run: () => void blockWorldSelected() },
     { id: 'cmd-autozoom', group: cmd, label: tx('Автозум на важных словах'), keywords: [tx('наезд'), 'zoom'], run: () => void autoZoomWords('mid') },
     { id: 'cmd-textedit', group: cmd, label: tx('Монтаж текстом'), keywords: [tx('расшифровка'), tx('удалить слова'), tx('паразиты'), tx('команды')], run: () => s.setTextEditOpen(true) },
     { id: 'cmd-screenrec', group: cmd, label: tx('Записать экран или камеру'), keywords: [tx('запись экрана'), tx('веб-камера'), tx('скринкаст')], run: () => s.setScreenRecOpen(true) },

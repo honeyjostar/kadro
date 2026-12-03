@@ -36,6 +36,7 @@ export type Command =
   | { kind: 'delete' }
   | { kind: 'shorts' }
   | { kind: 'loop' }
+  | { kind: 'blocks'; on: boolean }
   | { kind: 'undo' }
   | { kind: 'redo' }
   | { kind: 'help' };
@@ -93,6 +94,8 @@ export function parseOne(part: string): Command | null {
   if (/(голос|речь|звук|voice)/.test(s) && (quieter || louder)) return { kind: 'voice', factor: quieter ? 0.7 : 1.4 };
   if (/(звук|sound|audio)/.test(s) && /(верни|включи|unmute|turn on)/.test(s)) return { kind: 'mute', on: false };
   if (/(звук|sound|audio)/.test(s) && off || /^(mute|заглуши)$/.test(s)) return { kind: 'mute', on: true };
+  // «как в майнкрафте», «собери из блоков» — «Блочный мир» (субтитры «как в майнкрафте» разобраны выше)
+  if (/(майнкрафт|майн(?![а-я])|minecraft|блочн\S* мир|из (блок|кубик)|в (блоки|кубики)|кубиками|воксел|voxel|block world)/.test(s)) return { kind: 'blocks', on: !off };
   if (/(стабилиз|тряск|трясет|дрожан|дрожит|stabil|shak)/.test(s)) return { kind: 'stabilize' };
   if (/(качеств|четк|четч|резк|резч|апскейл|upscale|enhance|sharp)/.test(s) || /(улучш|improve)/.test(s) && /(видео|картинк|изображ|кадр|video|picture|image)/.test(s)) return { kind: 'enhance' };
   if (/(фильтр|filter)/.test(s) && off) return { kind: 'filter', preset: 'none' };
@@ -157,7 +160,7 @@ export function parseCommands(text: string): { cmds: Command[]; unknown: string[
 export const COMMAND_HELP: { group: string; examples: string[] }[] = [
   { group: tx('Монтаж'), examples: [tx('убери паузы'), tx('убери слова-паразиты'), tx('ускорь в 2 раза'), tx('разрежь'), tx('стоп-кадр'), tx('подгони под бит'), tx('удар в ритм'), tx('зацикли'), tx('нарежь шортсы'), tx('отмени')] },
   { group: tx('Звук'), examples: [tx('музыку тише'), tx('музыку на 30%'), tx('убери музыку'), tx('голос громче'), tx('чистый голос'), tx('убери звук')] },
-  { group: tx('Картинка'), examples: [tx('сделай вертикально'), tx('стабилизируй'), tx('улучши качество'), tx('чёрно-белое'), tx('сделай светлее'), tx('убери фон'), tx('скрой лица'), tx('ретушь'), tx('добавь автозум')] },
+  { group: tx('Картинка'), examples: [tx('сделай вертикально'), tx('стабилизируй'), tx('улучши качество'), tx('чёрно-белое'), tx('сделай светлее'), tx('убери фон'), tx('скрой лица'), tx('ретушь'), tx('сделай как в майнкрафте'), tx('добавь автозум')] },
   { group: tx('Субтитры и выпуск'), examples: [tx('добавь субтитры'), tx('переведи субтитры на английский'), tx('спрячь субтитры'), tx('сделай обложку'), tx('экспорт')] },
 ];
 /** Короткий набор — чипами под строкой команды. */

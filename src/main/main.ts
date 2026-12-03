@@ -250,7 +250,7 @@ function aiWorker(lane: Lane): UtilityProcess {
 
 function workerCall<T>(id: string, msg: Record<string, unknown>): Promise<T> {
   // onnxruntime-node (фон, слежение, перевод) — в процессе «vision», sherpa-onnx — в «speech»
-  const lane: Lane = ['removeBg', 'reframe', 'translate', 'mtDownload', 'faces', 'trackBox', 'enhance', 'depth'].includes(String(msg.kind)) ? 'vision' : 'speech';
+  const lane: Lane = ['removeBg', 'reframe', 'translate', 'mtDownload', 'faces', 'trackBox', 'enhance', 'depth', 'blocks'].includes(String(msg.kind)) ? 'vision' : 'speech';
   return new Promise<T>((resolve, reject) => {
     const w = aiWorker(lane);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, lane, w });
@@ -573,6 +573,11 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       const r = await workerCall<{ device: 'gpu' | 'cpu' }>(id, { kind: 'enhance', path: job.path, in: job.in, out: job.out, width: job.width, height: job.height, fps: job.fps, tw: tgt.w, th: tgt.h, outPath: out });
       return { ok: true, output: { kind: 'enhance', path: out, range, size: [tgt.w, tgt.h], device: r.device } };
     }
+    if (job.kind === 'blocks') {
+      const out = path.join(cacheDir('ai'), `blocks_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.mp4`);
+      await workerCall(id, { kind: 'blocks', path: job.path, in: job.in, out: job.out, width: job.width, height: job.height, fps: job.fps, size: job.size, depth: job.depth, outPath: out });
+      return { ok: true, output: { kind: 'blocks', path: out, range: [job.in + job.offset, job.out + job.offset] } };
+    }
     if (job.kind === 'beauty') {
       const ac = new AbortController();
       aiAborts.set(id, ac);
@@ -659,9 +664,10 @@ async function refreshProject(project: Project): Promise<Project> {
   for (const t of project.tracks) for (const c of t.clips) {
     if (c.type !== 'media') continue;
     if (c.chroma?.paint && !fs.existsSync(c.chroma.paint.path)) delete c.chroma.paint; // карта кисти пропала — без неё
-    for (const k of ['removeBg', 'denoise', 'stab', 'voice'] as const) {
+    for (const k of ['removeBg', 'denoise', 'stab', 'voice', 'blocks'] as const) {
       const r = c[k];
-      if (r && r.status === 'ready' && (!r.path || !fs.existsSync(r.path))) c[k] = { ...r, enabled: r.enabled, status: 'none', path: undefined };
+      // файл обработки пропал — «не готово» (включённая обработка пересоберётся), остальные поля как были
+      if (r && r.status === 'ready' && (!r.path || !fs.existsSync(r.path))) Object.assign(r, { status: 'none', path: undefined });
     }
   }
   // обновления уйдут в окно, когда оно уже подхватит проект

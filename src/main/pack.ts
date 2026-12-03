@@ -10,7 +10,7 @@ import { dataDir } from './bins';
 import { FONT_EXT, filesForFamilies, installPackageFonts, loadableFace } from './fonts';
 import { pluginsDir } from './plugins';
 
-const AI_KEYS = ['removeBg', 'denoise', 'stab', 'beauty', 'voice', 'enhance'] as const;
+const AI_KEYS = ['removeBg', 'denoise', 'stab', 'beauty', 'voice', 'enhance', 'blocks'] as const;
 const PLUGIN_DIRS = { t: 'transitions', e: 'effects' } as const;
 
 const safeName = (s: string) => s.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80);

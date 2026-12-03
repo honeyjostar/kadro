@@ -199,6 +199,7 @@ export interface MediaClip {
   stab?: AiResult;              // стабилизированная копия фрагмента
   beauty?: AiResult & { smooth: number; bright: number }; // ретушь кожи (копия фрагмента)
   enhance?: AiResult & { mode: 'fast' | 'ai'; size?: [number, number] }; // улучшение качества (копия фрагмента в 1080p)
+  blocks?: AiResult & { size: import('./blockWorld').BlockSize }; // «Блочный мир»: копия фрагмента из блоков
   voice?: AiResult & { effect?: VoiceEffect; withDenoise?: boolean }; // обработанный звук с эффектом голоса
   effects?: Effect[];           // видеоэффекты (тряска, глитч, виньетка…)
   retime?: Retime;              // клип показывает копию фрагмента с реверсом / кривой скорости
