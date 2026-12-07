@@ -113,6 +113,9 @@ interface State {
   blurDraw: string | null;
   /** «Следовать за объектом»: обводка объекта для клипа followDraw.id (scale — менять размер вместе с объектом). */
   followDraw: { id: string; scale: boolean } | null;
+  /** «Выделить объект»: навёл на видео — объект подсвечивается, кликнул — выбран. */
+  objTool: boolean;
+  setObjTool: (on: boolean) => void;
   setFollowDraw: (f: { id: string; scale: boolean } | null) => void;
   /** Окно «Повторить монтаж по ролику»: fresh — новым проектом; ref — сразу разобрать этот ролик. */
   refOpen: { fresh: boolean; ref?: string; files?: string[] } | null;
@@ -294,6 +297,8 @@ export const useStore = create<State>((set, get) => ({
   blurShow: null,
   blurDraw: null,
   followDraw: null,
+  objTool: false,
+  setObjTool: (objTool) => set(objTool ? { objTool, playing: false, blurDraw: null, followDraw: null } : { objTool }),
   setFollowDraw: (followDraw) => set({ followDraw, blurDraw: null }),
   refOpen: null,
   keysOpen: false,

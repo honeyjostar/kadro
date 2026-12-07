@@ -16,7 +16,7 @@ import { renderGlSegments } from './engine/glExport';
 import { DEMO_SCENES, DEMO_TEMPLATE, applyTemplate, projectToTemplate, type Template } from '../shared/templates';
 import { autoEdit, type AutoSummary, type Highlights } from '../shared/autoEdit';
 import { readingTime, scriptBase, scriptEdit, splitScript, type ScriptScene, type ScriptSummary } from '../shared/scriptVideo';
-import type { AspectKey, BlurRegion, Clip, ExportOptions, MediaAsset, MediaClip, Model3D, PersonFx, Project, RampPoint, Retime, StickerMotion, TextClip, VoiceEffect, Word } from '../shared/types';
+import type { AspectKey, BlurRegion, Clip, ExportOptions, MediaAsset, MediaClip, Model3D, ObjectFx, PersonFx, Project, RampPoint, Retime, StickerMotion, TextClip, VoiceEffect, Word } from '../shared/types';
 import { retimeWords } from '../shared/captions';
 import { cuesToSrt, parseSubtitles } from '../shared/subtitles';
 import { copyAttrs } from '../shared/attrs';
@@ -38,9 +38,11 @@ import type { BlogStyle } from '../shared/blogCaptions';
 import { retentionIssues, zoomKeys, type RetIssue } from '../shared/retention';
 import { captionCues, dubPhrases, fitSpeed, placeDub, quietOriginal, slotOf } from '../shared/dub';
 import { personWanted } from '../shared/person';
+import { objFxWanted, objectLayerClip } from '../shared/objectFx';
+import type { ObjPoint } from '../shared/segment';
 import { SUBSCRIBE_DUR } from '../shared/subscribe';
 import { EFFECTS } from '../shared/effects';
-import { edit, layoutMain, setTransition } from '../shared/timeline';
+import { edit, layoutMain, placeFree, setTransition } from '../shared/timeline';
 import { BG_DURATION, bgPreset } from '../shared/backgrounds';
 import { TEXT_THEME_DUR, TEXT_THEMES } from '../shared/textThemes';
 import { rewardsOpen } from '../shared/rewards';
@@ -472,6 +474,8 @@ async function rebuildAfter(clipId: string, changed: 'enhance' | 'stab' | 'beaut
   if (after.includes('beauty') && c.beauty?.enabled) { await retouchClip(clipId, c.beauty.smooth, c.beauty.bright); return; }
   if (after.includes('blocks') && c.blocks?.enabled) { await blockWorldClip(clipId, c.blocks.size); return; }
   if (c.removeBg.enabled) await removeBackground(clipId);
+  // объект вырезан из прежней картинки — вырезаем заново
+  if (mediaClip(clipId)?.clip.object) { const o = mediaClip(clipId)!.clip.object!; await cutObject(clipId, o.at, o.points, o.level ?? null, true).catch(() => false); }
 }
 
 // ---------- «Блочный мир» ----------
@@ -798,6 +802,8 @@ async function reprocessAi(clipId: string): Promise<void> {
   if (mediaClip(clipId)?.clip.removeBg.enabled && aiStale(mediaClip(clipId)!.clip, 'removeBg')) await removeBackground(clipId);
   if (mediaClip(clipId)?.clip.denoise.enabled && aiStale(mediaClip(clipId)!.clip, 'denoise')) await enhanceVoice(clipId);
   else await refreshVoice(clipId);
+  const c3 = mediaClip(clipId)?.clip;
+  if (c3?.object && aiStale(c3, 'object')) await recutObject(clipId);
 }
 
 // ---------- извлечь звук ----------
@@ -1427,7 +1433,7 @@ export async function translateCaptions(from: LangCode, to: LangCode, mode: 'rep
 export function staleAiClips(p: Project): string[] {
   const out: string[] = [];
   for (const t of p.tracks) for (const c of t.clips) {
-    if (c.type === 'media' && (aiStale(c, 'removeBg') || aiStale(c, 'denoise') || aiStale(c, 'stab') || aiStale(c, 'beauty') || aiStale(c, 'voice') || aiStale(c, 'enhance'))) out.push(c.id);
+    if (c.type === 'media' && (aiStale(c, 'removeBg') || aiStale(c, 'denoise') || aiStale(c, 'stab') || aiStale(c, 'beauty') || aiStale(c, 'voice') || aiStale(c, 'enhance') || (!!c.objFx && aiStale(c, 'object')))) out.push(c.id);
   }
   return out;
 }
@@ -2263,6 +2269,139 @@ export async function setPersonFx(clipId: string, patch: Partial<PersonFx>): Pro
     return;
   }
   await removeBackground(clipId, true);
+}
+
+// ---------- выделение объекта: навёл — подсветился, кликнул — выбран, дальше с ним что-то делаем ----------
+/** Нейросеть выделения скачана? Нет — скачиваем (ход виден в списке задач). */
+export async function segPrepare(): Promise<boolean> {
+  const r = await runJob(tx('Скачиваю нейросеть выделения'), { kind: 'segPrepare', jobId: `sp_${uidShort()}` });
+  if (!r.ok) { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return false; }
+  return true;
+}
+
+/** Откуда и с какого момента брать кадр клипа для нейросети: та же картинка, что видна в клипе. */
+function segSource(c: MediaClip, a: MediaAsset): { path: string; off: number } {
+  const inp = videoInputFor(c, 'object');
+  return inp ? { path: inp.path, off: inp.offset } : { path: a.path, off: 0 };
+}
+
+/** Почему у клипа нельзя выделить объект (или null — можно). */
+export function objectBlocked(p: Project, c: Clip): string | null {
+  if (c.type !== 'media') return tx('Выделить объект можно на видео');
+  const a = p.assets.find((x) => x.id === c.assetId);
+  if (!a || a.kind !== 'video') return tx('Выделить объект можно на видео');
+  if (a.loop) return tx('Выделение объекта не работает с GIF — только с обычным видео');
+  if (c.pin) return tx('У клипа включены «Углы» — выдели объект без них');
+  return null;
+}
+
+let segAsk: Promise<boolean> | null = null;
+/**
+ * Кадр клипа в момент source (сек исходника) — нейросеть смотрит на него один раз (≈1 с), дальше маска под
+ * курсором считается мгновенно. Возвращает ключ кадра или null.
+ */
+export async function segFrameAt(clipId: string, source: number): Promise<string | null> {
+  const m = mediaClip(clipId);
+  if (!m) return null;
+  const a = m.p.assets.find((x) => x.id === m.clip.assetId);
+  if (!a || objectBlocked(m.p, m.clip)) return null;
+  const src = segSource(m.clip, a);
+  const job = () => api.runAi({ kind: 'segFrame', jobId: `sf_${uidShort()}`, path: src.path, t: Math.max(0, source - src.off) });
+  let r = await job();
+  if (!r.ok && r.error === 'SEG_MODEL') {
+    segAsk ??= segPrepare().finally(() => { segAsk = null; });
+    if (!(await segAsk)) return null;
+    r = await job();
+  }
+  if (!r.ok || r.output?.kind !== 'segFrame') { if (r.error && r.error !== 'SEG_MODEL') getState().toast(tx('Не получилось: {0}', r.error), 'err'); return null; }
+  return r.output.key;
+}
+
+/** Маска объекта под точками на кадре key (256 × 256, 0…255). null — кадр забыт (надо попросить заново). */
+export async function segMaskAt(key: string, points: ObjPoint[], level?: number | null): Promise<{ mask: Uint8Array; score: number; levels: number; present: boolean } | null> {
+  const r = await api.runAi({ kind: 'segPoint', jobId: `sq_${uidShort()}`, key, points, level: level ?? null });
+  if (!r.ok || r.output?.kind !== 'segPoint') return null;
+  return r.output;
+}
+
+/** Вырезать объект по всему клипу (точки — на кадре at, сек исходника). Уже вырезан по тем же точкам — не повторяем. */
+async function cutObject(clipId: string, at: number, points: ObjPoint[], level: number | null, quiet = false): Promise<boolean> {
+  const m = mediaClip(clipId);
+  if (!m) return false;
+  const why = objectBlocked(m.p, m.clip);
+  if (why) { getState().toast(why); return false; }
+  const c = m.clip;
+  const same = c.object && c.object.at === at && (c.object.level ?? null) === level && JSON.stringify(c.object.points) === JSON.stringify(points);
+  if (same && aiCovers(c.object, c.in, c.out)) return true;
+  const a = m.p.assets.find((x) => x.id === c.assetId)!;
+  const src = segSource(c, a);
+  // кадр, где выбрали, мог остаться за краем клипа (клип обрезали) — захватываем и его
+  const from = Math.min(c.in, at), to = Math.max(c.out, at + 0.05);
+  const r = await runJob(tx('Выделяю объект'), {
+    kind: 'objectCut', jobId: `oc_${uidShort()}`, path: src.path, in: from - src.off, out: to - src.off, offset: src.off, at: at - src.off, points, level,
+    width: a.width, height: a.height, fps: Math.min(60, a.fps || 30),
+  }, clipId);
+  if (!r.ok || r.output?.kind !== 'objectCut') { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return false; }
+  const out = r.output;
+  getState().commit((p) => updateClip(p, clipId, { object: { enabled: true, status: 'ready', path: out.path, range: out.range, at, points, level, found: out.found } }));
+  if (!quiet && out.found < 0.6) getState().toast(tx('Объект виден не весь клип: Kadro не нашёл его на части кадров (закрыли или ушёл из кадра)'));
+  return true;
+}
+
+/**
+ * Выделить объект и что-то с ним сделать: подсветить, затемнить всё вокруг, оставить цвет только ему, размыть фон,
+ * спрятать за него текст. Нейросеть ведёт объект по всему клипу (вперёд и назад от кадра, где кликнули).
+ */
+export async function selectObject(clipId: string, at: number, points: ObjPoint[], level: number | null, fx: ObjectFx): Promise<boolean> {
+  api.track('object');
+  if (!(await cutObject(clipId, at, points, level))) return false;
+  const c = findClip(getState().project, clipId)?.clip;
+  if (c?.type !== 'media') return false;
+  const next: ObjectFx = { ...(c.objFx ?? {}), ...fx };
+  getState().commit((p) => updateClip(p, clipId, { objFx: objFxWanted(next) ? next : undefined }));
+  getState().select([clipId]);
+  getState().toast(tx('Объект выделен — настройки в «ИИ» → «Объект отдельно». Отменить — Ctrl+Z'), 'ok');
+  return true;
+}
+
+/** Поменять, что делаем с выделенным объектом (карточка «Объект отдельно»). */
+export function setObjectFx(clipId: string, patch: Partial<ObjectFx>): void {
+  const c = findClip(getState().project, clipId)?.clip;
+  if (c?.type !== 'media') return;
+  const next: ObjectFx = { ...(c.objFx ?? {}), ...patch };
+  for (const k of Object.keys(next) as (keyof ObjectFx)[]) if (next[k] === undefined || next[k] === false || next[k] === 0) delete next[k];
+  getState().commit((p) => updateClip(p, clipId, { objFx: objFxWanted(next) ? next : undefined }), `objfx-${Object.keys(patch).join('-')}`);
+}
+
+/** Убрать выделение объекта с клипа. */
+export function clearObject(clipId: string): void {
+  getState().commit((p) => updateClip(p, clipId, { object: undefined, objFx: undefined }));
+}
+
+/** Объект — отдельным клипом на дорожке выше: его можно двигать, увеличивать, класть эффекты. */
+export async function cutObjectToLayer(clipId: string, at?: number, points?: ObjPoint[], level: number | null = null): Promise<string | null> {
+  if (at !== undefined && points && !(await cutObject(clipId, at, points, level))) return null;
+  const f = findClip(getState().project, clipId);
+  if (!f || f.clip.type !== 'media' || !f.clip.object || !aiCovers(f.clip.object, f.clip.in, f.clip.out)) { getState().toast(tx('Сначала выдели объект')); return null; }
+  api.track('object-layer');
+  const id = uid('clip');
+  const base = f.clip;
+  getState().commit((p) => edit(p, (d) => {
+    const layer = objectLayerClip(base, id);
+    Object.assign(layer, { muted: true, transitionOut: undefined, cutSound: undefined, stab: undefined, beauty: undefined, enhance: undefined, blocks: undefined, voice: undefined, denoise: { enabled: false, status: 'none' }, blend: undefined, chroma: undefined });
+    placeFree(d, 'video', layer);
+  }));
+  getState().select([id]);
+  getState().toast(tx('Объект — отдельным клипом на дорожке выше: двигай, увеличивай, добавляй эффекты'), 'ok');
+  return id;
+}
+
+/** Обработка картинки поменялась или клип стал длиннее — вырезать объект заново по тем же точкам. */
+async function recutObject(clipId: string): Promise<void> {
+  const c = mediaClip(clipId)?.clip;
+  const o = c?.object;
+  if (!c || !o) return;
+  await cutObject(clipId, o.at, o.points, o.level ?? null, true).catch(() => false);
 }
 
 // ---------- кнопка «Подписаться» ----------

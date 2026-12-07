@@ -157,6 +157,26 @@ export interface PersonFx {
   layer?: boolean;
 }
 
+/**
+ * Выделенный объект (навёл — кликнул в плеере): что с ним делать. Объект — отдельным слоем поверх клипа,
+ * как человек у PersonFx, только вырезает его нейросеть выделения по клику, а не удаление фона.
+ */
+export interface ObjectFx {
+  /** подсветка: светящийся контур вокруг объекта; pulse — вспыхивает под бит */
+  glow?: { color: string; width: number; pulse: boolean };
+  /** всё вокруг объекта темнее, 0…1 */
+  dim?: number;
+  /** цвет только у объекта — всё вокруг чёрно-белое */
+  mono?: boolean;
+  /** фон за объектом размыт, 0…1 */
+  blur?: number;
+  /** текст за объектом: объект поверх надписей (субтитры — всё равно сверху) */
+  front?: boolean;
+}
+
+/** Вырезанный объект: файл с прозрачностью и где его выбрали (сек исходника, точки — доли кадра). */
+export type ObjectCut = AiResult & { at: number; points: import('./segment').ObjPoint[]; level?: number | null; found?: number };
+
 export interface Effect { type: EffectType; amount: number; params?: Record<string, number | boolean | number[]> } // amount 0..1
 
 export type VoiceEffect = 'none' | 'chipmunk' | 'deep' | 'robot' | 'echo' | 'hall' | 'radio' | 'phone' | 'megaphone' | 'studio' | 'bassboost' | 'tunnel';
@@ -208,6 +228,9 @@ export interface MediaClip {
   anim?: { in?: ClipAnim; out?: ClipAnim }; // появление и исчезновение
   /** человек отдельным слоем поверх фона (нужно удаление фона): портрет, неоновый контур, текст за человеком */
   person?: PersonFx;
+  /** выделенный объект (нейросеть выделения) и что с ним делать */
+  object?: ObjectCut;
+  objFx?: ObjectFx;
   tilt?: { x: number; y: number };   // 3D-наклон, градусы (x — вперёд-назад, y — влево-вправо)
   /** растянуть или сжать картинку: по ширине и по высоте (1 — как есть). Растягивается исходник, потом — вписывание в кадр */
   stretch?: { x: number; y: number };

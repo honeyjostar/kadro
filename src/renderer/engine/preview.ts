@@ -22,6 +22,7 @@ import { BLUR_SIGMA_1080, placeOnCanvas, stretchedSize, unitScale } from '../../
 import { drawText } from '../../shared/textRender';
 import { logoBox, progressBox } from '../../shared/logo';
 import { expandPerson, neonPulse, projectBeats } from '../../shared/person';
+import { expandObject } from '../../shared/objectFx';
 import { expandSfx } from '../../shared/sfx';
 import { clipDuration, clipEnd, projectDuration, trackSilent } from '../../shared/timeline';
 import { applyGlEffects, drawAnyTransition, glEffectsOf } from './glDraw';
@@ -174,7 +175,7 @@ export class PreviewEngine {
 
   setProject(p: Project): void {
     // человек отдельным слоем (портрет, неон, текст за человеком) — клип раскладывается на фон и вырезанного человека
-    this.project = expandSfx(expandPerson(p)); // и звуки на стыках — своей дорожкой
+    this.project = expandSfx(expandObject(expandPerson(p))); // и звуки на стыках — своей дорожкой
     this.beats = projectBeats(p);
     this.duckIv = null; // где говорят — пересчитается при первом звуке
     this.ensureLogo(p);

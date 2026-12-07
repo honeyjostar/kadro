@@ -57,6 +57,7 @@ export function shortcutSections(): Section[] {
       { keys: ['Ctrl+I'], what: tx('добавить файлы') },
       { keys: [prem ? 'Ctrl+F' : 'Ctrl+K'], what: tx('поиск по всему: эффекты, переходы, фильтры, команды') },
       { keys: ['F'], what: tx('плеер на весь экран') },
+      { keys: ['O'], what: tx('выделить объект на видео: навёл — обвёлся, кликнул — выбран') },
       { keys: ['Ctrl+\\'], what: tx('спрятать или показать боковые панели') },
       { keys: ['F1', 'Ctrl+/'], what: tx('это окно') },
       { keys: ['Esc'], what: tx('закрыть окно') },

@@ -7,6 +7,7 @@ import {
   LayoutTemplate, Smile, Sparkles, SlidersHorizontal, Trash2, Type, Upload, Wand2, FolderOpen, Box, Boxes, Shuffle, WandSparkles, MoreHorizontal, Search, SkipBack, ArrowRightToLine, Scissors, FileText, Languages, Play, Pause, FileUp, Download, Users, ZoomIn, ArrowLeftCircle, Speaker, Timer, Star, History, MonitorPlay,
 Minus,
 HeartPulse,
+MousePointerClick,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_CATS, FILTER_PRESETS, applyColorToPixel, effectiveColor, type FilterCat } from '../../shared/color';
@@ -25,17 +26,18 @@ import { CLONE_OFFSET, CLONE_OFFSETS } from '../../shared/clone';
 import { MEMES, type MemeId } from '../../shared/memes';
 import { MASCOT_STICKERS, STICKER_GROUPS, STICKER_MOTIONS } from '../../shared/stickers';
 import {
-  addText, animAllCaptions, clipEnd, findClip, mainTrack, projectDuration, removeAsset, setTransition, styleAllCaptions, updateClip,
+  addText, animAllCaptions, clipDuration, clipEnd, findClip, mainTrack, projectDuration, removeAsset, setTransition, styleAllCaptions, updateClip,
 } from '../../shared/timeline';
 import { EFFECT_CATS, EFFECTS, fxGeometry, particleEffects, type EffectCat } from '../../shared/effects';
 import { drawParticles } from '../../shared/particles';
 import { applyPixelEffects } from '../engine/effectsPreview';
-import type { EffectType, MediaAsset, MediaClip, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, TransitionType, WordHighlight } from '../../shared/types';
+import type { EffectType, MediaAsset, MediaClip, ObjectFx, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, TransitionType, WordHighlight } from '../../shared/types';
 import {
   addAssetToTimeline, autoReframe, disableDenoise, disableRemoveBg, disableStab, enhanceVoice, importPaths, makeCaptions, pickAndImport, removeBackground, removePauses, translateCaptions,
   setVoiceEffect, stabilizeClip, retouchClip, blockWorldClip, disableBlockWorld, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
   loadDemoFiles, tryTemplate, autoVariant, importAudio, findOnTimeline, importSubtitles, exportSubtitles, dubProject, setPersonFx, addSubscribe, cloneSelf, applyMeme, addSticker, addTextTheme, openFriends, addLogoSpin,
-  enhanceClip, disableEnhance, addAdjustmentLayer, beatPunch } from '../actions';
+  enhanceClip, disableEnhance, addAdjustmentLayer, beatPunch, setObjectFx, clearObject, cutObjectToLayer } from '../actions';
+import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, objectReady } from '../../shared/objectFx';
 import { aiAllowed, enhanceTarget } from '../../shared/enhance';
 import { useMenu, type MenuEntry } from './Menu';
 import { sampleCanvas, useSamplesReady } from '../sampleFrames';
@@ -745,6 +747,51 @@ function PersonCard({ clip, busy }: { clip: MediaClip | null; busy: boolean }) {
         <Toggle label={tx('Текст за человеком')} hint={tx('Надписи — за спиной человека, субтитры — всё равно сверху')} on={!!f.front} testId="person-front"
           onChange={(v) => set({ front: v || undefined })} />
         {personWanted(clip.person) && !ready && <p className="hint small">{busy ? tx('Вырезаю человека…') : tx('Нужно удалить фон — запустится само.')}</p>}
+      </>}
+    </div>
+  );
+}
+
+/** Выделенный объект (инструмент «Выделить объект» в плеере): подсветка, затемнение вокруг, цвет только у него… */
+function ObjectCard({ clip, busy }: { clip: MediaClip | null; busy: boolean }) {
+  const f = clip?.objFx ?? {};
+  const ready = !!clip && objectReady(clip);
+  const set = (patch: Partial<ObjectFx>) => { if (clip) setObjectFx(clip.id, patch); };
+  const open = () => { if (clip) { getState().select([clip.id]); if (getState().playhead < clip.start || getState().playhead >= clip.start + clipDuration(clip)) getState().setPlayhead(clip.start + 0.01); } getState().setObjTool(true); };
+  return (
+    <div className={`ai-card obj-card ${!clip ? 'off' : ''}`} data-testid="obj-card">
+      <h4><MousePointerClick size={15} />{tx('Объект отдельно')}</h4>
+      <p className="hint">{tx('Наведи на предмет в плеере и кликни — Kadro поведёт его по всему клипу. Подсвети его, затемни всё вокруг или оставь цвет только ему.')}</p>
+      {!clip ? <div className="hint small">{tx('Нужен видеоклип')}</div> : !clip.object ? (
+        <button className="btn block" onClick={open} data-testid="obj-open"><MousePointerClick size={14} />{tx('Выделить объект (O)')}</button>
+      ) : <>
+        {!ready && <p className="hint small">{busy ? tx('Веду объект по клипу…') : tx('Клип изменился — объект нужно выделить заново.')}</p>}
+        {ready && (clip.object.found ?? 1) < 0.6 && <p className="hint small" data-testid="obj-partly">{tx('Объект виден не весь клип: Kadro не нашёл его на части кадров.')}</p>}
+        <Toggle label={tx('Подсветить')} hint={tx('Светящийся контур вокруг объекта')} on={!!f.glow} testId="objfx-glow"
+          onChange={(v) => set({ glow: v ? { ...GLOW_DEFAULT } : undefined })} />
+        {f.glow && <>
+          <ColorField label={tx('Цвет подсветки')} value={f.glow.color} onChange={(color) => set({ glow: { ...f.glow!, color } })} />
+          <Slider label={tx('Толщина')} min={4} max={40} step={1} value={f.glow.width} format={(v) => `${Math.round(v)}`}
+            onChange={(width) => set({ glow: { ...f.glow!, width } })} testId="objfx-glow-width" />
+          <Toggle label={tx('Вспыхивает под бит')} hint={tx('Нужен найденный ритм у музыки (вкладка «Аудио»), иначе — 2 раза в секунду')} on={f.glow.pulse}
+            onChange={(pulse) => set({ glow: { ...f.glow!, pulse } })} testId="objfx-glow-pulse" />
+        </>}
+        <Toggle label={tx('Затемнить всё вокруг')} hint={tx('Как луч прожектора на объекте')} on={!!f.dim} testId="objfx-dim"
+          onChange={(v) => set({ dim: v ? DIM_DEFAULT : undefined })} />
+        {!!f.dim && <Slider label={tx('Насколько темнее')} min={0.1} max={1} step={0.05} value={f.dim} format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => set({ dim: v })} testId="objfx-dim-amount" />}
+        <Toggle label={tx('Цвет только у объекта')} hint={tx('Всё вокруг — чёрно-белое')} on={!!f.mono} testId="objfx-mono" onChange={(v) => set({ mono: v || undefined })} />
+        <Toggle label={tx('Размыть фон')} hint={tx('Фон за объектом размыт, объект — чёткий')} on={!!f.blur} testId="objfx-blur"
+          onChange={(v) => set({ blur: v ? OBJ_BLUR_DEFAULT : undefined })} />
+        {!!f.blur && <Slider label={tx('Размытие фона')} min={0.1} max={1} step={0.05} value={f.blur} format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => set({ blur: v })} testId="objfx-blur-amount" />}
+        <Toggle label={tx('Текст за объектом')} hint={tx('Надписи — за объектом, субтитры — всё равно сверху')} on={!!f.front} testId="objfx-front"
+          onChange={(v) => set({ front: v || undefined })} />
+        <div className="row-btns" style={{ marginTop: 8 }}>
+          <button className="btn small" disabled={busy || !ready} onClick={() => void cutObjectToLayer(clip.id)} data-testid="objfx-layer"><Layers size={13} />{tx('Отдельным клипом')}</button>
+          <button className="btn small" disabled={busy} onClick={open} data-testid="objfx-again">{tx('Выделить другой')}</button>
+          <button className="btn small" disabled={busy} onClick={() => clearObject(clip.id)} data-testid="objfx-clear">{tx('Убрать')}</button>
+        </div>
       </>}
     </div>
   );
@@ -1544,6 +1591,7 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
         ) : <div className="hint small">{tx('Нужен видеоклип')}</div>}
       </div>}
 
+      {asset?.kind !== 'audio' && <ObjectCard clip={clip && isVideo ? clip : null} busy={busy} />}
       {asset?.kind !== 'audio' && <PersonCard clip={clip && isVideo ? clip : null} busy={busy} />}
       {asset?.kind !== 'audio' && <CloneCard clip={clip && isVideo ? clip : null} busy={busy} />}
 

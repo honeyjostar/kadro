@@ -1,6 +1,6 @@
 import { tx } from '../../shared/i18n';
 import { txj } from '../txj';
-import { Camera, Fullscreen, Maximize2, Minimize2, Pause, Play, SkipBack, SkipForward, Upload } from 'lucide-react';
+import { Camera, Fullscreen, Maximize2, Minimize2, MousePointerClick, Pause, Play, SkipBack, SkipForward, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { placeOnCanvas, stretchedSize } from '../../shared/geometry';
 import { mediaPropsAt } from '../../shared/anim';
@@ -19,40 +19,8 @@ const PREVIEW_CAP: Record<PreviewQuality, number> = { auto: 1080, high: 1080, me
 import { fmtTime } from '../util';
 import { FormatMenu } from './FormatMenu';
 import { PLATFORMS, SAFE_ZONES, isVertical, type Platform } from '../../shared/safezones';
-
-interface Box { id: string; cx: number; cy: number; w: number; h: number; rot: number; kind: 'media' | 'text'; pin?: number[] }
-
-const measure = document.createElement('canvas').getContext('2d')!;
-
-/** Рамка клипа в координатах окна просмотра в момент t (с учётом анимации). */
-function boxOf(p: Project, c: Clip, W: number, H: number, t: number): Box | null {
-  if (c.type === 'text') {
-    const b = textBounds(measure, c, W, H, t - c.start);
-    return { id: c.id, cx: b.cx, cy: b.cy, w: b.w, h: b.h, rot: b.rotation, kind: 'text' };
-  }
-  const a = p.assets.find((x) => x.id === c.assetId);
-  if (!a || a.kind === 'audio') return null;
-  if (c.pin) {
-    // «Углы»: рамка — по четырём точкам
-    const xs = [c.pin[0], c.pin[2], c.pin[4], c.pin[6]].map((v) => v * W);
-    const ys = [c.pin[1], c.pin[3], c.pin[5], c.pin[7]].map((v) => v * H);
-    const x0 = Math.min(...xs); const x1 = Math.max(...xs); const y0 = Math.min(...ys); const y1 = Math.max(...ys);
-    return { id: c.id, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, rot: 0, kind: 'media', pin: c.pin };
-  }
-  const mp = mediaPropsAt(c, t);
-  const ss = stretchedSize(a.width, a.height, c.stretch);
-  const pl = placeOnCanvas(W, H, ss.w, ss.h, c.fit, { x: mp.x, y: mp.y, scale: mp.scale, rotation: mp.rotation });
-  return { id: c.id, cx: pl.cx, cy: pl.cy, w: pl.w, h: pl.h, rot: pl.rotation, kind: 'media' };
-}
-
-function inside(b: Box, x: number, y: number): boolean {
-  const r = (-b.rot * Math.PI) / 180;
-  const dx = x - b.cx;
-  const dy = y - b.cy;
-  const lx = dx * Math.cos(r) - dy * Math.sin(r);
-  const ly = dx * Math.sin(r) + dy * Math.cos(r);
-  return Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2;
-}
+import { boxOf, inside, type Box } from './stageBox';
+import { ObjectPicker } from './ObjectPicker';
 
 // окно плеера — для полноэкранного режима по клавише F и из поиска
 let fsTarget: HTMLElement | null = null;
@@ -153,6 +121,7 @@ export function Player() {
   const blurShow = useStore((s) => s.blurShow);
   const blurDraw = useStore((s) => s.blurDraw);
   const followDraw = useStore((s) => s.followDraw);
+  const objTool = useStore((s) => s.objTool);
   const [drawRect, setDrawRect] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const hideAt = useMemo(() => {
     const id = blurDraw ?? blurShow;
@@ -378,7 +347,7 @@ export function Player() {
               ))}
             </>
           )}
-          {box && !box.pin && !blurDraw && !followDraw && (
+          {box && !box.pin && !blurDraw && !followDraw && !objTool && (
             <div className="sel-box" style={{ left: box.cx - box.w / 2, top: box.cy - box.h / 2, width: box.w, height: box.h, transform: box.rot ? `rotate(${box.rot}deg)` : undefined }}
               onPointerDown={(e) => startDrag(e, 'move')} data-testid="sel-box">
               {(['nw', 'ne', 'sw', 'se'] as const).map((c) => (
@@ -411,6 +380,7 @@ export function Player() {
               )}
             </div>
           )}
+          <ObjectPicker dispW={dispW} dispH={dispH} />
           {empty && (
             <div className="empty-stage">
               <h2>{tx('Начни с видео')}</h2>
@@ -456,6 +426,8 @@ export function Player() {
             {PLATFORMS.map((x) => <option key={x.id} value={x.id}>{txj('Зоны {0}', x.label)}</option>)}
           </select>
           <FormatMenu />
+          <button className={`icon-btn ${objTool ? 'on' : ''}`} aria-pressed={objTool} onClick={() => getState().setObjTool(!objTool)} disabled={duration <= 0} data-testid="obj-tool"
+            title={tx('Выделить объект (O): наведи на видео — предмет обведётся, кликни — и подсвети его, затемни всё вокруг или вынеси отдельным клипом')}><MousePointerClick size={16} /></button>
           <button className="icon-btn" title={tx('Сохранить кадр картинкой (Shift+E)')} onClick={() => void saveFrame()} disabled={duration <= 0} data-testid="save-frame"><Camera size={16} /></button>
           <button className={`icon-btn ${wide ? 'on' : ''}`} onClick={() => getState().setWide(!wide)} data-testid="player-wide" aria-pressed={wide}
             title={wide ? tx('Обычный вид: вернуть боковые панели и таймлайн (Ctrl+\\)') : tx('Большой плеер: спрятать боковые панели и ужать таймлайн (Ctrl+\\)')}>{wide ? <Minimize2 size={16} /> : <Fullscreen size={16} />}</button>

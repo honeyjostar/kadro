@@ -250,7 +250,7 @@ function aiWorker(lane: Lane): UtilityProcess {
 
 function workerCall<T>(id: string, msg: Record<string, unknown>): Promise<T> {
   // onnxruntime-node (фон, слежение, перевод) — в процессе «vision», sherpa-onnx — в «speech»
-  const lane: Lane = ['removeBg', 'reframe', 'translate', 'mtDownload', 'faces', 'trackBox', 'enhance', 'depth', 'blocks'].includes(String(msg.kind)) ? 'vision' : 'speech';
+  const lane: Lane = ['removeBg', 'reframe', 'translate', 'mtDownload', 'faces', 'trackBox', 'enhance', 'depth', 'blocks', 'segPrepare', 'segFrame', 'segPoint', 'objectCut'].includes(String(msg.kind)) ? 'vision' : 'speech';
   return new Promise<T>((resolve, reject) => {
     const w = aiWorker(lane);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, lane, w });
@@ -393,7 +393,7 @@ async function transcribeOn(id: string, wav: string, model: AsrModelId): Promise
 function activityLabel(kind: AiJob['kind']): string {
   const names: Partial<Record<AiJob['kind'], string>> = {
     highlights: tx('Разбор видео'), beats: tx('Поиск ритма'), captions: tx('Субтитры'), tts: tx('Озвучка'), translate: tx('Перевод'),
-    reframe: tx('Кадрирование'), faces: tx('Поиск лиц'), refEdit: tx('Повтор монтажа'), reach: tx('Проверка охватов'),
+    reframe: tx('Кадрирование'), faces: tx('Поиск лиц'), objectCut: tx('Выделение объекта'), segFrame: tx('Выделение объекта'), segPoint: tx('Выделение объекта'), segPrepare: tx('Выделение объекта'), refEdit: tx('Повтор монтажа'), reach: tx('Проверка охватов'),
   };
   return names[kind] ?? tx('ИИ: {0}', kind);
 }
@@ -541,6 +541,27 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       const r = await workerCall<{ frames: import('../shared/blur').DetFrame[] }>(id, { kind: 'faces', path: job.path, in: job.in, out: job.out, width: job.width, height: job.height, image: job.image });
       return { ok: true, output: { kind: 'faces', frames: r.frames } };
     }
+    if (job.kind === 'segPrepare') {
+      await workerCall(id, { kind: 'segPrepare' });
+      return { ok: true, output: { kind: 'download' } };
+    }
+    if (job.kind === 'segFrame') {
+      const { segReady } = await import('./ai/segment');
+      if (!segReady()) return { ok: false, error: 'SEG_MODEL' };
+      await workerCall(id, { kind: 'segFrame', key: id, path: job.path, t: job.t });
+      return { ok: true, output: { kind: 'segFrame', key: id } };
+    }
+    if (job.kind === 'segPoint') {
+      const r = await workerCall<{ mask: Uint8Array; score: number; levels: number; present: boolean } | null>(id, { kind: 'segPoint', key: job.key, points: job.points, level: job.level ?? null });
+      if (!r) return { ok: false, error: 'SEG_FRAME' };
+      return { ok: true, output: { kind: 'segPoint', mask: new Uint8Array(r.mask), score: r.score, levels: r.levels, present: r.present } };
+    }
+    if (job.kind === 'objectCut') {
+      const out = path.join(cacheDir('ai'), `obj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webm`);
+      const r = await workerCall<{ found: number }>(id, { kind: 'objectCut', path: job.path, in: job.in, out: job.out, at: job.at, points: job.points, level: job.level ?? null, width: job.width, height: job.height, fps: job.fps, outPath: out });
+      const off = job.offset ?? 0;
+      return { ok: true, output: { kind: 'objectCut', path: out, range: [job.in + off, job.out + off], found: r.found } };
+    }
     if (job.kind === 'trackBox') {
       const r = await workerCall<{ boxes: import('../shared/types').BlurBox[] }>(id, { kind: 'trackBox', path: job.path, in: job.in, out: job.out, at: job.at, box: job.box, width: job.width, height: job.height });
       return { ok: true, output: { kind: 'trackBox', boxes: r.boxes } };
@@ -664,7 +685,7 @@ async function refreshProject(project: Project): Promise<Project> {
   for (const t of project.tracks) for (const c of t.clips) {
     if (c.type !== 'media') continue;
     if (c.chroma?.paint && !fs.existsSync(c.chroma.paint.path)) delete c.chroma.paint; // карта кисти пропала — без неё
-    for (const k of ['removeBg', 'denoise', 'stab', 'voice', 'blocks'] as const) {
+    for (const k of ['removeBg', 'denoise', 'stab', 'voice', 'blocks', 'object'] as const) {
       const r = c[k];
       // файл обработки пропал — «не готово» (включённая обработка пересоберётся), остальные поля как были
       if (r && r.status === 'ready' && (!r.path || !fs.existsSync(r.path))) Object.assign(r, { status: 'none', path: undefined });

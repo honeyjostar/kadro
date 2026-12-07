@@ -36,6 +36,10 @@ type Msg =
   | { id: string; kind: 'trackBox'; path: string; in: number; out: number; at: number; box: { x: number; y: number; w: number; h: number }; width: number; height: number }
   | { id: string; kind: 'mtDownload'; pairs: string[] }
   | { id: string; kind: 'translate'; texts: string[]; route: import('../shared/translate').Pair[] }
+  | { id: string; kind: 'segPrepare' }
+  | { id: string; kind: 'segFrame'; key: string; path: string; t: number }
+  | { id: string; kind: 'segPoint'; key: string; points: import('../shared/segment').ObjPoint[]; level?: number | null }
+  | { id: string; kind: 'objectCut'; path: string; in: number; out: number; at: number; points: import('../shared/segment').ObjPoint[]; level?: number | null; width: number; height: number; fps: number; outPath: string }
   | { cancel: string };
 
 interface Port { on(ev: 'message', cb: (e: { data: Msg }) => void): void; postMessage(m: unknown): void }
@@ -153,6 +157,23 @@ port.on('message', async (e) => {
     } else if (m.kind === 'faces') {
       const { detectFaces } = await import('../main/ai/faces');
       result = { frames: await detectFaces({ src: m.path, ss: m.in, dur: m.out - m.in, width: m.width, height: m.height, image: m.image, onProgress: (p) => progress(p, tx('Ищу лица')), signal: ac.signal }) };
+    } else if (m.kind === 'segPrepare') {
+      const { downloadSeg, segReady, SEG_MB } = await import('../main/ai/segment');
+      if (!segReady()) await downloadSeg((p) => progress(p, tx('Скачиваю нейросеть выделения ({0} МБ, один раз)', SEG_MB)), ac.signal);
+      result = {};
+    } else if (m.kind === 'segFrame') {
+      const { segFrame } = await import('../main/ai/segment');
+      await segFrame(m.key, m.path, m.t);
+      result = {};
+    } else if (m.kind === 'segPoint') {
+      const { segPoint } = await import('../main/ai/segment');
+      result = await segPoint(m.key, m.points, m.level);
+    } else if (m.kind === 'objectCut') {
+      const { objectCut, segReady, downloadSeg, SEG_MB } = await import('../main/ai/segment');
+      if (!segReady()) await downloadSeg((p) => progress(p * 0.2, tx('Скачиваю нейросеть выделения ({0} МБ, один раз)', SEG_MB)), ac.signal);
+      fs.rmSync(m.outPath, { force: true });
+      result = await objectCut({ src: m.path, ss: m.in, dur: m.out - m.in, fps: m.fps, width: m.width, height: m.height, out: m.outPath, at: m.at, points: m.points, level: m.level,
+        onProgress: (p, stage) => progress(p, stage), signal: ac.signal });
     } else if (m.kind === 'trackBox') {
       const { trackBox } = await import('../main/ai/track');
       result = { boxes: await trackBox({ src: m.path, in: m.in, out: m.out, at: m.at, box: m.box, width: m.width, height: m.height, onProgress: (p) => progress(p, tx('Слежу за предметом')), signal: ac.signal }) };

@@ -49,6 +49,7 @@ function buildItems(fav: ReturnType<typeof useFavs.getState>['s']): Item[] {
     { id: 'cmd-adjust', group: cmd, label: tx('Корректирующий слой'), keywords: [tx('фильтр на всё'), 'adjustment', tx('цвет на всё')], run: () => { addAdjustmentLayer(); } },
     { id: 'cmd-beatpunch', group: cmd, label: tx('Удар в ритм'), keywords: [tx('бит'), tx('ритм'), tx('толчок'), 'beat'], run: () => void beatPunch() },
     { id: 'cmd-loop', group: cmd, label: tx('Бесконечный ролик'), keywords: [tx('цикл'), tx('зациклить'), tx('повтор'), tx('по кругу'), 'loop'], run: () => void loopVideo() },
+    { id: 'cmd-object', group: cmd, label: tx('Выделить объект'), keywords: [tx('объект'), tx('предмет'), tx('подсветить'), tx('выделение'), tx('прожектор'), tx('цвет только'), 'select', 'object', 'highlight'], run: () => s.setObjTool(true) },
     { id: 'cmd-blocks', group: cmd, label: tx('Блочный мир'), keywords: [tx('майнкрафт'), tx('блоки'), tx('кубики'), tx('воксели'), 'minecraft', 'voxel'], run: () => void blockWorldSelected() },
     { id: 'cmd-autozoom', group: cmd, label: tx('Автозум на важных словах'), keywords: [tx('наезд'), 'zoom'], run: () => void autoZoomWords('mid') },
     { id: 'cmd-textedit', group: cmd, label: tx('Монтаж текстом'), keywords: [tx('расшифровка'), tx('удалить слова'), tx('паразиты'), tx('команды')], run: () => s.setTextEditOpen(true) },

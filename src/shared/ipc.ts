@@ -65,7 +65,12 @@ export type AiJob =
   | { kind: 'enhance'; jobId: string; mode: 'fast' | 'ai'; path: string; in: number; out: number; offset: number; width: number; height: number; fps: number }
   | { kind: 'blocks'; jobId: string; path: string; in: number; out: number; offset: number; width: number; height: number; fps: number; size: import('./blockWorld').BlockSize; depth: boolean }
   | { kind: 'translate'; jobId: string; texts: string[]; from: import('./translate').LangCode; to: import('./translate').LangCode }
-  | { kind: 'reach'; jobId: string; path: string; platform: import('./safezones').Platform | null };
+  | { kind: 'reach'; jobId: string; path: string; platform: import('./safezones').Platform | null }
+  // выделение объекта: скачать нейросеть; кадр под курсором (t — сек файла); маска по точкам; объект по всему клипу
+  | { kind: 'segPrepare'; jobId: string }
+  | { kind: 'segFrame'; jobId: string; path: string; t: number }
+  | { kind: 'segPoint'; jobId: string; key: string; points: import('./segment').ObjPoint[]; level?: number | null }
+  | { kind: 'objectCut'; jobId: string; path: string; in: number; out: number; offset: number; at: number; points: import('./segment').ObjPoint[]; level?: number | null; width: number; height: number; fps: number };
 
 export type AiOutput =
   | { kind: 'captions'; cues: Cue[]; text: string; device?: 'gpu' | 'cpu' }
@@ -89,7 +94,10 @@ export type AiOutput =
   | { kind: 'depth'; path: string; w: number; h: number }
   | { kind: 'enhance'; path: string; range: [number, number]; size: [number, number]; device?: 'gpu' | 'cpu' }
   | { kind: 'blocks'; path: string; range: [number, number] }
-  | { kind: 'reach'; report: import('./reach').ReachReport };
+  | { kind: 'reach'; report: import('./reach').ReachReport }
+  | { kind: 'segFrame'; key: string }
+  | { kind: 'segPoint'; mask: Uint8Array; score: number; levels: number; present: boolean }
+  | { kind: 'objectCut'; path: string; range: [number, number]; found: number };
 
 export interface AiResponse { ok: boolean; output?: AiOutput; error?: string }
 

@@ -12,6 +12,12 @@ Kadro распространяется под GNU GPL v3 или новее. В �
 | sherpa-onnx, собранный с ONNX Runtime 1.22 и [DirectML](https://github.com/microsoft/DirectML) 1.15.4; библиотеки Microsoft Visual C++ (`msvcp140`, `vcruntime140` — распространяемые файлы Visual Studio) | Apache-2.0, MIT; DirectML и Visual C++ — по лицензиям Microsoft на распространяемые файлы | распознавание речи на видеокарте, `resources/sherpa-dml`; сборка — в релизе [native-deps](https://github.com/honeyjostar/kadro/releases/tag/native-deps) |
 | [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting) | GPL-3.0 | удаление фона, слежение за человеком |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT | поиск речи и пауз |
+| [SAM 2.1](https://github.com/facebookresearch/sam2) hiera-tiny (Meta), в формате ONNX — [onnx-community](https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX) | Apache-2.0 | выделение объекта на видео; скачивается при первом использовании, файлы сверяются по SHA-256 |
+| [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) Small, в формате ONNX — [fabio-sim/Depth-Anything-ONNX](https://github.com/fabio-sim/Depth-Anything-ONNX) | Apache-2.0 | глубина кадра: 3D-фото, «Блочный мир»; скачивается при первом использовании |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) realesr-general-x4v3 | BSD-3-Clause | улучшение качества |
+| [YuNet](https://github.com/opencv/opencv_zoo) (OpenCV Zoo) | MIT | поиск лиц |
+| [CLIP](https://github.com/openai/CLIP) ViT-B/32 (OpenAI), в формате ONNX — [Xenova](https://huggingface.co/Xenova/clip-vit-base-patch32) | MIT | авто-ролик: что в кадре; скачивается при первом использовании |
+| [Beat This!](https://github.com/CPJKU/beat_this) (CPJKU), в формате ONNX — [ashudesai/songbird-models](https://huggingface.co/ashudesai/songbird-models); мел-фильтры — [musetric/beat-this-onnx](https://github.com/musetric/beat-this-onnx) | MIT | поиск ритма музыки; скачивается при первом использовании |
 | [RNNoise](https://github.com/xiph/rnnoise) / [arnndn-models](https://github.com/GregorR/rnnoise-models) | BSD-3-Clause | чистка голоса |
 | NVIDIA Parakeet TDT 0.6B v3 (через sherpa-onnx) | CC-BY-4.0 | модель распознавания речи, скачивается по кнопке |
 | GigaAM v2 (через sherpa-onnx) | MIT | модель распознавания русской речи, скачивается по кнопке |

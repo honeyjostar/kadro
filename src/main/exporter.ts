@@ -16,6 +16,7 @@ import { encoderPlan, type EncoderEngine } from '../shared/hw';
 import { hardwareInfo } from './hardware';
 import { loadLuts } from './luts';
 import { expandPerson } from '../shared/person';
+import { expandObject } from '../shared/objectFx';
 import { expandSfx } from '../shared/sfx';
 import { stickerArgs, stickerFilter, stickerSize, TG_KBPS, TG_STICKER } from '../shared/tgSticker';
 import { duckNow, speechIntervals } from '../shared/duck';
@@ -135,7 +136,7 @@ export async function exportProject(req: ExportReq, onProgress: (p: number) => v
     project = { ...project, settings: { ...project.settings, logo: undefined } };
   }
   // человек отдельным слоем (портрет, неон, текст за человеком) — фон и вырезанный человек, как в плеере
-  project = expandSfx(expandPerson(project)); // и звуки на стыках — своей дорожкой
+  project = expandSfx(expandObject(expandPerson(project))); // и звуки на стыках — своей дорожкой
   const job = path.join(cacheDir('export'), `job_${Date.now()}`);
   fs.mkdirSync(job, { recursive: true });
   try {

@@ -1431,6 +1431,15 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.4; user-sele
 .blur-outline.oval { border-radius: 50%; }
 .blur-outline.off { border-color: rgba(255, 196, 64, 0.95); }
 .blur-draw { position: absolute; inset: 0; cursor: crosshair; touch-action: none; background: rgba(0, 0, 0, 0.12); z-index: 5; }
+.obj-pick { position: absolute; inset: 0; cursor: crosshair; touch-action: none; z-index: 5; }
+.obj-pick.looking { cursor: progress; }
+.obj-mask { position: absolute; pointer-events: none; transform-origin: center; }
+.obj-chip { width: max-content; max-width: min(560px, 80vw); white-space: normal; text-align: center; color: var(--text); }
+/* панель действий может выходить за края узкого вертикального кадра — по бокам плеера место есть */
+.obj-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center;
+  width: max-content; max-width: min(900px, 92vw); padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--raised) 92%, transparent); border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); cursor: default; }
+.obj-bar .btn { padding: 5px 10px; font-size: 12.5px; gap: 6px; }
 .blur-draw-rect { position: absolute; border: 2px solid var(--accent); background: rgba(255, 255, 255, 0.08); border-radius: 2px; }
 .hide-btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .hide-btns .btn { flex: 1 1 auto; justify-content: center; }

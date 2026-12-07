@@ -41,6 +41,7 @@ time you use it, and to check for updates (you can turn that off).
 - **Cut into shorts** — a stream, podcast or vlog: Kadro listens to the speech, finds the most gripping moments and turns each into a vertical video — the frame follows the person, creator-style captions, a hook title.
 - **Dubbing with translation** — Russian ⇄ English: recognizes the speech, translates it and voices it with another voice on the same timing, offline.
 - **Swipe check** — Kadro watches the video like TikTok does and marks where viewers will leave (a quiet start, a long static shot, pauses, quiet sound); most come with a one-click fix.
+- **Select object** — hover over the video to outline anything, click, then highlight it, darken everything around it, keep color only on it or move it to its own clip; Kadro follows it through the whole clip.
 - **Person as a separate layer** — text behind the person, a neon outline that flashes to the beat, and portrait mode with a blurred background.
 - **Clone yourself** — you, twice in the frame: Kadro takes you from another moment of the video (or a second take) and puts you on top with the background removed.
 - **Meme buttons** — dramatic zoom, to be continued…, bass boost, slow-mo with a boom; each with its own sound composed for Kadro.

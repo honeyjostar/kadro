@@ -1,25 +1,25 @@
 {
-  "id": "2026-12-blocks",
+  "id": "2026-12-object",
   "ru": {
-    "title": "Мир из блоков, звуки для монтажа и ровный цвет",
+    "title": "Выделение объекта, блочный мир и звуки для монтажа",
     "when": "в декабре",
     "items": [
+      "«Выделить объект»: навёл мышь — предмет обвёлся, кликнул — подсвети его, затемни всё вокруг или оставь цвет только ему. Kadro ведёт его по всему клипу",
       "«Блочный мир»: видео собирается из кубиков — вблизи крупнее, вдали мельче, глубину видит нейросеть",
       "Звуки для монтажа: свисты, удары, щелчки, переходы — бесплатно и без авторских прав",
       "Авто-монтаж выравнивает не только свет, но и цвет между кусками",
-      "Kadro открывается быстрее на старых ноутбуках",
-      "Игровые шрифты для заголовков"
+      "Kadro открывается быстрее на старых ноутбуках"
     ]
   },
   "en": {
-    "title": "Block world, sound effects and even color",
+    "title": "Object selection, block world and sound effects",
     "when": "in December",
     "items": [
+      "Select object: hover to outline anything, click — then highlight it, darken everything around it or keep color only on it. Kadro follows it through the whole clip",
       "Block world: your video rebuilt from cubes — bigger up close, smaller far away, depth seen by a neural network",
       "Sound effects for editing: whooshes, hits, clicks, transitions — free and copyright-safe",
       "Auto-edit evens out color between shots, not just light",
-      "Kadro opens faster on old laptops",
-      "Gaming fonts for titles"
+      "Kadro opens faster on old laptops"
     ]
   }
 }

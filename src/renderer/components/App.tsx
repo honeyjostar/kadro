@@ -206,6 +206,8 @@ export function App() {
       if (!ctrl && e.shiftKey && e.code === 'KeyE') { e.preventDefault(); void saveFrame(); return; }
       // F — плеер на весь экран, Ctrl+\\ — спрятать или показать боковые панели
       if (!ctrl && !e.altKey && !e.shiftKey && e.code === 'KeyF') { e.preventDefault(); togglePlayerFullscreen(); return; }
+      // O — выделить объект на видео
+      if (!ctrl && !e.altKey && !e.shiftKey && e.code === 'KeyO') { e.preventDefault(); if (projectDuration(s.project) > 0) s.setObjTool(!s.objTool); return; }
       if (ctrl && e.code === 'Backslash') { e.preventDefault(); s.setWide(!s.wide); return; }
       if (ctrl && (k === 'z' || k === 'я') && !e.shiftKey) { e.preventDefault(); s.undo(); return; }
       if (ctrl && ((k === 'z' || k === 'я') && e.shiftKey || k === 'y' || k === 'н')) { e.preventDefault(); s.redo(); return; }

@@ -2,7 +2,7 @@ import { voiceChanged } from './voiceFx';
 import type { AiResult, MediaClip } from './types';
 
 const EPS = 1e-3;
-type AiKind = 'removeBg' | 'denoise' | 'stab' | 'voice' | 'beauty' | 'enhance' | 'blocks';
+type AiKind = 'removeBg' | 'denoise' | 'stab' | 'voice' | 'beauty' | 'enhance' | 'blocks' | 'object';
 
 /** Годится ли обработанный файл для текущего фрагмента клипа. */
 export function aiCovers(r: AiResult | undefined, clipIn: number, clipOut: number): boolean {
@@ -36,7 +36,9 @@ export function videoSource(c: MediaClip): { path: string; offset: number; alpha
 /** Из чего строить следующую обработку картинки: стабилизация — из улучшенной копии, ретушь — из стабилизированной
  *  (или улучшенной), блоки — из ретуши, стабилизации или улучшенной, удаление фона — из блоков и дальше по цепочке.
  *  null — из оригинала. */
-export function videoInputFor(c: MediaClip, kind: 'stab' | 'beauty' | 'blocks' | 'removeBg'): { path: string; offset: number } | null {
+export function videoInputFor(c: MediaClip, kind: 'stab' | 'beauty' | 'blocks' | 'removeBg' | 'object'): { path: string; offset: number } | null {
+  // выделенный объект — из той же картинки, что видна в клипе (до удаления фона)
+  if (kind === 'object') kind = 'removeBg';
   if (kind === 'removeBg') { const bl = aiSource(c, 'blocks'); if (bl) return bl; }
   if (kind === 'removeBg' || kind === 'blocks') { const be = aiSource(c, 'beauty'); if (be) return be; }
   if (kind !== 'stab') { const st = aiSource(c, 'stab'); if (st) return st; }
