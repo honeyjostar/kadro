@@ -5,6 +5,7 @@ import {
   Clapperboard, Activity, Gamepad2, Lock, Puzzle, Send, ImagePlay,
   Zap, AudioLines, BellRing, Blend, Volume2, Captions, Crop, Film, Image as ImageIcon, Layers, Mic, Move, Music, Palette, Plus,
   LayoutTemplate, Smile, Sparkles, SlidersHorizontal, Trash2, Type, Upload, Wand2, FolderOpen, Box, Boxes, Shuffle, WandSparkles, MoreHorizontal, Search, SkipBack, ArrowRightToLine, Scissors, FileText, Languages, Play, Pause, FileUp, Download, Users, ZoomIn, ArrowLeftCircle, Speaker, Timer, Star, History, MonitorPlay,
+Minus,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_CATS, FILTER_PRESETS, applyColorToPixel, effectiveColor, type FilterCat } from '../../shared/color';
@@ -47,6 +48,7 @@ import { api, getState, useStore, type LeftTab } from '../store';
 import { fmtDur, fmtTime, peakLevel } from '../util';
 import { ColorField, FontPicker, Progress, Seg, Slider, Toggle } from './controls';
 import type { BlockSize } from '../../shared/blockWorld';
+import { clampMix, clampPitch, pitchLabel, PITCH_MAX, PITCH_MIN } from '../../shared/voiceFx';
 import { aiCovers, aiSource } from '../../shared/ai';
 import { NEON_DEFAULT, personWanted } from '../../shared/person';
 import { SUBSCRIBE_COLORS } from '../../shared/subscribe';
@@ -1662,12 +1664,15 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
         <h4><Mic size={15} />{tx('Изменить голос')}</h4>
         <p className="hint">{tx('Эффект для звука клипа. Чистка шума сохраняется.')}</p>
         {clip && hasAudio ? (
-          <div className="voice-grid">
-            {VOICE_FX.map((v) => (
-              <button key={v.id} className={`btn small ${(clip.voice?.effect ?? 'none') === v.id && (v.id === 'none' || aiCovers(clip.voice, clip.in, clip.out)) ? 'on' : ''}`}
-                disabled={busy} onClick={() => void setVoiceEffect(clip.id, v.id)} data-testid={`voice-${v.id}`}>{v.label}</button>
-            ))}
-          </div>
+          <>
+            <div className="voice-grid">
+              {VOICE_FX.map((v) => (
+                <button key={v.id} className={`btn small ${(clip.voice?.effect ?? 'none') === v.id && (v.id === 'none' || aiCovers(clip.voice, clip.in, clip.out)) ? 'on' : ''}`}
+                  disabled={busy} onClick={() => void setVoiceEffect(clip.id, v.id)} data-testid={`voice-${v.id}`}>{v.label}</button>
+              ))}
+            </div>
+            <VoiceTune clip={clip} busy={busy} />
+          </>
         ) : <div className="hint small">{tx('Нужен клип со звуком')}</div>}
       </div>
 
@@ -1679,6 +1684,38 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
           : <div className="hint small">{tx('Нужен клип со звуком')}</div>}
       </div>
     </>
+  );
+}
+
+/** Тон голоса «−» / «+» по полутонам и сила эффекта; «Применить» — пересчитать звук (как он был, так и звучит). */
+function VoiceTune({ clip, busy }: { clip: MediaClip; busy: boolean }) {
+  const fx = (clip.voice?.enabled ? clip.voice.effect : undefined) ?? 'none';
+  const appliedPitch = clip.voice?.enabled ? clip.voice.pitch ?? 0 : 0;
+  const appliedMix = clip.voice?.mix ?? 1;
+  const [pitch, setPitch] = useState(appliedPitch);
+  const [mix, setMix] = useState(appliedMix);
+  useEffect(() => { setPitch(appliedPitch); setMix(appliedMix); }, [clip.id, appliedPitch, appliedMix]);
+  const changed = pitch !== appliedPitch || (fx !== 'none' && Math.abs(mix - appliedMix) > 0.001);
+  const strength = fx !== 'none' && fx !== 'studio';
+  return (
+    <div className="voice-tune" data-testid="voice-tune">
+      <div className="field-row"><label>{tx('Тон голоса')}</label><span className="hint small">{tx('в полутонах, тембр сохраняется')}</span></div>
+      <div className="tune-row">
+        <button className="btn small icon" aria-label={tx('Ниже')} disabled={busy || pitch <= PITCH_MIN} onClick={() => setPitch(clampPitch(pitch - 1))} data-testid="pitch-down"><Minus size={14} /></button>
+        <input type="range" className="grow" min={PITCH_MIN} max={PITCH_MAX} step={1} value={pitch} aria-label={tx('Тон голоса')} onChange={(e) => setPitch(clampPitch(Number(e.target.value)))} data-testid="pitch-range" />
+        <button className="btn small icon" aria-label={tx('Выше')} disabled={busy || pitch >= PITCH_MAX} onClick={() => setPitch(clampPitch(pitch + 1))} data-testid="pitch-up"><Plus size={14} /></button>
+        <output className="tune-val" data-testid="pitch-value">{pitchLabel(pitch)}</output>
+      </div>
+      {strength && (
+        <Slider label={tx('Сила эффекта')} min={0} max={1} step={0.05} value={mix} format={(x) => `${Math.round(x * 100)}%`} onChange={(x) => setMix(clampMix(x))} onReset={() => setMix(1)} />
+      )}
+      {changed && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+          <button className="btn primary grow" disabled={busy} onClick={() => void setVoiceEffect(clip.id, fx, { pitch, mix })} data-testid="voice-apply">{tx('Применить')}</button>
+          <button className="btn" disabled={busy} onClick={() => { setPitch(appliedPitch); setMix(appliedMix); }}>{tx('Отмена')}</button>
+        </div>
+      )}
+    </div>
   );
 }
 

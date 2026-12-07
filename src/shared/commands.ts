@@ -11,6 +11,7 @@ export type Command =
   | { kind: 'noCaptions' }
   | { kind: 'music'; factor: number }
   | { kind: 'voice'; factor: number }
+  | { kind: 'pitch'; semis: number }
   | { kind: 'cleanVoice' }
   | { kind: 'aspect'; aspect: AspectKey }
   | { kind: 'speed'; factor: number }
@@ -91,6 +92,12 @@ export function parseOne(part: string): Command | null {
   if (/(музык|music)/.test(s) && (quieter || louder)) return { kind: 'music', factor: quieter ? 0.6 : 1.5 };
   if (/(музык|music)/.test(s) && off) return { kind: 'music', factor: 0 };
   if (/(чист|улучш|шум|clean|noise)/.test(s) && /(голос|звук|речь|шум|voice|audio|noise)/.test(s)) return { kind: 'cleanVoice' };
+  // «голос ниже на 3», «тон выше», «voice pitch up 2» — тон голоса в полутонах (по умолчанию 3)
+  if (/(голос|тон|voice|pitch)/.test(s) && /(выше|ниже|повыс|пониз|up\b|down\b|higher|lower|deeper)/.test(s) && !quieter && !louder || /(тон\S* (выше|ниже)|pitch (up|down))/.test(s)) {
+    const n = Number(s.match(/(\d{1,2})/)?.[1] ?? 3);
+    const down = /(ниже|пониз|down|lower|deeper)/.test(s);
+    return { kind: 'pitch', semis: Math.min(12, Math.max(1, n)) * (down ? -1 : 1) };
+  }
   if (/(голос|речь|звук|voice)/.test(s) && (quieter || louder)) return { kind: 'voice', factor: quieter ? 0.7 : 1.4 };
   if (/(звук|sound|audio)/.test(s) && /(верни|включи|unmute|turn on)/.test(s)) return { kind: 'mute', on: false };
   if (/(звук|sound|audio)/.test(s) && off || /^(mute|заглуши)$/.test(s)) return { kind: 'mute', on: true };
@@ -159,7 +166,7 @@ export function parseCommands(text: string): { cmds: Command[]; unknown: string[
 /** Что умеют команды словами — примеры для подсказок. Каждый пример обязан разбираться (tests/unit/commands.test.ts). */
 export const COMMAND_HELP: { group: string; examples: string[] }[] = [
   { group: tx('Монтаж'), examples: [tx('убери паузы'), tx('убери слова-паразиты'), tx('ускорь в 2 раза'), tx('разрежь'), tx('стоп-кадр'), tx('подгони под бит'), tx('удар в ритм'), tx('зацикли'), tx('нарежь шортсы'), tx('отмени')] },
-  { group: tx('Звук'), examples: [tx('музыку тише'), tx('музыку на 30%'), tx('убери музыку'), tx('голос громче'), tx('чистый голос'), tx('убери звук')] },
+  { group: tx('Звук'), examples: [tx('музыку тише'), tx('музыку на 30%'), tx('убери музыку'), tx('голос громче'), tx('голос ниже на 3'), tx('чистый голос'), tx('убери звук')] },
   { group: tx('Картинка'), examples: [tx('сделай вертикально'), tx('стабилизируй'), tx('улучши качество'), tx('чёрно-белое'), tx('сделай светлее'), tx('убери фон'), tx('скрой лица'), tx('ретушь'), tx('сделай как в майнкрафте'), tx('добавь автозум')] },
   { group: tx('Субтитры и выпуск'), examples: [tx('добавь субтитры'), tx('переведи субтитры на английский'), tx('спрячь субтитры'), tx('сделай обложку'), tx('экспорт')] },
 ];

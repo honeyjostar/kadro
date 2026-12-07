@@ -59,6 +59,7 @@ import { addAdjustLayer } from '../shared/adjust';
 import { canvasToSource, followKeys, objectPath } from '../shared/follow';
 import { aiAllowed, type EnhanceMode } from '../shared/enhance';
 import type { BlockSize } from '../shared/blockWorld';
+import { clampMix, clampPitch, voiceChanged } from '../shared/voiceFx';
 import type { Photo3d, Photo3dMotion } from '../shared/photo3d';
 
 // ---------- импорт ----------
@@ -406,29 +407,32 @@ export function disableDenoise(clipId: string): void {
 }
 
 // ---------- голос: эффекты ----------
-/** Включить эффект голоса (обрабатывает звук фрагмента; чистка шума учитывается). */
-export async function setVoiceEffect(clipId: string, effect: VoiceEffect): Promise<void> {
+/** Включить эффект голоса (обрабатывает звук фрагмента; чистка шума учитывается). Тон (полутоны) и сила эффекта
+ *  берутся из opts, а без них — как были у клипа. */
+export async function setVoiceEffect(clipId: string, effect: VoiceEffect, opts: { pitch?: number; mix?: number } = {}): Promise<void> {
   const m = mediaClip(clipId);
   if (!m) return;
-  if (effect === 'none') {
-    getState().commit((p) => updateClip(p, clipId, { voice: { enabled: false, status: 'none', effect: 'none' } }));
+  const pitch = clampPitch(opts.pitch ?? m.clip.voice?.pitch ?? 0);
+  const mix = clampMix(opts.mix ?? m.clip.voice?.mix ?? 1);
+  if (!voiceChanged(effect, pitch)) {
+    getState().commit((p) => updateClip(p, clipId, { voice: { enabled: false, status: 'none', effect: 'none', pitch: 0, mix } }));
     return;
   }
   const a = m.p.assets.find((x) => x.id === m.clip.assetId);
   if (!a || !a.hasAudio) { getState().toast(tx('В этом клипе нет звука')); return; }
   const withDenoise = m.clip.denoise.enabled;
-  const r = await runJob(effect === 'studio' ? tx('Делаю голос студийным') : tx('Меняю голос'), { kind: 'voice', jobId: `vo_${uidShort()}`, path: a.path, in: m.clip.in, out: m.clip.out, effect, denoise: withDenoise }, clipId);
+  const r = await runJob(effect === 'studio' ? tx('Делаю голос студийным') : tx('Меняю голос'), { kind: 'voice', jobId: `vo_${uidShort()}`, path: a.path, in: m.clip.in, out: m.clip.out, effect, denoise: withDenoise, pitch, mix }, clipId);
   if (!r.ok || r.output?.kind !== 'voice') { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return; }
   const out = r.output;
-  getState().commit((p) => updateClip(p, clipId, { voice: { enabled: true, status: 'ready', path: out.path, range: out.range, effect, withDenoise } }));
+  getState().commit((p) => updateClip(p, clipId, { voice: { enabled: true, status: 'ready', path: out.path, range: out.range, effect, withDenoise, pitch, mix } }));
   if (effect === 'studio') getState().toast(tx('Голос как в студии — уже в превью и экспорте'), 'ok');
 }
 
 /** Эффект голоса пересчитывается, если поменялась чистка шума. */
 async function refreshVoice(clipId: string): Promise<void> {
   const m = mediaClip(clipId);
-  const fx = m?.clip.voice?.effect;
-  if (!m || !fx || fx === 'none') return;
+  const fx = m?.clip.voice?.effect ?? 'none';
+  if (!m || !voiceChanged(fx, m.clip.voice?.pitch)) return;
   if (m.clip.voice?.withDenoise === m.clip.denoise.enabled && aiCovers(m.clip.voice, m.clip.in, m.clip.out)) return;
   await setVoiceEffect(clipId, fx);
 }
@@ -1956,6 +1960,17 @@ export async function saveFrame(): Promise<string | null> {
   return file;
 }
 
+// ---------- скорость пуска ----------
+export const PLAY_SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2] as const;
+/** Shift+< / Shift+> — скорость пуска на ступень медленнее / быстрее. */
+export function stepPlaySpeed(dir: 1 | -1): void {
+  const s = getState();
+  const i = PLAY_SPEEDS.findIndex((x) => x >= s.playSpeed - 1e-6);
+  const next = PLAY_SPEEDS[Math.max(0, Math.min(PLAY_SPEEDS.length - 1, (i < 0 ? 3 : i) + dir))];
+  s.setPlaySpeed(next);
+  s.toast(tx('Скорость пуска: {0}', `${next}×`));
+}
+
 // ---------- J / K / L ----------
 /** L — вперёд: пуск, каждое нажатие быстрее (1×, 2×, 4×, 8×); J — так же назад; K — пауза. */
 export function shuttle(dir: 1 | -1 | 0): void {
@@ -2651,6 +2666,17 @@ export async function runCommands(text: string, opts: { skip?: Command['kind'][]
         s().commit((p) => ({ ...p, tracks: p.tracks.map((t) => (isCaptionTrack(t) ? { ...t, hidden: true } : t)) }));
         done.push(tx('субтитры спрятаны'));
         break;
+      case 'pitch': {
+        let n = 0;
+        for (const x of cmdVideo()) {
+          const a = assetOf(x);
+          if (!a?.hasAudio) continue;
+          await setVoiceEffect(x.id, x.voice?.enabled ? x.voice.effect ?? 'none' : 'none', { pitch: (x.voice?.enabled ? x.voice.pitch ?? 0 : 0) + c.semis });
+          n++;
+        }
+        if (n) done.push(c.semis < 0 ? tx('голос ниже на {0}', -c.semis) : tx('голос выше на {0}', c.semis));
+        break;
+      }
       case 'music': case 'voice': {
         const k = c.factor;
         s().commit((p) => ({

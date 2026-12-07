@@ -2,7 +2,7 @@ import { tx } from '../../shared/i18n';
 import { weakPc } from '../../shared/lightCopy';
 import { SysMon } from './SysMon';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { deleteSelection, dropOnHome, dropPaths, importSubtitles, duplicateSelection, openFiles, reportMissing, saveProject, splitAtPlayhead, trimAtPlayhead, jumpEdit, pickAndImport, groupSelection, addMarkerAtPlayhead, jumpMarker, copyClipAttrs, openPasteAttrs, ungroupSelection, saveFrame, shuttle, snapshotNow } from '../actions';
+import { deleteSelection, dropOnHome, dropPaths, importSubtitles, duplicateSelection, openFiles, reportMissing, saveProject, splitAtPlayhead, trimAtPlayhead, jumpEdit, pickAndImport, groupSelection, addMarkerAtPlayhead, jumpMarker, copyClipAttrs, openPasteAttrs, ungroupSelection, saveFrame, shuttle, snapshotNow, stepPlaySpeed } from '../actions';
 import { SNAPSHOT_EVERY_MS } from '../../shared/versions';
 import { VersionsDialog } from './History';
 import { applyInstallerAbout } from '../about';
@@ -201,6 +201,8 @@ export function App() {
         shuttle(e.code === 'KeyL' ? 1 : e.code === 'KeyJ' ? -1 : 0);
         return;
       }
+      // Shift+< / Shift+> — пуск медленнее / быстрее (как в YouTube)
+      if (!ctrl && !e.altKey && e.shiftKey && (e.code === 'Comma' || e.code === 'Period')) { e.preventDefault(); stepPlaySpeed(e.code === 'Period' ? 1 : -1); return; }
       if (!ctrl && e.shiftKey && e.code === 'KeyE') { e.preventDefault(); void saveFrame(); return; }
       // F — плеер на весь экран, Ctrl+\\ — спрятать или показать боковые панели
       if (!ctrl && !e.altKey && !e.shiftKey && e.code === 'KeyF') { e.preventDefault(); togglePlayerFullscreen(); return; }

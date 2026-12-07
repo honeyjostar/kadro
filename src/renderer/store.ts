@@ -49,6 +49,8 @@ interface State {
   playing: boolean;
   /** скорость J/K/L: 1 — обычная, 2/4/8 — быстрее вперёд, −1/−2/−4/−8 — назад */
   playRate: number;
+  /** скорость пуска пробелом / кнопкой (0.25…2): смотреть быстрые моменты медленно или длинные — быстрее */
+  playSpeed: number;
   pxPerSec: number;
   leftTab: LeftTab;
   jobs: Record<string, Job>;
@@ -167,6 +169,7 @@ interface State {
   setPlayhead: (t: number) => void;
   setPlaying: (b: boolean) => void;
   setPlayRate: (r: number) => void;
+  setPlaySpeed: (r: number) => void;
   setZoom: (pps: number) => void;
   setLeftTab: (t: LeftTab) => void;
   toast: (text: string, kind?: Toast['kind']) => void;
@@ -254,6 +257,7 @@ export const useStore = create<State>((set, get) => ({
   playhead: 0,
   playing: false,
   playRate: 1,
+  playSpeed: 1,
   pxPerSec: 60,
   leftTab: 'media',
   jobs: {},
@@ -375,8 +379,10 @@ export const useStore = create<State>((set, get) => ({
   setVersionsOpen: (versionsOpen) => set({ versionsOpen, historyOpen: false }),
   select: (ids, junction = null) => set({ selection: ids, junction }),
   setPlayhead: (t) => set({ playhead: Math.max(0, t) }),
-  setPlaying: (b) => set(b ? { playing: true } : { playing: false, playRate: 1 }),
+  setPlaying: (b) => set((s) => (b ? { playing: true } : { playing: false, playRate: s.playSpeed })),
   setPlayRate: (r) => set({ playRate: r }),
+  // во время обычного пуска скорость меняется сразу; во время J/K/L (перемотки) — со следующего пуска
+  setPlaySpeed: (r) => set((s) => ({ playSpeed: r, ...(!s.playing || s.playRate === s.playSpeed ? { playRate: r } : {}) })),
   setZoom: (pps) => set({ pxPerSec: Math.min(800, Math.max(4, pps)) }),
   setLeftTab: (t) => set({ leftTab: t }),
   toast: (text, kind = 'info') => {

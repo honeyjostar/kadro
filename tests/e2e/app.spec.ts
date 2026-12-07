@@ -929,6 +929,31 @@ test('голос, озвучка, ритм — через интерфейс', a
   await win.waitForFunction((cid) => (window as any).__kadro.useStore.getState().project.tracks[0].clips.find((x: any) => x.id === cid)?.voice?.withDenoise === true, id, { timeout: 60_000 });
   c = (await project(win)).tracks[0].clips[0] as any;
   expect(c.denoise.status).toBe('ready');
+  // тон «−» / «+» и сила эффекта: пока не нажал «Применить» — звук прежний
+  const panel = win.locator('aside.panel');
+  const before = c.voice.path;
+  for (let i = 0; i < 3; i++) await panel.getByTestId('pitch-down').click();
+  await expect(panel.getByTestId('pitch-value')).toHaveText('−3');
+  expect(((await project(win)).tracks[0].clips[0] as any).voice.path).toBe(before);
+  await panel.getByTestId('voice-apply').click();
+  await win.waitForFunction(([cid, old]) => {
+    const v = (window as any).__kadro.useStore.getState().project.tracks[0].clips.find((x: any) => x.id === cid)?.voice;
+    return v?.status === 'ready' && v.path !== old && v.pitch === -3;
+  }, [id, before] as const, { timeout: 60_000 });
+  c = (await project(win)).tracks[0].clips[0] as any;
+  expect(c.voice).toMatchObject({ effect: 'chipmunk', pitch: -3, mix: 1, withDenoise: true });
+  await expect(panel.getByTestId('voice-apply')).toHaveCount(0);
+  // «Обычный голос» с тоном −3 — звук всё равно свой (тон без эффекта)
+  await panel.getByTestId('voice-none').click();
+  await win.waitForFunction((cid) => {
+    const v = (window as any).__kadro.useStore.getState().project.tracks[0].clips.find((x: any) => x.id === cid)?.voice;
+    return v?.status === 'ready' && v.effect === 'none' && v.pitch === -3;
+  }, id, { timeout: 60_000 });
+  expect(await win.evaluate((cid) => (window as any).__kadroEngine.media.get(`${cid}:a`)?.src.includes('fx_'), id)).toBe(true);
+  // тон обратно в 0 — исходный звук
+  for (let i = 0; i < 3; i++) await panel.getByTestId('pitch-up').click();
+  await panel.getByTestId('voice-apply').click();
+  await win.waitForFunction((cid) => (window as any).__kadro.useStore.getState().project.tracks[0].clips.find((x: any) => x.id === cid)?.voice?.enabled === false, id, { timeout: 30_000 });
   // озвучка текста
   await seekAndSettle(win, 0.5);
   await win.getByTestId('tab-text').click();

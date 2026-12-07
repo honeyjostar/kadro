@@ -8,7 +8,7 @@ import { textBounds } from '../../shared/textRender';
 import { propValue, writeProps } from '../animEdit';
 import { activeClipsAt, projectDuration, updateClip } from '../../shared/timeline';
 import type { Clip, MediaClip, Project, TextClip } from '../../shared/types';
-import { followObject, hideObject, pickAndImport, saveFrame } from '../actions';
+import { followObject, hideObject, pickAndImport, PLAY_SPEEDS, saveFrame } from '../actions';
 import { boxAt } from '../../shared/blur';
 import { mediaKeyTime } from '../../shared/anim';
 import { PreviewEngine } from '../engine/preview';
@@ -66,6 +66,7 @@ export function Player() {
   const project = useStore((s) => s.project);
   const playing = useStore((s) => s.playing);
   const playRate = useStore((s) => s.playRate);
+  const playSpeed = useStore((s) => s.playSpeed);
   const playhead = useStore((s) => s.playhead);
   const selection = useStore((s) => s.selection);
   const recording = useStore((s) => s.recording);
@@ -435,6 +436,11 @@ export function Player() {
             <option value="high">{tx('Превью: высокое')}</option>
             <option value="medium">{tx('Превью: среднее')}</option>
             <option value="low">{tx('Превью: быстрое')}</option>
+          </select>
+          <select className="input aspect-select speed-select" value={playSpeed} data-testid="play-speed"
+            title={tx('Скорость воспроизведения в плеере: медленнее — разглядеть момент, быстрее — пробежать длинное видео. Shift+< / Shift+>. На экспорт не влияет')}
+            onChange={(e) => getState().setPlaySpeed(Number(e.target.value))}>
+            {PLAY_SPEEDS.map((x) => <option key={x} value={x}>{x === 1 ? tx('Скорость: 1×') : `${x}×`}</option>)}
           </select>
         </div>
         <div className="transport-center">

@@ -441,7 +441,7 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       const ac = new AbortController();
       aiAborts.set(id, ac);
       const out = path.join(cacheDir('ai'), `fx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.flac`);
-      await processVoice(job.path, job.in, job.out - job.in, job.effect, job.denoise, out, (p) => send(p, tx('Меняю голос')), ac.signal);
+      await processVoice(job.path, job.in, job.out - job.in, job.effect, job.denoise, out, (p) => send(p, tx('Меняю голос')), ac.signal, job.pitch ?? 0, job.mix ?? 1);
       return { ok: true, output: { kind: 'voice', path: out, range: [job.in, job.out] } };
     }
     if (job.kind === 'stab') {

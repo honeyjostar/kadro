@@ -1,3 +1,4 @@
+import { voiceChanged } from './voiceFx';
 import type { AiResult, MediaClip } from './types';
 
 const EPS = 1e-3;
@@ -44,7 +45,7 @@ export function videoInputFor(c: MediaClip, kind: 'stab' | 'beauty' | 'blocks' |
 
 /** Звук клипа: голос с эффектом → очищенный → оригинал (null). */
 export function audioSource(c: MediaClip): { path: string; offset: number } | null {
-  if (c.voice?.effect && c.voice.effect !== 'none') {
+  if (voiceChanged(c.voice?.effect, c.voice?.pitch)) {
     const v = aiSource(c, 'voice');
     if (v) return v;
   }
@@ -55,6 +56,6 @@ export function audioSource(c: MediaClip): { path: string; offset: number } | nu
 export function aiStale(c: MediaClip, kind: AiKind): boolean {
   const r = c[kind];
   if (!r || !r.enabled || r.status === 'processing') return false;
-  if (kind === 'voice' && (!c.voice?.effect || c.voice.effect === 'none')) return false;
+  if (kind === 'voice' && !voiceChanged(c.voice?.effect, c.voice?.pitch)) return false;
   return !aiCovers(r, c.in, c.out);
 }

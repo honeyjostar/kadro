@@ -200,6 +200,37 @@ test('J / K / L: вперёд быстрее, назад, пауза — и в �
   await win.keyboard.press('Space');
   expect(await s()).toMatchObject({ playing: true, playRate: 1 });
   await win.keyboard.press('Space');
+
+  // скорость пуска: 0.5× — время идёт вдвое медленнее, звук того же тона; Shift+> / Shift+< — ступенями
+  await store(win, 'setPlayhead', 2);
+  await win.getByTestId('play-speed').selectOption('0.5');
+  await win.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+  await win.keyboard.press('Space');
+  expect(await s()).toMatchObject({ playing: true, playRate: 0.5 });
+  await expect(win.getByTestId('play-rate')).toHaveText('0.5×');
+  const h0 = (await s()).playhead;
+  await win.waitForTimeout(1000);
+  const dh = (await s()).playhead - h0;
+  expect(dh, `за секунду при 0.5× прошло ${dh.toFixed(2)} с`).toBeGreaterThan(0.35);
+  expect(dh).toBeLessThan(0.7);
+  const rates = await win.evaluate(() => [...(window as any).__kadroEngine.media.entries()].map(([k, e]: [string, any]) => [k, e.el?.paused, e.el?.playbackRate, e.el?.preservesPitch]));
+  expect(rates.every(([, paused, r, pp]) => paused || (Math.abs((r as number) - 0.5) < 0.06 && pp !== false)), JSON.stringify(rates)).toBe(true);
+  await win.keyboard.press('Space');
+  expect(await s()).toMatchObject({ playing: false, playRate: 0.5 }); // пауза помнит скорость
+  await win.keyboard.press('Shift+Period');
+  await win.keyboard.press('Shift+Period');
+  expect(await state<number>(win, '(s) => s.playSpeed')).toBe(1);
+  await win.keyboard.press('Shift+Period');
+  await expect(win.getByTestId('play-speed')).toHaveValue('1.5');
+  await win.keyboard.press('Shift+Comma');
+  await win.keyboard.press('Shift+Comma');
+  await win.keyboard.press('Shift+Comma');
+  await win.keyboard.press('Shift+Comma');
+  await win.keyboard.press('Shift+Comma');
+  expect(await state<number>(win, '(s) => s.playSpeed')).toBe(0.25); // ниже 0.25× не уходит
+  await win.keyboard.press('Space');
+  expect(await s()).toMatchObject({ playing: true, playRate: 0.25 });
+  await win.keyboard.press('Space');
   expect(K.errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
   await K.app.close();
 });

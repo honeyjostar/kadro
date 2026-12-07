@@ -47,7 +47,7 @@ export type AiJob =
   | { kind: 'denoise'; jobId: string; path: string; in: number; out: number }
   | { kind: 'removeBg'; jobId: string; path: string; in: number; out: number; width: number; height: number; fps: number; offset?: number }
   | { kind: 'download'; jobId: string; model: 'multi' | 'ru' }
-  | { kind: 'voice'; jobId: string; path: string; in: number; out: number; effect: VoiceEffect; denoise: boolean }
+  | { kind: 'voice'; jobId: string; path: string; in: number; out: number; effect: VoiceEffect; denoise: boolean; pitch?: number; mix?: number }
   | { kind: 'tts'; jobId: string; text: string; voice: TtsVoiceId; speed: number }
   | { kind: 'ttsDownload'; jobId: string; voice: TtsVoiceId }
   | { kind: 'modelImport'; jobId: string; what: 'asr' | 'tts'; id: string; file: string }

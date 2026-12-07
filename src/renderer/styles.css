@@ -1681,3 +1681,9 @@ button.link:hover { color: var(--strong); }
 .sf-body .btn { align-self: flex-start; }
 .sf-what { margin: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sf-progress { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+
+/* тон голоса: «−» шкала «+» и значение */
+.voice-tune { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.voice-tune .tune-row { display: flex; align-items: center; gap: 6px; }
+.voice-tune .tune-row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.voice-tune .tune-val { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
