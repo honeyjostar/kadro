@@ -979,20 +979,25 @@ export async function applyMeme(id: MemeId): Promise<boolean> {
   const src = p0.assets.find((a) => a.id === c.assetId)!;
   const sound = await memeSoundAsset(meme.sound);
   let res: { project: Project; clipId: string } | { error: string };
+  // свой звук куска — обработкой голоса (готовый файл, одинаково в плеере и в экспорте)
+  const soundFx = async (r0: { project: Project; clipId: string }, effect: VoiceEffect, label: string) => {
+    if (!src.hasAudio) return r0;
+    const mid = findClip(r0.project, r0.clipId)!.clip as MediaClip;
+    const r = await runJob(label, { kind: 'voice', jobId: `mv_${uidShort()}`, path: src.path, in: mid.in, out: mid.out, effect, denoise: mid.denoise.enabled }, c.id);
+    if (!r.ok || r.output?.kind !== 'voice') return r0;
+    const o = r.output;
+    return { project: updateClip(r0.project, r0.clipId, { voice: { enabled: true, status: 'ready', path: o.path, range: o.range, effect, withDenoise: mid.denoise.enabled } }), clipId: r0.clipId };
+  };
   if (id === 'drama') res = dramaZoom(p0, c.id, t);
   else if (id === 'slowmo') res = slowMo(p0, c.id, t);
-  else if (id === 'tension') res = tensionFrom(p0, c.id, t);
-  else if (id === 'bass') {
+  else if (id === 'tension') {
+    // «туннельный слух»: свой звук клипа постепенно глохнет, сердце и гул — поверх
+    res = tensionFrom(p0, c.id, t);
+    if (!('error' in res)) res = await soundFx(res, 'tunnel', tx('Напряжение'));
+  } else if (id === 'bass') {
+    // звук куска — в басы
     res = bassBoost(p0, c.id, t);
-    // звук куска — в басы (как эффект голоса: готовый файл, одинаково в плеере и в экспорте)
-    if (!('error' in res) && src.hasAudio) {
-      const mid = findClip(res.project, res.clipId)!.clip as MediaClip;
-      const r = await runJob(tx('Басс-буст'), { kind: 'voice', jobId: `bb_${uidShort()}`, path: src.path, in: mid.in, out: mid.out, effect: 'bassboost', denoise: mid.denoise.enabled }, c.id);
-      if (r.ok && r.output?.kind === 'voice') {
-        const o = r.output;
-        res = { project: updateClip(res.project, res.clipId, { voice: { enabled: true, status: 'ready', path: o.path, range: o.range, effect: 'bassboost', withDenoise: mid.denoise.enabled } }), clipId: res.clipId };
-      }
-    }
+    if (!('error' in res)) res = await soundFx(res, 'bassboost', tx('Басс-буст'));
   } else {
     const fps = src.fps || p0.settings.fps;
     const s = Math.min(c.out - 0.5 / fps, Math.max(c.in, sourceTimeAt(c, t)));

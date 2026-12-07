@@ -89,6 +89,9 @@ test('«Напряжение»: от курсора до конца клипа �
   expect(mid.start).toBeCloseTo(1, 1);
   expect(main[0].id).toBe(id); // до курсора клип как был
   expect(main[0].effects ?? []).toHaveLength(0);
+  // свой звук куска глохнет («туннельный слух»), до курсора — как был
+  expect(mid.voice).toMatchObject({ enabled: true, effect: 'tunnel', status: 'ready' });
+  expect(main[0].voice?.enabled ?? false).toBe(false);
   const len = mid.out - mid.in;
   const snd = (await audioClips())[0];
   expect(p.assets.find((a) => a.id === snd.assetId)!.path).toMatch(/meme-tension\.m4a$/);
@@ -115,5 +118,17 @@ test('«Напряжение»: от курсора до конца клипа �
   const o = stats(0.5); // до «Напряжения»
   expect(b.sat, `насыщенность ${o.sat.toFixed(1)} → ${a.sat.toFixed(1)} → ${b.sat.toFixed(1)}`).toBeLessThan(o.sat * 0.8);
   expect(b.vig, `края/центр ${o.vig.toFixed(2)} → ${b.vig.toFixed(2)}`).toBeLessThan(o.vig * 0.85);
+  // свой звук куска: в начале как в записи, к концу верх ушёл (готовый файл обработки против исходника)
+  const hi = (file: string, t: number) => {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-t', '1', '-i', file, '-vn', '-af', 'highpass=f=2500,highpass=f=2500', '-f', 's16le', '-ac', '1', '-ar', '48000', '-']);
+    const s = new Int16Array(raw.buffer, raw.byteOffset, raw.length >> 1);
+    let e = 0;
+    for (const v of s) e += v * v;
+    return Math.sqrt(e / Math.max(1, s.length));
+  };
+  const srcPath = p.assets.find((x) => x.id === mid.assetId)!.path;
+  const early = hi(mid.voice.path, 0) / hi(srcPath, mid.in), late = hi(mid.voice.path, len - 1.5) / hi(srcPath, mid.in + len - 1.5);
+  expect(early, 'начало куска').toBeGreaterThan(0.5);
+  expect(late, 'конец куска').toBeLessThan(0.05);
   expect(K.errors).toEqual([]);
 });

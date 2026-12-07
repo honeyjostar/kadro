@@ -13,7 +13,7 @@ export async function processVoice(src: string, ss: number, dur: number, effect:
   const model = RNNOISE_MODEL();
   const chain: string[] = [];
   if (withDenoise || effect === 'studio') chain.push('highpass=f=70', `arnndn=m=${path.basename(model)}:mix=${withDenoise ? 0.95 : 0.85}`);
-  chain.push(...voiceChain(effect, pitch, mix));
+  chain.push(...voiceChain(effect, pitch, mix, dur));
   chain.push('aresample=48000');
   await runFfmpeg([
     '-hide_banner', '-y', '-ss', String(ss), '-t', String(dur), '-i', src, '-vn',

@@ -43,15 +43,15 @@ vec4 effect(vec2 uv) {
   vec3 c = vec3(getColor(clamp(q + d * ca, 0.0, 1.0)).r, base.g, getColor(clamp(q - d * ca, 0.0, 1.0)).b);
   // цвет уходит, тени холоднее, контраст жёстче
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mix(c, vec3(l), 0.62 * a * (0.35 + 0.65 * build));
-  c = mix(c, c * vec3(0.92, 1.0, 1.07), 0.6 * a * (1.0 - l));
+  c = mix(c, vec3(l), 0.8 * a * (0.3 + 0.7 * build));
+  c = mix(c, c * vec3(0.9, 1.0, 1.08), 0.7 * a * (1.0 - l));
   c = clamp((c - 0.5) * (1.0 + 0.22 * a) + 0.5 - (0.03 + 0.07 * build) * a, 0.0, 1.0);
   // виньетка сжимается к концу, на ударе — темнее
+  // по форме кадра: в вертикальном видео темнеют и бока, а не только верх и низ
   vec2 v = uv - 0.5;
-  v.x *= ratio;
-  float inner = mix(0.72, 0.26, build * a);
+  float inner = mix(0.6, 0.18, build * a);
   float vig = smoothstep(inner, inner + 0.55, length(v));
-  c *= 1.0 - vig * (0.72 * a + 0.22 * pulse);
+  c *= 1.0 - vig * (0.8 * a + 0.25 * pulse);
   c *= 1.0 - 0.08 * pulse;
   return vec4(c, base.a);
 }

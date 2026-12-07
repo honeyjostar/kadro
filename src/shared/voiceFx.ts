@@ -2,7 +2,7 @@
 // main/ai/voice.ts.
 import type { VoiceEffect } from './types';
 
-export const VOICE_FILTERS: Record<Exclude<VoiceEffect, 'none'>, string> = {
+export const VOICE_FILTERS: Record<Exclude<VoiceEffect, 'none' | 'tunnel'>, string> = {
   chipmunk: 'rubberband=pitch=1.6:formant=shifted',
   deep: 'rubberband=pitch=0.68:formant=shifted',
   robot: "afftfilt=real='hypot(re\\,im)*sin(0)':imag='hypot(re\\,im)*cos(0)':win_size=512:overlap=0.75,volume=7,alimiter=limit=0.95:level=0",
@@ -31,16 +31,29 @@ export const pitchLabel = (st: number): string => (st > 0 ? `+${st}` : st < 0 ? 
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /**
+ * Мем «Напряжение»: «туннельный слух», как в кино — за первые 70 % куска свой звук клипа глохнет, будто через
+ * стену (низ остаётся, верх уходит), и становится тише, чтобы сердце и гул звучали поверх. dur — длина куска, с.
+ */
+export function tunnelFilter(dur: number): string {
+  const r = r4(Math.max(0.5, dur * 0.7));
+  return `asplit=2[td][tw];[td]volume='max(0\\,1-t/${r})':eval=frame[tdd];`
+    + `[tw]lowpass=f=380,lowpass=f=380,bass=g=4:f=90,volume='0.9*min(1\\,t/${r})':eval=frame[tww];`
+    + '[tdd][tww]amix=inputs=2:normalize=0,volume=0.8,alimiter=limit=0.95:level=0';
+}
+
+/**
  * Цепочка фильтров голоса (без чистки шума — она перед цепочкой). pitch — тон в полутонах, тембр сохраняется
  * (голос не становится «бурундуком»); mix — сила эффекта 0…1: у «Бурундука» и «Великана» — насколько сдвинут голос,
  * у остальных — сколько обработанного звука подмешано к исходному. Пустой список — голос не меняется.
+ * dur — длина куска (нужна «туннелю», который глохнет постепенно).
  */
-export function voiceChain(effect: VoiceEffect, pitch = 0, mix = 1): string[] {
+export function voiceChain(effect: VoiceEffect, pitch = 0, mix = 1, dur = 0): string[] {
   const out: string[] = [];
   const st = clampPitch(pitch);
   const m = clampMix(mix);
   if (st !== 0) out.push(`rubberband=pitch=${r4(2 ** (st / 12))}:formant=preserved`);
   if (effect === 'none' || m === 0) return out;
+  if (effect === 'tunnel') { out.push(tunnelFilter(dur)); return out; }
   if (effect === 'chipmunk' || effect === 'deep') {
     const base = effect === 'chipmunk' ? 1.6 : 0.68;
     out.push(`rubberband=pitch=${r4(base ** m)}:formant=shifted`);

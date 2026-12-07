@@ -22,10 +22,21 @@ describe('код покупки', () => {
   });
 
   it('опечатка ловится проверочным знаком; чужой текст — не код', () => {
-    const code = keyToCode(newPackKey());
+    // проверочный знак один из 32: опечатку он ловит почти всегда, а пропущенная даёт чужой ключ — пак с ним
+    // не откроется (это проверяет шифрование ниже). Ключ постоянный, чтобы тест не зависел от случая.
+    const code = keyToCode(Uint8Array.from({ length: 16 }, (_, i) => i * 17 + 3));
     const last = code.at(-1)!;
     const typo = code.slice(0, -2) + (code.at(-2) === 'A' ? 'B' : 'A') + last;
     expect(codeToKey(typo)).toBe('typo');
+    let caught = 0, n = 0;
+    for (let i = 0; i < 400; i++) {
+      const c = keyToCode(newPackKey());
+      const pos = 3 + (i % 26) + Math.min(4, Math.floor((i % 26) / 5)); // знак ключа, мимо дефисов
+      const t = c.slice(0, pos) + (c[pos] === 'A' ? 'B' : 'A') + c.slice(pos + 1);
+      n++;
+      if (codeToKey(t) === 'typo') caught++;
+    }
+    expect(caught / n).toBeGreaterThan(0.9);
     expect(codeToKey('KADRO-ABCDE2')).toBeNull();
     expect(codeToKey('привет')).toBeNull();
     expect(codeToKey('')).toBeNull();
@@ -40,7 +51,7 @@ describe('шифрование пака', () => {
     expect(openPack(sealed, 'blocks', key)?.items[0].src).toBe(SHADER);
     expect(openPack(sealed, 'blocks', newPackKey())).toBeNull();
     expect(openPack(sealed, 'anime', key)).toBeNull();
-    expect(openPack(sealed.replace(/"data":"(.)/, '"data":"A'), 'blocks', key)).toBeNull();
+    expect(openPack(sealed.replace(/"data":"(.)/, (_, ch: string) => `"data":"${ch === 'A' ? 'B' : 'A'}`), 'blocks', key)).toBeNull();
     expect(openPack('не json', 'blocks', key)).toBeNull();
   });
 

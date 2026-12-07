@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { parseOne } from '../../src/shared/commands';
-import { clampPitch, pitchLabel, voiceChain, voiceChanged } from '../../src/shared/voiceFx';
+import { clampPitch, pitchLabel, tunnelFilter, voiceChain, voiceChanged } from '../../src/shared/voiceFx';
 
 /** Частота синуса по переходам через ноль: сгенерировать тон, пропустить через цепочку, посчитать. */
 function freqAfter(chain: string[], f0 = 220): number {
@@ -51,5 +51,23 @@ describe('тон и сила эффекта голоса', () => {
     expect(parseOne('голос выше на 5 полутонов')).toEqual({ kind: 'pitch', semis: 5 });
     expect(parseOne('voice pitch down 2')).toEqual({ kind: 'pitch', semis: -2 });
     expect(parseOne('голос тише')).toEqual({ kind: 'voice', factor: 0.7 });
+  });
+  it('«туннельный слух» мема «Напряжение»: верх постепенно уходит, низ остаётся', () => {
+    expect(voiceChain('tunnel', 0, 1, 6)).toEqual([tunnelFilter(6)]);
+    expect(tunnelFilter(6)).toContain('t/4.2');
+    // громкость полосы за 1 с от from: розовый шум 6 с через цепочку
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anoisesrc=d=6:c=pink:a=0.3:seed=7', '-af', [...voiceChain('tunnel', 0, 1, 6), 'aresample=48000'].join(','), '-f', 's16le', '-ac', '1', '-ar', '48000', '-'], { maxBuffer: 1 << 25 });
+    const band = (from: number, af: string) => {
+      const seg = raw.subarray(from * 96000, (from + 1) * 96000);
+      const o = execFileSync('ffmpeg', ['-v', 'error', '-f', 's16le', '-ar', '48000', '-ac', '1', '-i', '-', '-af', af, '-f', 's16le', '-'], { input: seg, maxBuffer: 1 << 24 });
+      const s = new Int16Array(o.buffer, o.byteOffset, o.length >> 1);
+      let e = 0;
+      for (const v of s) e += v * v;
+      return Math.sqrt(e / s.length);
+    };
+    const hi = (t: number) => band(t, 'highpass=f=2000,highpass=f=2000');
+    const lo = (t: number) => band(t, 'lowpass=f=250');
+    expect(hi(5)).toBeLessThan(hi(0) * 0.05);
+    expect(lo(5)).toBeGreaterThan(lo(0) * 0.6);
   });
 });
