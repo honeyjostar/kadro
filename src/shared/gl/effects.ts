@@ -5,6 +5,57 @@
 import { GL_BACKGROUND_SOURCES } from './backgrounds';
 
 export const GL_EFFECT_SOURCES: Record<string, string> = {
+  tension: `// Name: Напряжение
+// Author: Kadro
+// License: MIT
+// Description: Саспенс как в кино: камера медленно наезжает, края темнеют, цвет уходит, сердце бьётся всё чаще
+// Tags: drama, suspense, cinematic
+// @range(0, 1) Сердцебиение
+uniform float heart; // = 0.6
+// @range(0, 0.3) Наезд
+uniform float push; // = 0.12
+
+float hash1(float n) { return fract(sin(n) * 43758.5453); }
+float noise1(float x) { float i = floor(x); float f = fract(x); return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0; }
+// пульс: 66 ударов в минуту и каждую секунду на 4 чаще, до 120 — так же бьёт сердце в звуке «Напряжения»
+float beatPhase(float t) {
+  float tc = min(t, 13.5);
+  return (66.0 * tc + 2.0 * tc * tc) / 60.0 + max(t - 13.5, 0.0) * 2.0;
+}
+// «тук-тук»: удар и второй, потише, чуть позже
+float lubdub(float t) {
+  float f = fract(beatPhase(max(t, 0.0)));
+  return exp(-pow((f - 0.03) * 22.0, 2.0)) + 0.65 * exp(-pow((f - 0.21) * 24.0, 2.0));
+}
+
+vec4 effect(vec2 uv) {
+  float a = amount;
+  float build = pow(clamp(progress, 0.0, 1.0), 1.4);
+  float pulse = lubdub(time) * heart * a;
+  // наезд за весь клип и толчок на ударе сердца, едва заметная дрожь с рук
+  float zoom = 1.0 + push * a * build + 0.014 * pulse;
+  vec2 sh = vec2(noise1(time * 2.3), noise1(time * 2.3 + 17.0)) * 0.0025 * a * (0.4 + build);
+  vec2 q = clamp((uv - 0.5) / zoom + 0.5 + sh, 0.0, 1.0);
+  // каналы цвета чуть расходятся к краям
+  vec2 d = q - 0.5;
+  float ca = 0.014 * a * (0.3 + build) * dot(d, d);
+  vec4 base = getColor(q);
+  vec3 c = vec3(getColor(clamp(q + d * ca, 0.0, 1.0)).r, base.g, getColor(clamp(q - d * ca, 0.0, 1.0)).b);
+  // цвет уходит, тени холоднее, контраст жёстче
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(c, vec3(l), 0.62 * a * (0.35 + 0.65 * build));
+  c = mix(c, c * vec3(0.92, 1.0, 1.07), 0.6 * a * (1.0 - l));
+  c = clamp((c - 0.5) * (1.0 + 0.22 * a) + 0.5 - (0.03 + 0.07 * build) * a, 0.0, 1.0);
+  // виньетка сжимается к концу, на ударе — темнее
+  vec2 v = uv - 0.5;
+  v.x *= ratio;
+  float inner = mix(0.72, 0.26, build * a);
+  float vig = smoothstep(inner, inner + 0.55, length(v));
+  c *= 1.0 - vig * (0.72 * a + 0.22 * pulse);
+  c *= 1.0 - 0.08 * pulse;
+  return vec4(c, base.a);
+}
+`,
   aberration: `// Name: Хроматическая аберрация
 // Author: Kadro
 // License: MIT

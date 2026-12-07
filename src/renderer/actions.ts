@@ -24,7 +24,7 @@ import { addClone, type CloneSource } from '../shared/clone';
 import { addStickerClip } from '../shared/stickers';
 import { applyBoomerang, boomerangPiece } from '../shared/boomerang';
 import { matchLut } from '../shared/colorMatch';
-import { bassBoost, dramaZoom, MEMES, slowMo, toBeContinued, type MemeId, type MemeSound } from '../shared/memes';
+import { bassBoost, dramaZoom, MEMES, slowMo, TENSION_MAX, tensionFrom, toBeContinued, type MemeId, type MemeSound } from '../shared/memes';
 import { groupCues, guessLang, langInline, splitTranslation, type LangCode } from '../shared/translate';
 import { FILTER_PRESETS } from '../shared/color';
 import { readTaste } from './shortsTaste';
@@ -981,6 +981,7 @@ export async function applyMeme(id: MemeId): Promise<boolean> {
   let res: { project: Project; clipId: string } | { error: string };
   if (id === 'drama') res = dramaZoom(p0, c.id, t);
   else if (id === 'slowmo') res = slowMo(p0, c.id, t);
+  else if (id === 'tension') res = tensionFrom(p0, c.id, t);
   else if (id === 'bass') {
     res = bassBoost(p0, c.id, t);
     // звук куска — в басы (как эффект голоса: готовый файл, одинаково в плеере и в экспорте)
@@ -1008,6 +1009,13 @@ export async function applyMeme(id: MemeId): Promise<boolean> {
     if (!q.assets.some((a) => a.id === sound.id)) q = addAsset(q, sound);
     const r = addFree(q, sound.id, t);
     q = updateClip(r.project, r.clipId, { volume: 0.9 });
+    // «Напряжение»: звук ровно на длину куска, мягко входит и уходит
+    if (id === 'tension') {
+      const mid = findClip(q, res.clipId)?.clip;
+      const len = mid ? clipEnd(mid) - t : TENSION_MAX;
+      const sc = findClip(q, r.clipId)!.clip as MediaClip;
+      q = updateClip(q, r.clipId, { volume: 0.8, out: Math.min(sc.out, sc.in + len), fadeIn: 0.6, fadeOut: Math.min(1.2, len / 3) });
+    }
   }
   const done = q;
   const target = res.clipId;
@@ -2797,6 +2805,7 @@ export async function runCommands(text: string, opts: { skip?: Command['kind'][]
         break;
       case 'shorts': s().setShortsOpen(true); done.push(tx('шортсы')); break;
       case 'loop': if (loopVideo()) done.push(tx('ролик зациклен')); break;
+      case 'tension': if (await applyMeme('tension')) done.push(tx('напряжение')); break;
       case 'blocks': {
         const vids = cmdVideo().filter((v) => assetOf(v)?.kind === 'video');
         if (!c.on) { let n = 0; for (const x of vids) if (x.blocks?.enabled) { disableBlockWorld(x.id); n++; } if (n) done.push(tx('блоки убраны')); break; }

@@ -1,4 +1,4 @@
-// Мем-кнопки: драматический зум, «Продолжение следует…», басс-буст с тряской, замедление с «бум».
+// Мем-кнопки: драматический зум, «Продолжение следует…», басс-буст с тряской, замедление с «бум», «Напряжение».
 // Каждая — правка клипа у курсора (ключевые кадры, разрез, скорость, эффекты, стоп-кадр с плашкой) и свой звук
 // на дорожке звука (звуки сочинены формулой — scripts/make-memes.mjs). Здесь — чистые правки проекта;
 // звук, стоп-кадр и обработка голоса — в renderer/actions.ts (applyMeme).
@@ -8,16 +8,21 @@ import { addText, clipEnd, edit, findClip, MIN_CLIP, setKeyframe, sourceTimeAt, 
 import { TBC_DUR } from './tbc';
 import type { Effect, MediaClip, Project } from './types';
 
-export type MemeId = 'drama' | 'tbc' | 'bass' | 'slowmo';
+export type MemeId = 'drama' | 'tbc' | 'bass' | 'slowmo' | 'tension';
 /** Какой звук кладётся: свои файлы мемов (resources/demo/meme-*.m4a) или «бум» со стыков. */
-export type MemeSound = 'drama' | 'tbc' | 'drop' | 'boom';
+export type MemeSound = 'drama' | 'tbc' | 'drop' | 'boom' | 'tension';
 
 export const MEMES: { id: MemeId; label: string; hint: string; sound: MemeSound }[] = [
   { id: 'drama', label: tx('Драматический зум'), hint: tx('Три рывка камеры и «дун-дун-дууун»'), sound: 'drama' },
   { id: 'tbc', label: tx('Продолжение следует…'), hint: tx('Стоп-кадр в сепии, стрелка и своя музыка'), sound: 'tbc' },
   { id: 'bass', label: tx('Басс-буст'), hint: tx('Звук уходит в басы, кадр трясётся, «дроп»'), sound: 'drop' },
   { id: 'slowmo', label: tx('Замедление с «бум»'), hint: tx('Момент замедляется, камера наезжает, «бум»'), sound: 'boom' },
+  { id: 'tension', label: tx('Напряжение'), hint: tx('Камера медленно наезжает, цвет уходит, сердце бьётся всё чаще — и гул'), sound: 'tension' },
 ];
+
+/** «Напряжение»: сколько секунд от курсора (звук — 12 с) и эффект на этот кусок. */
+export const TENSION_MAX = 12;
+export const TENSION_FX: Effect = { type: 'gl:tension', amount: 0.85, params: { heart: 0.6, push: 0.12 } };
 
 /** Драматический зум: [через сколько секунд, во сколько раз крупнее]. Пары с одинаковым масштабом — пауза. */
 export const DRAMA_STEPS: [number, number][] = [[0, 1], [0.1, 1.3], [0.55, 1.3], [0.65, 1.65], [1.1, 1.65], [1.2, 2.1], [2.4, 2.1], [2.55, 1]];
@@ -113,4 +118,17 @@ export function toBeContinued(p: Project, clipId: string, t: number, freezeAsset
   const tx0 = addText(q, t, tx('Продолжение следует…'), { font: 'Montserrat', bold: true, italic: true, size: vertical ? 46 : 56, color: '#fffaf0', bgColor: '#e8c37a', bgOpacity: 1, strokeWidth: 0, shadow: false });
   q = updateClip(tx0.project, tx0.clipId, { widget: 'tbc', duration: TBC_DUR, x: vertical ? 0.5 : 0.3, y: vertical ? 0.8 : 0.84 });
   return { project: q, clipId: fr.clipId, textId: tx0.clipId };
+}
+
+/**
+ * «Напряжение»: кусок от t до конца клипа (не дольше 12 с) — эффект «Напряжение» (наезд, уходит цвет, сжимается
+ * виньетка, сердце бьётся всё чаще). Звук — гул и сердце в том же темпе (кладёт applyMeme). Возвращает id куска.
+ */
+export function tensionFrom(p: Project, clipId: string, t: number): Res {
+  const c = mediaAt(p, clipId, t);
+  if (typeof c === 'string') return { error: c };
+  const r = carve(p, clipId, t, Math.min(TENSION_MAX, clipEnd(c) - t));
+  if ('error' in r) return r;
+  const m = findClip(r.project, r.clipId)!.clip as MediaClip;
+  return { project: updateClip(r.project, r.clipId, { effects: addFx(m.effects, [TENSION_FX]) }), clipId: r.clipId };
 }

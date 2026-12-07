@@ -1,5 +1,6 @@
 // Мем-кнопки: каждая — правка клипа у курсора и свой звук на дорожке звука одним шагом (Ctrl+Z убирает всё),
 // «Продолжение следует…» — стоп-кадр в сепии с плашкой-стрелкой, одинаково в плеере и в экспорте.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -75,5 +76,44 @@ test('«Продолжение следует…»: стоп-кадр в сеп�
   const r = await act(K.win, 'exportTo', out, 360, 30);
   expect(r.ok, r.error).toBe(true);
   expect(probe(out).duration).toBeGreaterThan(4);
+  expect(K.errors).toEqual([]);
+});
+
+test('«Напряжение»: от курсора до конца клипа — эффект и гул с сердцем ровно на кусок; в экспорте кадр темнеет к краям и теряет цвет', async () => {
+  const id = await fresh();
+  await K.win.getByTestId('meme-tension').click();
+  await expect.poll(async () => (await audioClips()).length).toBe(1);
+  const p = await project(K.win);
+  const main = p.tracks[0].clips as any[];
+  const mid = main.find((c) => c.effects?.some((e: any) => e.type === 'gl:tension'));
+  expect(mid.start).toBeCloseTo(1, 1);
+  expect(main[0].id).toBe(id); // до курсора клип как был
+  expect(main[0].effects ?? []).toHaveLength(0);
+  const len = mid.out - mid.in;
+  const snd = (await audioClips())[0];
+  expect(p.assets.find((a) => a.id === snd.assetId)!.path).toMatch(/meme-tension\.m4a$/);
+  expect(snd.start).toBeCloseTo(1, 1);
+  expect(snd.out - snd.in).toBeCloseTo(len, 1);
+  expect(snd.fadeIn).toBeGreaterThan(0);
+  expect(snd.fadeOut).toBeGreaterThan(0);
+  // экспорт: к концу куска кадр бледнее и края темнее, чем в начале
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kadro-tension-')), 't.mp4');
+  const r = await act(K.win, 'exportTo', out, 360, 30);
+  expect(r.ok, r.error).toBe(true);
+  const stats = (t: number) => {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', out, '-frames:v', '1', '-vf', 'scale=64:36', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+    let sat = 0, edge = 0, center = 0, ne = 0, nc = 0;
+    for (let y = 0; y < 36; y++) for (let x = 0; x < 64; x++) {
+      const i = (y * 64 + x) * 3, r = raw[i], g = raw[i + 1], b = raw[i + 2];
+      sat += Math.max(r, g, b) - Math.min(r, g, b);
+      const l = r + g + b;
+      if (x < 8 || x > 55) { edge += l; ne++; } else if (x > 24 && x < 40 && y > 10 && y < 26) { center += l; nc++; }
+    }
+    return { sat: sat / 2304, vig: (edge / ne) / Math.max(1, center / nc) };
+  };
+  const a = stats(1.05), b = stats(1 + len - 0.3);
+  const o = stats(0.5); // до «Напряжения»
+  expect(b.sat, `насыщенность ${o.sat.toFixed(1)} → ${a.sat.toFixed(1)} → ${b.sat.toFixed(1)}`).toBeLessThan(o.sat * 0.8);
+  expect(b.vig, `края/центр ${o.vig.toFixed(2)} → ${b.vig.toFixed(2)}`).toBeLessThan(o.vig * 0.85);
   expect(K.errors).toEqual([]);
 });

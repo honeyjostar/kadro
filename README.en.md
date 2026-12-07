@@ -14,7 +14,7 @@
 <h1 align="center">Kadro</h1>
 
 <p align="center"><b>A free video editor for Windows and Linux with AI features that run right on your computer.</b><br>
-Editing for TikTok, Reels, Shorts and YouTube: blogger-style captions, cutting long videos into shorts, dubbing with translation, meme buttons, clone yourself, Auto Video to the beat, Script to Video, 183 transitions, 54 effects, 47 filters, shader plugins,
+Editing for TikTok, Reels, Shorts and YouTube: blogger-style captions, cutting long videos into shorts, dubbing with translation, meme buttons, clone yourself, Auto Video to the beat, Script to Video, 183 transitions, 58 effects, 47 filters, shader plugins,
 animated text, 3D objects, perspective, auto captions and offline caption translation, background removal, clean voice, 19 templates.
 Export up to 4K with no watermark, no subscription and no sign-up.</p>
 
@@ -62,7 +62,7 @@ time you use it, and to check for updates (you can turn that off).
 - Speed 0.25×–4× with pitch kept, speed curves, smooth slow motion with generated frames, reverse, freeze frame.
 
 **Transitions, effects, color**
-- 183 transitions, including Kadro's own Fire and Blocks shaders and 123 shaders from [gl-transitions](https://gl-transitions.com); 54 effects; 47 filters; curves, HSL, your own LUTs.
+- 183 transitions, including Kadro's own Fire and Blocks shaders and 123 shaders from [gl-transitions](https://gl-transitions.com); 58 effects; 47 filters; curves, HSL, your own LUTs.
 - **Plugin catalog** with live previews and one-click install; your own GLSL transitions and effects — drop a `.glsl` file into the window.
 
 **Text, captions, sound, AI**

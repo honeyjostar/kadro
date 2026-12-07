@@ -6,6 +6,7 @@ import {
   Zap, AudioLines, BellRing, Blend, Volume2, Captions, Crop, Film, Image as ImageIcon, Layers, Mic, Move, Music, Palette, Plus,
   LayoutTemplate, Smile, Sparkles, SlidersHorizontal, Trash2, Type, Upload, Wand2, FolderOpen, Box, Boxes, Shuffle, WandSparkles, MoreHorizontal, Search, SkipBack, ArrowRightToLine, Scissors, FileText, Languages, Play, Pause, FileUp, Download, Users, ZoomIn, ArrowLeftCircle, Speaker, Timer, Star, History, MonitorPlay,
 Minus,
+HeartPulse,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_CATS, FILTER_PRESETS, applyColorToPixel, effectiveColor, type FilterCat } from '../../shared/color';
@@ -1027,7 +1028,7 @@ function EffectThumb({ type }: { type: EffectType }) {
   return <canvas ref={ref} width={THUMB_W} height={THUMB_H} className="swatch tr-thumb" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} />;
 }
 
-const MEME_ICONS: Record<MemeId, ReactNode> = { drama: <ZoomIn size={18} />, tbc: <ArrowLeftCircle size={18} />, bass: <Speaker size={18} />, slowmo: <Timer size={18} /> };
+const MEME_ICONS: Record<MemeId, ReactNode> = { drama: <ZoomIn size={18} />, tbc: <ArrowLeftCircle size={18} />, bass: <Speaker size={18} />, slowmo: <Timer size={18} />, tension: <HeartPulse size={18} /> };
 
 /** Стикеры: эмодзи крупно, с движением по кругу; движение видно при наведении. */
 function StickersCard() {
