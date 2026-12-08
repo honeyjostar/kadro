@@ -181,3 +181,79 @@ describe('нарезка: паразиты, развязка, вкус чело�
   });
 });
 
+
+describe('настройки нарезки: о чём, где, плотно', () => {
+  const say = (t0: number, text: string, wps = 2.5): Word[] => text.split(' ').map((w, i) => ({ text: w, start: t0 + i / wps, end: t0 + i / wps + 0.3 }));
+  const story = (t0: number, s: string) => say(t0, `Почему никто не говорит про ${s}? Я покажу секрет который реально работает! Смотри как это делается за три шага. Первый шаг очень простой и быстрый. Второй шаг ещё проще и это просто огонь! Третий шаг жмёшь собрать и всё готово за минуту!`);
+  const words = [...story(0, 'монтаж роликов'), ...story(100, 'деньги на ютубе и о том где их брать'), ...say(130, 'И о деньгах скажу ещё: в деньгах не главное.'), ...story(300, 'музыку в шортсах')];
+
+  it('тема: только моменты про неё, в любой форме слова; «почему» называет тему', async () => {
+    const { whyOf, stemOf } = await import('../../src/shared/shorts');
+    expect(stemOf('деньгах')).toBe(stemOf('деньгами').slice(0, stemOf('деньгах').length));
+    const ms = findMoments(words, { min: 15, max: 35, count: 5, topic: 'деньги' });
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) { expect(m.topic).toEqual(['деньги']); expect(m.start).toBeGreaterThanOrEqual(99); expect(m.start).toBeLessThan(150); }
+    expect(ms[0].reasons).toContain('topic');
+    expect(whyOf(ms[0]).startsWith('про «деньги»')).toBe(true);
+    // тема из двух слов — оба должны встретиться
+    expect(findMoments(words, { min: 15, max: 35, count: 5, topic: 'деньги ютуб' }).every((m) => m.topic)).toBe(true);
+  });
+
+  it('про тему ничего нет — лучшие моменты из всех, без пометки темы', () => {
+    const ms = findMoments(words, { min: 15, max: 35, count: 3, topic: 'кошки, Сербия' });
+    expect(ms.length).toBeGreaterThan(1);
+    expect(ms.every((m) => !m.topic)).toBe(true);
+  });
+
+  it('где искать: моменты только внутри куска', () => {
+    const ms = findMoments(words, { min: 15, max: 35, count: 5, from: 200 });
+    expect(ms.length).toBeGreaterThan(0);
+    expect(ms.every((m) => m.start >= 200)).toBe(true);
+    const early = findMoments(words, { min: 15, max: 35, count: 5, to: 60 });
+    expect(early.every((m) => m.end <= 60)).toBe(true);
+  });
+
+  it('паузы длиннее полсекунды и «э-э» вырезаются, от паузы остаётся чуть-чуть; начало и конец не трогаем', async () => {
+    const { tightCuts } = await import('../../src/shared/shorts');
+    const ws = [
+      { text: 'э', start: 0.2, end: 0.5 }, // в начале — не режем
+      { text: 'Сегодня', start: 0.6, end: 1.0 }, { text: 'покажу', start: 1.05, end: 1.4 },
+      { text: 'э-э', start: 1.6, end: 2.1 },
+      { text: 'монтаж', start: 2.3, end: 2.7 },
+      { text: 'быстро', start: 4.2, end: 4.6 }, // пауза 1,5 с
+      { text: 'вот', start: 4.7, end: 4.9 }, // короткая — не трогаем
+    ];
+    const cuts = tightCuts(ws);
+    expect(cuts).toHaveLength(2);
+    // «э-э» с паузами вокруг: от «покажу» + 0,12 до «монтаж» − 0,1
+    expect(cuts[0][0]).toBeCloseTo(1.52, 2);
+    expect(cuts[0][1]).toBeCloseTo(2.2, 2);
+    // долгая пауза: остаётся 0,15 + 0,12 с
+    expect(cuts[1][0]).toBeCloseTo(2.85, 2);
+    expect(cuts[1][1]).toBeCloseTo(4.08, 2);
+    expect(tightCuts([{ text: 'один', start: 0, end: 0.4 }, { text: 'два', start: 0.6, end: 1 }])).toEqual([]);
+  });
+
+  it('шортс собирается плотным: куски видео подряд, субтитры за ними; без заголовка — по желанию', () => {
+    const asset = { id: 'a1', kind: 'video', path: '/v/stream.mp4', previewPath: '/v/stream.mp4', name: 'stream.mp4', duration: 3600, width: 1920, height: 1080, fps: 30, hasVideo: true, hasAudio: true, size: 1, rotation: 0, proxy: 'none' } as MediaAsset;
+    const ws = [...say(600, 'Почему никто не говорит про это?'), ...say(604, 'Сейчас расскажу всё по порядку!'), ...say(611, 'И это реально работает!')];
+    const m = findMoments(ws, { min: 12, max: 35, count: 1 })[0];
+    expect(m.words.map((w) => w.text).join(' ')).toContain('работает');
+    const loose = shortProject(asset, m, 1, BLOG_STYLES[0], { tight: false });
+    const tight = shortProject(asset, m, 1, BLOG_STYLES[0]);
+    const len = (p: typeof tight) => mainTrack(p).clips.reduce((s, c) => s + (c.type === 'media' ? c.out - c.in : 0), 0);
+    expect(mainTrack(loose).clips).toHaveLength(1);
+    expect(mainTrack(tight).clips.length).toBeGreaterThan(1);
+    expect(len(loose) - len(tight)).toBeGreaterThan(3);
+    // куски — подряд, без дыр
+    const cs = mainTrack(tight).clips;
+    for (let i = 1; i < cs.length; i++) expect(cs[i].start).toBeCloseTo(cs[i - 1].start + (cs[i - 1].type === 'media' ? (cs[i - 1] as MediaClip).out - (cs[i - 1] as MediaClip).in : 0), 2);
+    // последнее слово субтитров — до конца видео
+    const caps = tight.tracks.flatMap((t) => t.clips).filter((c): c is TextClip => c.type === 'text' && c.role === 'caption');
+    const lastEnd = Math.max(...caps.map((c) => c.start + c.duration));
+    expect(lastEnd).toBeLessThanOrEqual(len(tight) + 0.05);
+    expect(caps.map((c) => c.text).join(' ')).toContain('работает');
+    const noTitle = shortProject(asset, m, 1, BLOG_STYLES[0], { title: false });
+    expect(noTitle.tracks.flatMap((t) => t.clips).some((c) => c.type === 'text' && c.role !== 'caption')).toBe(false);
+  });
+});

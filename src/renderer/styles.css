@@ -1206,7 +1206,12 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.4; user-sele
 .shorts-rank { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
 .shorts-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .shorts-body b { color: var(--strong); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 800px) { .shorts-opts { grid-template-columns: 1fr; } }
+.shorts-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 6px; }
+.shorts-topic, .shorts-range-box { display: flex; flex-direction: column; gap: 6px; }
+.shorts-range { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.shorts-range .input { width: 84px; font-variant-numeric: tabular-nums; }
+.hint.err { color: var(--danger, #ff5c5c); }
+@media (max-width: 800px) { .shorts-opts, .shorts-more { grid-template-columns: 1fr; } }
 
 /* ---------- «Где пролистнут» ---------- */
 .ret-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); background: color-mix(in srgb, var(--danger) 9%, var(--panel)); font-size: 12.5px; min-width: 0; }

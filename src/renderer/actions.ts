@@ -33,7 +33,7 @@ import { api, getState, takeEarlyPatches, type AutoParams } from './store';
 import { fmtDur, fmtTime, plural, uidShort } from './util';
 import { VoiceRecorder } from './recorder';
 import { addMarker, nextMarker, prevMarker, youtubeChapters } from '../shared/markers';
-import { SHORT_LENS, findMoments, loudnessFrom, shortProject, type ShortLen, type ShortMoment } from '../shared/shorts';
+import { SHORT_LENS, findMoments, loudnessFrom, shortProject, type ShortLen, type ShortMoment, type ShortOpts } from '../shared/shorts';
 import type { BlogStyle } from '../shared/blogCaptions';
 import { retentionIssues, zoomKeys, type RetIssue } from '../shared/retention';
 import { captionCues, dubPhrases, fitSpeed, placeDub, quietOriginal, slotOf } from '../shared/dub';
@@ -2014,7 +2014,7 @@ export async function shortsAsset(path: string): Promise<MediaAsset | null> {
 }
 
 /** Распознать речь всего видео и найти лучшие моменты. null — отменили или не вышло (сообщение уже показано). */
-export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number; model: 'multi' | 'ru' }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
+export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number; model: 'multi' | 'ru'; topic?: string; from?: number; to?: number }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
   if (asset.kind !== 'video' || !asset.hasAudio) { getState().toast(tx('Нужно видео со звуком — шортсы ищутся по речи'), 'err'); return null; }
   onStage({ label: tx('Готовлю распознавание'), step: 1, steps: 2 });
   if (!(await ensureModel(o.model))) return null;
@@ -2028,13 +2028,16 @@ export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; co
   if (!words.length) { getState().toast(tx('Речь не найдена. Проверь, что у видео есть звук.')); return null; }
   const len = SHORT_LENS[o.len];
   const taste = readTaste();
-  const ms = findMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration), taste: taste.n ? taste.w : undefined });
-  if (!ms.length) getState().toast(tx('Подходящих моментов нет: видео короче, чем нужно для шортса, или в нём мало речи.'));
+  const ms = findMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration), taste: taste.n ? taste.w : undefined, topic: o.topic, from: o.from, to: o.to });
+  if (!ms.length) getState().toast(o.from != null || o.to != null
+    ? tx('Подходящих моментов нет: в выбранном куске видео мало речи — расширь «Где искать».')
+    : tx('Подходящих моментов нет: видео короче, чем нужно для шортса, или в нём мало речи.'));
+  else if (o.topic?.trim() && !ms.some((m) => m.topic)) getState().toast(tx('Про «{0}» в речи ничего не нашлось — показываю лучшие моменты из всего видео', o.topic.trim()));
   return ms;
 }
 
 /** Игра: лучшие моменты по экшену — громкость и движение кадра (речь не нужна). */
-export async function findGameShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
+export async function findGameShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number; from?: number; to?: number }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
   if (asset.kind !== 'video') { getState().toast(tx('Нужно видео'), 'err'); return null; }
   const jobId = `hl_${uidShort()}`;
   onStage({ label: tx('Смотрю игру — для длинной записи это пара минут'), jobId, step: 1, steps: 1 });
@@ -2042,7 +2045,7 @@ export async function findGameShortMoments(asset: MediaAsset, o: { len: ShortLen
   const r = await runJob(tx('Ищу яркие моменты'), { kind: 'highlights', jobId, path: src, duration: asset.duration, loud: !!asset.hasAudio });
   if (!r.ok || r.output?.kind !== 'highlights') { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return null; }
   const len = SHORT_LENS[o.len];
-  const ms = findGameMoments(gameSeries(r.output.hl, asset.peaks, asset.duration, r.output.loud), asset.duration, { min: len.min, max: len.max, count: o.count });
+  const ms = findGameMoments(gameSeries(r.output.hl, asset.peaks, asset.duration, r.output.loud), asset.duration, { min: len.min, max: len.max, count: o.count, from: o.from, to: o.to });
   if (!ms.length) getState().toast(tx('Подходящих моментов нет: запись короче, чем нужно для клипа.'));
   return ms;
 }
@@ -2060,21 +2063,27 @@ export async function createGameShorts(asset: MediaAsset, moments: ShortMoment[]
   }
 }
 
-/** Собрать проекты шортсов и сохранить их в «Мои проекты». reframe — кадр следует за человеком (дольше). */
-export async function createShorts(asset: MediaAsset, moments: ShortMoment[], style: BlogStyle, reframe: boolean, onStage: (s: ShortsStage) => void): Promise<string[] | null> {
+/**
+ * Собрать проекты шортсов и сохранить их в «Мои проекты». reframe — кадр следует за человеком (дольше);
+ * opts — плотно (без пауз и «э-э») и с заголовком-крючком.
+ */
+export async function createShorts(asset: MediaAsset, moments: ShortMoment[], style: BlogStyle, reframe: boolean, onStage: (s: ShortsStage) => void, opts: ShortOpts = {}): Promise<string[] | null> {
   api.track('shorts/talk');
   const projects: Project[] = [];
   for (let i = 0; i < moments.length; i++) {
-    let p = shortProject(asset, moments[i], i + 1, style);
+    let p = shortProject(asset, moments[i], i + 1, style, opts);
     if (reframe) {
       const jobId = `shrf_${uidShort()}`;
       onStage({ label: tx('Шортс {0} из {1}: ищу человека в кадре', i + 1, moments.length), jobId, step: i + 1, steps: moments.length });
-      const clip = mainTrack(p).clips[0] as MediaClip;
-      const r = await runJob(tx('Автокадрирование'), { kind: 'reframe', jobId, path: asset.path, in: clip.in, out: clip.out, width: asset.width, height: asset.height });
+      // после вырезания пауз клип — несколько кусков: ищем человека на всём отрезке исходника,
+      // ключи — по времени исходника, поэтому годятся всем кускам
+      const clips = mainTrack(p).clips.filter((c): c is MediaClip => c.type === 'media');
+      const a0 = Math.min(...clips.map((c) => c.in)), a1 = Math.max(...clips.map((c) => c.out));
+      const r = await runJob(tx('Автокадрирование'), { kind: 'reframe', jobId, path: asset.path, in: a0, out: a1, width: asset.width, height: asset.height });
       if (!r.ok && r.error === tx('Отменено')) return null;
       if (r.ok && r.output?.kind === 'reframe' && r.output.points.some((q) => q.found)) {
         const k = reframeKeyframes(r.output.points, asset.width, asset.height, p.settings.width, p.settings.height, 1);
-        p = updateClip(p, clip.id, { keyframes: { ...clip.keyframes, x: k.x.length ? k.x : undefined, y: k.y.length ? k.y : undefined } });
+        for (const clip of clips) p = updateClip(p, clip.id, { keyframes: { ...clip.keyframes, x: k.x.length ? k.x : undefined, y: k.y.length ? k.y : undefined } });
       }
     } else onStage({ label: tx('Собираю шортс {0} из {1}', i + 1, moments.length), step: i + 1, steps: moments.length });
     projects.push(p);

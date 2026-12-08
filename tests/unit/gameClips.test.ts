@@ -33,6 +33,14 @@ describe('клипы из игр', () => {
     expect(centers.some((c) => Math.abs(c - 150) < 6)).toBe(true);
     expect(centers.some((c) => Math.abs(c - 240) < 6)).toBe(true);
   });
+  it('где искать: моменты только внутри выбранного куска записи', () => {
+    const ms = findGameMoments(g, DUR, { min: 15, max: 35, count: 3, from: 100 });
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) expect(m.start).toBeGreaterThanOrEqual(100);
+    const mid = findGameMoments(g, DUR, { min: 15, max: 35, count: 3, from: 100, to: 200 });
+    for (const m of mid) { expect(m.start).toBeGreaterThanOrEqual(100); expect(m.end).toBeLessThanOrEqual(200); }
+    expect(findGameMoments(g, DUR, { min: 15, max: 35, count: 3, from: 100, to: 110 })).toEqual([]);
+  });
   it('видео короче шортса — моментов нет; у начала окно не уходит в минус', () => {
     expect(findGameMoments(g, 10, { min: 15, max: 35, count: 3 })).toEqual([]);
     const early = gameSeries({ step, act: [1, 1, 1, ...new Array(200).fill(0.1)], cuts: [] }, undefined, 100);

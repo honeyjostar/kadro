@@ -6,6 +6,7 @@ import { Check, Film, FolderOpen, Gamepad2, MessageSquareText, Scissors, X } fro
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BLOG_STYLES } from '../../shared/blogCaptions';
 import { ALL_SHORTS, SHORT_LENS, whyOf, type ShortLen, type ShortMoment } from '../../shared/shorts';
+import { parseTimecode } from '../../shared/subtitles';
 import type { MediaAsset } from '../../shared/types';
 import { cancelJob, createGameShorts, createShorts, findGameShortMoments, findShortMoments, openRecent, shortsAsset, type ShortsStage } from '../actions';
 import type { GameLayout } from '../../shared/gameClips';
@@ -19,6 +20,13 @@ const COUNTS = [3, 5, 10, 20, ALL_SHORTS];
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const nShorts = (n: number) => `${n} ${plural(n, tx('шортс'), tx('шортса'), tx('шортсов'))}`;
 const nMoments = (n: number) => `${n} ${plural(n, tx('момент'), tx('момента'), tx('моментов'))}`;
+/** «Где искать»: пусто — без границы, число — минуты (5 → 5:00), иначе «м:сс» или «ч:мм:сс»; undefined — не время. */
+export function rangeTime(s: string): number | null | undefined {
+  const v = s.trim().replace(/[.,]/g, ':');
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return Number(v) * 60;
+  return parseTimecode(v) ?? undefined;
+}
 
 export function ShortsDialog() {
   const assets = useStore((s) => s.project.assets);
@@ -34,6 +42,19 @@ export function ShortsDialog() {
   const [model, setModel] = useState<'ru' | 'multi'>(uiLang() === 'en' ? 'multi' : 'ru');
   const [style, setStyle] = useState(BLOG_STYLES[0].id);
   const [reframe, setReframe] = useState(true);
+  // о чём и где искать, как собрать
+  const [topic, setTopic] = useState('');
+  const [fromS, setFromS] = useState('');
+  const [toS, setToS] = useState('');
+  const [tight, setTight] = useState(true);
+  const [withTitle, setWithTitle] = useState(true);
+  const from = rangeTime(fromS), to = rangeTime(toS);
+  // что не так с «где искать» (пусто — всё хорошо)
+  const span = (to ?? src?.duration ?? Infinity) - (from ?? 0);
+  const rangeMsg = from === undefined || to === undefined ? tx('Не понял время. Пиши минуты (5) или «м:сс» (5:30).')
+    : span < SHORT_LENS[len].min ? tx('Кусок короче шортса ({0}) — раздвинь «с» и «до».', SHORT_LENS[len].label)
+    : '';
+  const rangeBad = !!rangeMsg;
   const [phase, setPhase] = useState<Phase>('setup');
   const [moments, setMoments] = useState<ShortMoment[]>([]);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
@@ -65,7 +86,8 @@ export function ShortsDialog() {
     stopped.current = false;
     setStage({ label: tx('Готовлю'), step: 0, steps: 2 });
     try {
-      const ms = game ? await findGameShortMoments(src, { len, count }, setStage) : await findShortMoments(src, { len, count, model }, setStage);
+      const range = { from: from ?? undefined, to: to ?? undefined };
+      const ms = game ? await findGameShortMoments(src, { len, count, ...range }, setStage) : await findShortMoments(src, { len, count, model, topic: topic.trim() || undefined, ...range }, setStage);
       if (ms && ms.length && !stopped.current) {
         setMoments(ms);
         setChosen(new Set(ms.map((_, i) => i)));
@@ -81,7 +103,7 @@ export function ShortsDialog() {
     const list = moments.filter((_, i) => chosen.has(i)).sort((a, b) => a.start - b.start);
     setStage({ label: tx('Собираю шортсы'), step: 0, steps: list.length });
     try {
-      const out = game ? await createGameShorts(src, list, layout, setStage) : await createShorts(src, list, BLOG_STYLES.find((b) => b.id === style) ?? BLOG_STYLES[0], reframe, setStage);
+      const out = game ? await createGameShorts(src, list, layout, setStage) : await createShorts(src, list, BLOG_STYLES.find((b) => b.id === style) ?? BLOG_STYLES[0], reframe, setStage, { tight, title: withTitle });
       if (out && !stopped.current) { setFiles(out); setPhase('done'); }
     } finally { setStage(null); }
   };
@@ -144,7 +166,31 @@ export function ShortsDialog() {
                 <div className="section-title">{tx('Субтитры')}</div>
                 <div className="chips">{BLOG_STYLES.map((b) => <button key={b.id} className={style === b.id ? 'active' : ''} disabled={busy} onClick={() => setStyle(b.id)} data-testid={`shorts-style-${b.id}`}>{b.label}</button>)}</div>
                 <Toggle label={tx('Кадр следует за человеком')} hint={tx('Дольше: Kadro ищет человека в каждом шортсе')} on={reframe} onChange={setReframe} testId="shorts-reframe" />
+                <Toggle label={tx('Убрать паузы и «э-э»')} hint={tx('Шортс идёт плотно, как у блогеров: паузы и заминки вырезаны, субтитры сдвигаются вместе с видео')} on={tight} onChange={setTight} testId="shorts-tight" />
+                <Toggle label={tx('Заголовок-крючок сверху')} hint={tx('Первые слова момента крупно на первые 3 секунды')} on={withTitle} onChange={setWithTitle} testId="shorts-title" />
                 </>}
+              </div>
+            </div>
+            <div className="shorts-more">
+              {!game && (
+                <label className="shorts-topic">
+                  <span className="section-title">{tx('О чём искать')} <span className="faint">{tx('— необязательно')}</span></span>
+                  <input className="input" type="text" value={topic} disabled={busy} maxLength={200} onChange={(e) => setTopic(e.target.value)} data-testid="shorts-topic"
+                    placeholder={tx('Например: деньги, ошибки новичков, Сербия')} />
+                  <span className="hint small">{tx('Темы через запятую. Kadro возьмёт только моменты про них, а тема в первых словах — лучший крючок.')}</span>
+                </label>
+              )}
+              <div className="shorts-range-box">
+                <span className="section-title">{tx('Где искать')}</span>
+                <div className="shorts-range">
+                  <span>{tx('с')}</span>
+                  <input className="input" type="text" inputMode="numeric" value={fromS} disabled={busy} onChange={(e) => setFromS(e.target.value)} placeholder="0:00" data-testid="shorts-from" aria-label={tx('С какой минуты')} />
+                  <span>{tx('до')}</span>
+                  <input className="input" type="text" inputMode="numeric" value={toS} disabled={busy} onChange={(e) => setToS(e.target.value)} placeholder={src ? fmtDur(src.duration) : tx('конца')} data-testid="shorts-to" aria-label={tx('До какой минуты')} />
+                </div>
+                <span className={`hint small ${rangeBad ? 'err' : ''}`} data-testid="shorts-range-hint">
+                  {rangeMsg || tx('Пропусти заставку и «всем привет» в начале стрима. Минуты — числом: 5 = 5:00.')}
+                </span>
               </div>
             </div>
           </>
@@ -204,7 +250,7 @@ export function ShortsDialog() {
         <div className="actions">
           {phase === 'pick' && !busy && <button className="btn ghost" onClick={() => setPhase('setup')}>{tx('Назад')}</button>}
           <button className="btn" onClick={close}>{busy ? tx('Остановить') : tx('Закрыть')}</button>
-          {phase === 'setup' && <button className="btn primary" disabled={busy || !src} onClick={() => void find()} data-testid="shorts-find"><Scissors size={15} />{tx('Найти моменты')}</button>}
+          {phase === 'setup' && <button className="btn primary" disabled={busy || !src || rangeBad} onClick={() => void find()} data-testid="shorts-find"><Scissors size={15} />{tx('Найти моменты')}</button>}
           {phase === 'pick' && <button className="btn primary" disabled={busy || !chosen.size} onClick={() => void make()} data-testid="shorts-make">{txj('Собрать {0}', nShorts(chosen.size))}</button>}
           {phase === 'done' && files[0] && <button className="btn primary" onClick={() => void open(files[0])} data-testid="shorts-open-first">{tx('Открыть первый')}</button>}
         </div>

@@ -6,12 +6,13 @@ import { CAPTION_STYLE, newProject } from './defaults';
 import { wordsToCues } from './captions';
 import { BLOG_STYLES, applyBlogStyle, keywordScore, type BlogStyle } from './blogCaptions';
 import { addAsset, addText, addToMain, setCaptions, updateClip } from './timeline';
+import { cutTimeline, mergeRanges } from './textEdit';
 import type { MediaAsset, Project, Word } from './types';
 
 export interface Phrase { start: number; end: number; words: Word[]; text: string; /** конец предложения: знак или долгая пауза после */ ends: boolean }
 
-export type ShortReason = 'hook' | 'question' | 'dense' | 'emotion' | 'loud' | 'numbers' | 'action' | 'peak';
-export interface ShortMoment { start: number; end: number; score: number; hook: string; title: string; reasons: ShortReason[]; words: Word[]; /** слов в секунду и громкость к средней по видео — для «почему этот момент» */ wps?: number; loud?: number; /** признаки момента (порядок — SHORT_FEATURES): на них учится «вкус» */ f?: number[] }
+export type ShortReason = 'hook' | 'question' | 'dense' | 'emotion' | 'loud' | 'numbers' | 'action' | 'peak' | 'topic';
+export interface ShortMoment { start: number; end: number; score: number; hook: string; title: string; reasons: ShortReason[]; words: Word[]; /** слов в секунду и громкость к средней по видео — для «почему этот момент» */ wps?: number; loud?: number; /** признаки момента (порядок — SHORT_FEATURES): на них учится «вкус» */ f?: number[]; /** какие слова темы («о чём искать») есть в моменте */ topic?: string[] }
 
 export type ShortLen = 'short' | 'mid' | 'long';
 export const SHORT_LENS: Record<ShortLen, { min: number; max: number; label: string }> = {
@@ -26,6 +27,7 @@ export const ALL_SHORTS = 40;
 /** Почему выбран момент — словами, с цифрами: начало, темп речи, громкость. */
 export function whyOf(m: ShortMoment): string {
   const parts: string[] = [];
+  if (m.topic?.length) parts.push(tx('про «{0}»', m.topic.join('», «')));
   if (m.reasons.includes('question')) parts.push(tx('начинается с вопроса'));
   else if (m.reasons.includes('hook')) parts.push(tx('цепляет с первых слов'));
   if (m.reasons.includes('dense') && m.wps) parts.push(tx('плотная речь — {0} слова в секунду', m.wps.toLocaleString(uiLocale(), { maximumFractionDigits: 1 })));
@@ -41,7 +43,7 @@ export function whyOf(m: ShortMoment): string {
 export const REASON_LABEL: Record<ShortReason, string> = {
   hook: tx('цепляет с первых слов'), question: tx('вопрос в начале'), dense: tx('плотная речь'),
   emotion: tx('эмоции'), loud: tx('громче обычного'), numbers: tx('цифры'),
-  action: tx('много движения'), peak: tx('самый громкий миг'),
+  action: tx('много движения'), peak: tx('самый громкий миг'), topic: tx('про твою тему'),
 };
 
 const norm = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}?!]/gu, '');
@@ -51,6 +53,33 @@ const INTENSE = /^(очень|реально|вообще|офигеть|жес�
 const MID_START = /^(и|а|но|или|потому|поэтому|то|так|ну|короче|типа|вот|э+|эм+|and|but|or|so|because|then|um+|uh+|well|okay)$/;
 /** Слова-паразиты: много их — кусок вялый, его пролистнут. */
 const FILLER = /^(ну|типа|короче|э+|эм+|мм+|ээм|блин|um+|uh+|uhm|erm|hmm+)$/;
+
+/**
+ * Основа слова для поиска темы: «деньги», «деньгах», «деньгами» → «деньг». Без словарей — первые ~70 % букв
+ * (не меньше 4): русские окончания отсекаются, корень остаётся.
+ */
+export function stemOf(word: string): string {
+  const w = norm(word).replace(/[?!]/g, '');
+  return w.length <= 4 ? w : w.slice(0, Math.max(4, Math.ceil(w.length * 0.7)));
+}
+
+/** Тема «о чём искать»: через запятую — темы, внутри темы — слова (все должны встретиться). */
+export function topicOf(text: string): { label: string; stems: string[] }[] {
+  return text.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)
+    .map((label) => ({ label, stems: label.split(/\s+/).map(stemOf).filter((x) => x.length >= 2) }))
+    .filter((t) => t.stems.length);
+}
+
+/** Какие темы есть в словах и сколько слов совпало; first — есть ли тема в первые 3 секунды. */
+function topicHits(words: Word[], topics: { label: string; stems: string[] }[], start: number): { labels: string[]; n: number; first: boolean } {
+  const ws = words.map((w) => ({ s: norm(w.text).replace(/[?!]/g, ''), t: w.start }));
+  const has = (stem: string, early = false) => ws.some((w) => w.s.startsWith(stem) && (!early || w.t - start < 3));
+  const labels = topics.filter((t) => t.stems.every((s) => has(s))).map((t) => t.label);
+  const all = topics.filter((t) => labels.includes(t.label)).flatMap((t) => t.stems);
+  const n = ws.filter((w) => all.some((s) => w.s.startsWith(s))).length;
+  const first = topics.some((t) => labels.includes(t.label) && t.stems.some((s) => has(s, true)));
+  return { labels, n, first };
+}
 
 /** Признаки момента — из них складывается оценка (веса BASE_W) и «вкус» человека (поправки к весам). */
 export const SHORT_FEATURES = ['density', 'silence', 'hook', 'emotion', 'keys', 'numbers', 'complete', 'loud', 'length', 'filler', 'payoff'] as const;
@@ -146,12 +175,25 @@ function scoreWindow(ph: Phrase[], c: ScoreCtx): { score: number; reasons: Short
   return { score, reasons, wps, loudRatio, f };
 }
 
+/** Настройки поиска моментов. */
+export interface FindOpts {
+  min: number; max: number; count: number;
+  /** громкость куска относительно средней по видео (1 — как обычно), если известна */
+  loud?: (t0: number, t1: number) => number;
+  taste?: number[];
+  /** о чём искать: темы через запятую. Есть моменты про них — только они; нет — лучшие из всех */
+  topic?: string;
+  /** где искать, сек видео: пропустить начало стрима (заставку, «всем привет») и конец */
+  from?: number; to?: number;
+}
+
 /**
  * Лучшие моменты: окна из целых фраз длиной min…max секунд, не пересекаются. Порядок — от лучшего.
- * loud(t0, t1) — громкость куска относительно средней по видео (1 — как обычно), если известна.
  */
-export function findMoments(words: Word[], o: { min: number; max: number; count: number; loud?: (t0: number, t1: number) => number; taste?: number[] }): ShortMoment[] {
-  const ph = phrasesOf(words);
+export function findMoments(words: Word[], o: FindOpts): ShortMoment[] {
+  const lo = o.from ?? -Infinity, hi = o.to ?? Infinity;
+  const ph = phrasesOf(words).filter((p) => p.start >= lo - 0.01 && p.end <= hi + 0.01);
+  const topics = o.topic ? topicOf(o.topic) : [];
   const target = (o.min + o.max) / 2;
   const cands: ShortMoment[] = [];
   for (let i = 0; i < ph.length; i++) {
@@ -164,9 +206,19 @@ export function findMoments(words: Word[], o: { min: number; max: number; count:
       const win = ph.slice(i, j + 1);
       const { score, reasons, wps, loudRatio, f } = scoreWindow(win, { loud: o.loud, target, taste: o.taste });
       const hook = hookOf(win);
-      cands.push({ start: win[0].start, end: win[win.length - 1].end, score, reasons, hook, title: titleOf(hook), words: win.flatMap((p) => p.words), wps: Math.round(wps * 10) / 10, ...(loudRatio !== undefined ? { loud: Math.round(loudRatio * 100) / 100 } : {}), f });
+      const ws = win.flatMap((p) => p.words);
+      let s = score;
+      let topic: string[] | undefined;
+      if (topics.length) {
+        // про тему — выше; тема в первые 3 секунды — это и есть крючок
+        const h = topicHits(ws, topics, win[0].start);
+        if (h.labels.length) { topic = h.labels; s += 0.9 * Math.min(1, h.n / 3) + (h.first ? 0.6 : 0); reasons.push('topic'); }
+      }
+      cands.push({ start: win[0].start, end: win[win.length - 1].end, score: s, reasons, hook, title: titleOf(hook), words: ws, wps: Math.round(wps * 10) / 10, ...(loudRatio !== undefined ? { loud: Math.round(loudRatio * 100) / 100 } : {}), f, ...(topic ? { topic } : {}) });
     }
   }
+  // тема задана и про неё что-то есть — только эти моменты (нет ничего — лучшие из всех, а окно скажет об этом)
+  if (topics.length && cands.some((c) => c.topic)) for (let i = cands.length - 1; i >= 0; i--) if (!cands[i].topic) cands.splice(i, 1);
   cands.sort((a, b) => b.score - a.score);
   const picked: ShortMoment[] = [];
   // «все хорошие»: без лимита по числу, но не хуже половины лучшего (и не скучные — с положительной оценкой)
@@ -221,11 +273,40 @@ export function loudnessFrom(peaks: number[] | undefined, duration: number): ((t
 /** Небольшой запас по краям, чтобы первое и последнее слово не обрезались. */
 const PAD = 0.25;
 
+/** Звуки-заминки: «э-э», «м-м», «хм» — их вырезаем, а слова вроде «ну» и «короче» оставляем (без них ломается фраза). */
+const HESITATION = /^(э+|м+|э+м+|хм+|uh+|um+|uhm|erm|hmm+)$/;
+
+/**
+ * Что вырезать из шортса, чтобы он шёл плотно, как у блогеров: паузы между словами длиннее gap (от паузы остаётся
+ * чуть-чуть, чтобы склейка не съела звук) и «э-э», «м-м». Время — от начала шортса; начало и конец не трогаем.
+ */
+export function tightCuts(words: { text: string; start: number; end: number }[], gap = 0.5): [number, number][] {
+  const out: [number, number][] = [];
+  const ws = words.filter((w) => w.end > w.start);
+  // заминки — вместе с паузой вокруг
+  const keep = ws.filter((w) => !HESITATION.test(norm(w.text)));
+  for (const w of ws) {
+    if (!HESITATION.test(norm(w.text))) continue;
+    const prev = [...keep].reverse().find((k) => k.end <= w.start + 1e-6);
+    const next = keep.find((k) => k.start >= w.end - 1e-6);
+    if (!prev || !next) continue; // в начале и в конце не режем
+    out.push([prev.end + 0.12, next.start - 0.1]);
+  }
+  for (let i = 1; i < keep.length; i++) {
+    const a = keep[i - 1].end + 0.15, b = keep[i].start - 0.12;
+    if (keep[i].start - keep[i - 1].end >= gap && b - a > 0.1) out.push([a, b]);
+  }
+  return mergeRanges(out.filter(([a, b]) => b - a > 0.08).map(([a, b]) => [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000]));
+}
+
+/** Как собрать шортс: плотно (без пауз и «э-э») и с заголовком-крючком сверху — по умолчанию оба. */
+export interface ShortOpts { tight?: boolean; title?: boolean }
+
 /**
  * Вертикальный проект из момента: кусок видео на весь кадр, субтитры «как у блогеров», заголовок-крючок сверху
- * первые 3 секунды. Имя проекта — «Шортс N — крючок».
+ * первые 3 секунды, паузы и «э-э» вырезаны. Имя проекта — «Шортс N — крючок».
  */
-export function shortProject(asset: MediaAsset, m: ShortMoment, n: number, style: BlogStyle = BLOG_STYLES[0]): Project {
+export function shortProject(asset: MediaAsset, m: ShortMoment, n: number, style: BlogStyle = BLOG_STYLES[0], opts: ShortOpts = {}): Project {
   const name = tx('Шортс {0} — {1}', n, m.hook.length > 40 ? `${m.hook.slice(0, 40).trim()}…` : m.hook);
   const t0 = Math.max(0, m.start - PAD);
   const t1 = Math.min(asset.duration || m.end + PAD, m.end + PAD);
@@ -238,7 +319,11 @@ export function shortProject(asset: MediaAsset, m: ShortMoment, n: number, style
   p = setCaptions(p, wordsToCues(words), CAPTION_STYLE, 0.6);
   p = applyBlogStyle(p, style, true);
   // заголовок-крючок
-  const title = addText(p, 0, m.title, { font: 'Montserrat', bold: true, uppercase: true, size: 64, color: '#ffffff', bgColor: '#ff3d7f', bgOpacity: 1, strokeWidth: 0, shadow: false });
-  p = updateClip(title.project, title.clipId, { duration: Math.min(3, t1 - t0), y: 0.2, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.2 } } });
+  if (opts.title !== false) {
+    const title = addText(p, 0, m.title, { font: 'Montserrat', bold: true, uppercase: true, size: 64, color: '#ffffff', bgColor: '#ff3d7f', bgOpacity: 1, strokeWidth: 0, shadow: false });
+    p = updateClip(title.project, title.clipId, { duration: Math.min(3, t1 - t0), y: 0.2, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.2 } } });
+  }
+  // плотно: паузы и «э-э» — долой (видео, субтитры и заголовок сдвигаются вместе)
+  if (opts.tight !== false) p = cutTimeline(p, tightCuts(words));
   return p;
 }

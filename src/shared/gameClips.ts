@@ -71,9 +71,11 @@ const avg = (xs: number[], a: number, b: number) => { let s = 0; for (let i = a;
  * Лучшие моменты: пики экшена, каждый в окне нужной длины (разгон до пика — две трети, после — треть), не
  * пересекаются. Возвращает по убыванию оценки.
  */
-export function findGameMoments(g: GameSeries, duration: number, o: { min: number; max: number; count: number }): ShortMoment[] {
-  const len = Math.min(duration, (o.min + o.max) / 2);
-  if (duration < o.min || !g.score.length) return [];
+export function findGameMoments(g: GameSeries, duration: number, o: { min: number; max: number; count: number; from?: number; to?: number }): ShortMoment[] {
+  // где искать: только внутри [lo, hi]
+  const lo = Math.max(0, o.from ?? 0), hi = Math.min(duration, o.to ?? duration);
+  const len = Math.min(hi - lo, (o.min + o.max) / 2);
+  if (hi - lo < o.min || !g.score.length) return [];
   const used: [number, number][] = [];
   const order = g.score.map((v, i) => [v, i] as const).sort((a, b) => b[0] - a[0]);
   const out: ShortMoment[] = [];
@@ -83,9 +85,10 @@ export function findGameMoments(g: GameSeries, duration: number, o: { min: numbe
     if (out.length >= o.count) break;
     if (v <= floor) break;
     const peak = (i + 0.5) * g.step;
-    let start = clamp(peak - len * 0.65, 0, Math.max(0, duration - len));
-    const end = Math.min(duration, start + len);
-    start = Math.max(0, end - len);
+    if (peak < lo || peak > hi) continue;
+    let start = clamp(peak - len * 0.65, lo, Math.max(lo, hi - len));
+    const end = Math.min(hi, start + len);
+    start = Math.max(lo, end - len);
     if (used.some(([a, b]) => start < b + 2 && end > a - 2)) continue;
     const a = Math.floor(start / g.step), b = Math.ceil(end / g.step);
     const reasons: ShortReason[] = [];

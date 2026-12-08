@@ -33,13 +33,26 @@ test('длинное видео → моменты → проекты шортс
   await win.getByTestId('shorts-lang-ru').click();
   await win.getByTestId('shorts-style-beast').click();
   await win.getByTestId('shorts-reframe').click(); // без поиска человека — быстрее
+  // паузы и «э-э» вырезаются, заголовок сверху — по умолчанию
+  await expect(win.getByTestId('shorts-tight')).toHaveAttribute('aria-checked', 'true');
+  await expect(win.getByTestId('shorts-title')).toHaveAttribute('aria-checked', 'true');
+  // о чём и где искать; неверное время — «Найти» недоступна
+  await win.getByTestId('shorts-topic').fill('субтитры');
+  await win.getByTestId('shorts-from').fill('абв');
+  await expect(win.getByTestId('shorts-find')).toBeDisabled();
+  await expect(win.getByTestId('shorts-range-hint')).toContainText('Не понял время');
+  await win.getByTestId('shorts-from').fill('2');
+  await expect(win.getByTestId('shorts-range-hint')).toContainText('Кусок короче шортса');
+  await expect(win.getByTestId('shorts-find')).toBeDisabled();
+  await win.getByTestId('shorts-from').fill('0:03');
+  await expect(win.getByTestId('shorts-find')).toBeEnabled();
   await win.getByTestId('shorts-find').click();
   await expect(win.getByTestId('shorts-list')).toBeVisible({ timeout: 240_000 });
   const n = await win.getByTestId('shorts-item').count();
   expect(n).toBeGreaterThanOrEqual(1);
   expect(n).toBeLessThanOrEqual(3);
   await expect(win.getByTestId('shorts-item').first()).toContainText('«');
-  await expect(win.getByTestId('shorts-why').first()).toContainText('Почему:');
+  await expect(win.getByTestId('shorts-why').first()).toContainText('Почему: про «субтитры»');
   // вкус: сними галку с неудачного — Kadro запомнит
   await expect(win.getByTestId('shorts-taste')).toContainText('запомнит твой вкус');
   const untick = n >= 2;
@@ -52,9 +65,15 @@ test('длинное видео → моменты → проекты шортс
   expect(files.length).toBe(untick ? n - 1 : n);
   const p = JSON.parse(fs.readFileSync(path.join(dir, 'talk-long', files[0]), 'utf8'));
   expect(p.settings.aspect).toBe('9:16');
-  const main = p.tracks.find((t: any) => t.kind === 'main').clips[0];
-  expect(main.out - main.in).toBeGreaterThanOrEqual(15);
-  expect(main.out - main.in).toBeLessThanOrEqual(36);
+  // паузы по 1,5 с между фразами вырезаны: видео — несколько кусков подряд, всё вместе короче момента
+  const mains = p.tracks.find((t: any) => t.kind === 'main').clips;
+  expect(mains.length).toBeGreaterThan(1);
+  expect(mains[0].in).toBeGreaterThanOrEqual(2.7); // «где искать» — с 0:03 (и запас 0,25 с)
+  const total = mains.reduce((s: number, c: any) => s + c.out - c.in, 0);
+  const span = mains[mains.length - 1].out - mains[0].in;
+  expect(span).toBeGreaterThanOrEqual(15);
+  expect(span).toBeLessThanOrEqual(36);
+  expect(span - total).toBeGreaterThan(1.5);
   const texts = p.tracks.flatMap((t: any) => t.clips).filter((c: any) => c.type === 'text');
   const caps = texts.filter((c: any) => c.role === 'caption');
   expect(caps.length).toBeGreaterThan(3);
