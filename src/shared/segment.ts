@@ -332,9 +332,9 @@ export function objectAlpha(m0: Uint8Array, W: number, H: number, n = MASK_N): F
   const pad = 3 / n;
   const X0 = Math.max(0, Math.floor((st.box.x0 - pad) * W)), X1 = Math.min(W, Math.ceil((st.box.x1 + pad) * W));
   const Y0 = Math.max(0, Math.floor((st.box.y0 - pad) * H)), Y1 = Math.min(H, Math.ceil((st.box.y1 + pad) * H));
-  // переход 20…80 %: край у нейросети и так крутой (одна клетка), а там, где она не уверена, узкий переход
-  // превращал мелкую рябь вероятности в «клетку» на видео
-  const k = 0.3;
+  // переход 35…65 %: уже — мелкая рябь вероятности там, где нейросеть не уверена, превращается в «клетку»;
+  // шире — внутри объекта остаются полупрозрачные пятна (сквозь них видно затемнённый фон и подсветку)
+  const k = 0.15;
   for (let y = Y0; y < Y1; y++) {
     const v = (y + 0.5) / H;
     for (let x = X0; x < X1; x++) {
