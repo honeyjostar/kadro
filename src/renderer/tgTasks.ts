@@ -18,7 +18,7 @@ let busy = false;
 
 function kadroBusy(): boolean {
   const s = getState();
-  return Object.keys(s.jobs).length > 0 || !!s.exportOpen || !!s.autoOpen || !!s.shortsOpen || !!s.reachOpen;
+  return Object.keys(s.jobs).length > 0 || !!s.exportOpen || !!s.autoOpen || s.recutOpen || !!s.shortsOpen || !!s.reachOpen;
 }
 
 async function waitIdle(): Promise<void> {

@@ -21,8 +21,11 @@ void main(){
 
 // ---------- загрузка файлов LUT ----------
 const luts = new Map<string, CubeLut | 'loading' | 'missing'>();
-let onLutLoaded: (() => void) | null = null;
-export function setLutListener(cb: () => void): void { onLutLoaded = cb; }
+const lutListeners = new Set<() => void>();
+export function onLutLoaded(cb: () => void): () => void {
+  lutListeners.add(cb);
+  return () => { lutListeners.delete(cb); };
+}
 /** Дождаться загрузки LUT (для экспорта по кадрам: кадр должен быть сразу с LUT). */
 export async function preloadLuts(paths: string[], read: (p: string) => Promise<string | null>): Promise<void> {
   for (const p of paths) {
@@ -39,7 +42,7 @@ export function lutFor(path: string | undefined, read: (p: string) => Promise<st
   luts.set(path, 'loading');
   void read(path).then((text) => {
     try { luts.set(path, text ? parseCube(text) : 'missing'); } catch { luts.set(path, 'missing'); }
-    onLutLoaded?.();
+    for (const listener of lutListeners) listener();
   });
   return null;
 }

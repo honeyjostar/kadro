@@ -3,7 +3,7 @@ import { HistoryButton } from './History';
 import {
   Activity, AudioLines, SlidersHorizontal, Blend, Bookmark, Copy, Eye, EyeOff, Film, Group, Layers, Maximize2, Mic, Plus, Ungroup, Redo2, Rewind, Scissors, Snowflake, Trash2, Type, Undo2, Volume2, VolumeX, Wand2,
   ZoomIn, ZoomOut,
-  ScanEye, Lock, LockOpen,
+  ScanEye, Lock, LockOpen, Pin, PinOff, Sparkles,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_PRESETS } from '../../shared/color';
@@ -12,7 +12,7 @@ import {
   setTrackFlag, trimClip,
 } from '../../shared/timeline';
 import type { Clip, MediaAsset, MediaClip, Project, Track } from '../../shared/types';
-import { addEffectTo, applyTransition, setFilterOn } from '../actions';
+import { addEffectTo, applyTransition, pinRecut, setFilterOn } from '../actions';
 import { addMarkerAtPlayhead, alignToBeats, extractAudio, placeLibraryFiles, deleteSelection, duplicateSelection, freezeFrame, groupSelection, importPaths, ungroupSelection, removePauses, retimeClip, splitAtPlayhead, startRecording, stopRecording, checkRetention } from '../actions';
 import { useSelected } from '../hooks';
 import { recPrefs } from '../recorder';
@@ -283,7 +283,16 @@ const ClipView = memo(function ClipView({ clip, track, asset, pps, view, selecte
     <div className={cls} style={{ left, width }} data-testid="clip" data-clip={clip.id}
       onPointerDown={(e) => onDown(e, clip, track, 'body')}>
       {content}
-      <div className="clip-label">{label}</div>
+      <div className="clip-label">
+        {track.kind === 'main' && clip.type === 'media' && clip.recutPinned && (
+          <span data-testid="recut-pin-badge" title={tx('Закреплено для режиссёрской правки')}
+            style={{ display: 'flex', flexShrink: 0, padding: 2, borderRadius: 4, background: '#ffda78', color: '#312006',
+              ...(width < 24 ? { position: 'absolute', inset: '0 0 auto' } : {}) }}>
+            {width >= 24 && <Pin size={11} strokeWidth={2.5} />}
+          </span>
+        )}
+        {label}
+      </div>
       {kfs.length > 0 && (
         <div className="kf-marks">{kfs.map((t) => <i key={t} style={{ left: (t - clip.start) * pps }} />)}</div>
       )}
@@ -341,6 +350,7 @@ export function Timeline() {
   const pps = useStore((s) => s.pxPerSec);
   const selection = useStore((s) => s.selection);
   const junction = useStore((s) => s.junction);
+  const clipMenu = useMenu();
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const sel = useSelected();
@@ -709,6 +719,30 @@ export function Timeline() {
     clipDownRef.current(e, live?.clips.find((c) => c.id === clip.id) ?? clip, live ?? track, mode);
   }, []);
 
+  // Одно меню на всю дорожку. Правый щелчок внутри выделения сохраняет его.
+  const onMainMenu = (e: React.MouseEvent, track: Track) => {
+    const id = (e.target as Element).closest<HTMLElement>('[data-clip]')?.dataset.clip;
+    if (!id || drag) return;
+    const s = getState();
+    const selected = new Set(s.selection.includes(id) ? s.selection : [id]);
+    const clips = track.clips.filter((c): c is MediaClip => c.type === 'media' && selected.has(c.id));
+    if (!clips.length) return;
+    const ids = clips.map((c) => c.id);
+    if (!s.selection.includes(id)) s.select(ids);
+    const pin = clips.some((c) => !c.recutPinned);
+    clipMenu.open(e, [
+      {
+        label: tx('Режиссёрская правка'), icon: <Sparkles size={15} />, testId: 'recut-open-menu', disabled: track.locked,
+        onClick: () => { getState().select(ids); getState().setRecutOpen(true); },
+      },
+      {
+        label: pin ? tx('Закрепить при пересборке') : tx('Снять закрепление'),
+        icon: pin ? <Pin size={15} /> : <PinOff size={15} />, testId: 'recut-pin-menu', disabled: track.locked,
+        hint: ids.length > 1 ? String(ids.length) : undefined, onClick: () => pinRecut(ids, pin),
+      },
+    ]);
+  };
+
   // бросание файлов из медиатеки или из проводника
   const onRowDragOver = (e: React.DragEvent, row: Row | null) => {
     const types = e.dataTransfer.types;
@@ -790,6 +824,7 @@ export function Timeline() {
 
   return (
     <section className="timeline" data-testid="timeline">
+      {clipMenu.node}
       <div className="tl-toolbar" role="toolbar" aria-label={tx('Инструменты таймлайна')}>
         <Tool icon={<Undo2 size={17} />} label={tx('Отменить')} title={tx('Отменить последнее действие (Ctrl+Z)')} disabled={!canUndo} onClick={() => getState().undo()} testId="undo" />
         <Tool icon={<Redo2 size={17} />} label={tx('Вернуть')} title={tx('Вернуть отменённое (Ctrl+Y)')} disabled={!canRedo} onClick={() => getState().redo()} testId="redo" />
@@ -850,6 +885,7 @@ export function Timeline() {
                 return (
                   <div key={r.track.id} className={`track-row ${r.track.kind} ${isDropTarget ? 'drop' : ''}`} style={{ height: r.height }}
                     data-track={r.track.kind}
+                    onContextMenu={r.track.kind === 'main' ? (e) => onMainMenu(e, r.track) : undefined}
                     onPointerMove={r.track.kind === 'main' ? (e) => onMainHover(e) : undefined}
                     onPointerLeave={r.track.kind === 'main' ? () => setHoverJ(null) : undefined}
                     onDragOver={(e) => { e.stopPropagation(); onRowDragOver(e, r); }} onDrop={(e) => onRowDrop(e, r)}>

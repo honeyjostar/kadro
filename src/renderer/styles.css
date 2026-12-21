@@ -566,6 +566,9 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.4; user-sele
 .modal-back { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 50; }
 .modal { width: 520px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: 0 24px 64px var(--shadow); }
 .modal h3 { margin: 0; font-size: 17px; }
+.btn.recut-launch { color: var(--strong); background: linear-gradient(110deg, var(--accent-soft), var(--raised)); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+.btn.recut-launch span { background: var(--accent); color: var(--on-accent); padding: 1px 5px; font-size: 10px; border-radius: 4px; font-weight: 700; }
+.btn.recut-launch:hover { border-color: var(--accent); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .warn { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: var(--radius-s); background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; margin-top: 10px; }
 .warn svg { flex-shrink: 0; margin-top: 1px; }

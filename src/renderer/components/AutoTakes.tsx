@@ -26,6 +26,7 @@ export function AutoTakes({ busy }: { busy: boolean }) {
     }, 140);
     return () => { clearTimeout(timer); active = false; };
   }, [clip, asset, takes]);
+  if (clip?.recutPinned) return <span className="hint small">{tx('Закреплено для режиссёрской правки')}</span>;
   if (!clip || !asset || !takes) return <span className="hint small">{tx('Выдели фрагмент авто-ролика, чтобы подобрать ему замену.')}</span>;
   if (!takes.length) return <span className="hint small">{tx('В исходнике нет свободного отрывка такой длины без склеек.')}</span>;
   return (

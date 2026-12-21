@@ -1,5 +1,6 @@
 // Состояние редактора: проект, история (отмена/повтор), выделение, плейхед, задачи ИИ, уведомления.
 import { shareEqual } from '../shared/share';
+import { tx } from '../shared/i18n';
 import type { UiMode } from '../shared/uiMode';
 import { create } from 'zustand';
 import { newProject } from '../shared/defaults';
@@ -95,6 +96,7 @@ interface State {
   model3dEdit: { init: Model3D; clipId?: string } | null;
   /** Открыто окно «Авто-ролик». */
   autoOpen: AutoOpen | null;
+  recutOpen: boolean;
   /** Открыто окно «Ролик по сценарию». */
   scriptOpen: boolean;
   /** «Нарезать в шортсы»; 'game' — сразу режим «Игра» (виджет «Моменты из GTA 6 и других игр»). */
@@ -199,6 +201,7 @@ interface State {
   setLibJump: (p: string | null) => void;
   setModel3dEdit: (e: { init: Model3D; clipId?: string } | null) => void;
   setAutoOpen: (o: AutoOpen | null) => void;
+  setRecutOpen: (open: boolean) => void;
   setScriptOpen: (b: boolean) => void;
   setShortsOpen: (b: boolean | 'game') => void;
   setRetention: (r: import('../shared/retention').RetIssue[] | null) => void;
@@ -287,6 +290,7 @@ export const useStore = create<State>((set, get) => ({
   libJump: null,
   model3dEdit: null,
   autoOpen: null,
+  recutOpen: false,
   scriptOpen: false,
   shortsOpen: false,
   retention: null,
@@ -346,7 +350,7 @@ export const useStore = create<State>((set, get) => ({
     });
   },
   replace: (p, path = null) => {
-    set({ project: p, projectPath: path, past: [], future: [], dirty: false, selection: [], playhead: 0, playing: false, junction: null, retention: null, autoLast: null });
+    set({ project: p, projectPath: path, past: [], future: [], dirty: false, selection: [], playhead: 0, playing: false, junction: null, retention: null, autoLast: null, recutOpen: false });
     takeEarlyPatches(p.assets.map((a) => a.id));
   },
   patchAsset: (id, patch) => set((s) => {
@@ -422,6 +426,13 @@ export const useStore = create<State>((set, get) => ({
   setLibJump: (p) => set({ libJump: p }),
   setModel3dEdit: (e) => set({ model3dEdit: e }),
   setAutoOpen: (o) => set({ autoOpen: o }),
+  setRecutOpen: (recutOpen) => {
+    if (recutOpen) {
+      if (get().recording) { get().toast(tx('Сначала останови запись голоса.')); return; }
+      get().setPlaying(false);
+    }
+    set({ recutOpen });
+  },
   setScriptOpen: (b) => set({ scriptOpen: b }),
   setShortsOpen: (b) => set({ shortsOpen: b }),
   setRetention: (r) => set({ retention: r }),

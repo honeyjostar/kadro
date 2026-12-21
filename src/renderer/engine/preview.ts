@@ -17,7 +17,7 @@ import { applyPixelEffects, drawMainBars } from './effectsPreview';
 import { ChromaKeyer } from './chroma';
 import { effectiveColor, isIdentity, svgFilterMarkup } from '../../shared/color';
 import { gradeActive } from '../../shared/grade';
-import { GradeProcessor, lutFor, setLutListener } from './grade';
+import { GradeProcessor, lutFor, onLutLoaded } from './grade';
 import { BLUR_SIGMA_1080, placeOnCanvas, stretchedSize, unitScale } from '../../shared/geometry';
 import { drawText } from '../../shared/textRender';
 import { logoBox, progressBox } from '../../shared/logo';
@@ -47,6 +47,9 @@ interface Entry {
 }
 
 const EPS = 1e-3;
+// Ссылки url(#...) разрешаются во всём документе. Основной плеер, варианты и
+// экспорт могут одновременно рисовать один и тот же клип с разными настройками.
+let nextFilterId = 0;
 
 export class PreviewEngine {
   private ctx: CanvasRenderingContext2D;
@@ -60,14 +63,15 @@ export class PreviewEngine {
   private project: Project | null = null;
   private raf = 0;
   private playing = false;
+  private playRequest = 0;
   private wallStart = 0;
   /** скорость J/K/L (меньше нуля — назад: видео не играет, а перематывается) */
   private rate = 1;
   private tStart = 0;
   private t = 0;
   private dirty = true;
-  private filterDefs: SVGDefsElement | null;
-  private filterKeys = new Map<string, string>();
+  private unsubscribeLut?: () => void;
+  private filters = new Map<string, { el: Element; markup: string }>();
   W = 0;
   H = 0;
   onTime?: (t: number) => void;
@@ -75,10 +79,10 @@ export class PreviewEngine {
 
   /** offline — для экспорта по кадрам: без своего цикла и без звука, кадр рисуется по запросу (renderAt). */
   constructor(private canvas: HTMLCanvasElement, private mediaUrl: (p: string) => string, private readLut: (p: string) => Promise<string | null> = async () => null,
-    private readonly offline = false) {
-    if (!offline) setLutListener(() => { this.dirty = true; });
+    private readonly offline = false,
+    private readonly filterDefs: SVGDefsElement | null = document.querySelector('#kadro-filters defs')) {
+    if (!offline) this.unsubscribeLut = onLutLoaded(() => { this.dirty = true; });
     this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
-    this.filterDefs = document.querySelector('#kadro-filters defs');
     if (offline) return;
     const loop = () => {
       this.raf = requestAnimationFrame(loop);
@@ -201,12 +205,14 @@ export class PreviewEngine {
 
   async play(from?: number): Promise<void> {
     if (!this.project) return;
+    const request = ++this.playRequest;
     if (from !== undefined) this.seek(from);
     this.syncElements();
     const dur = projectDuration(this.project);
     if (this.t >= dur - 0.02 && this.rate > 0) this.seek(0);
     this.ensureAudio();
     if (this.ac?.state === 'suspended') await this.ac.resume().catch(() => undefined);
+    if (this.playRequest !== request) return; // уже нажали паузу или закрыли второй плеер
     this.playing = true;
     this.lastFrameAt = 0;
     this.applySize();
@@ -226,6 +232,7 @@ export class PreviewEngine {
   }
 
   pause(): void {
+    this.playRequest++;
     this.playing = false;
     this.lastFrameAt = 0;
     this.applySize(); // на паузе — полный размер
@@ -235,6 +242,10 @@ export class PreviewEngine {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.playRequest++;
+    this.unsubscribeLut?.();
+    for (const { el } of this.filters.values()) el.remove();
+    this.filters.clear();
     for (const e of this.media.values()) { this.dropFallback(e); this.dispose(e); }
     for (const e of this.idle) this.dispose(e);
     this.idle = [];
@@ -488,17 +499,23 @@ export class PreviewEngine {
       if (c.type !== 'media') continue;
       const e = effectiveColor(c.color);
       if (isIdentity(e)) continue;
-      const id = `kf-${c.id}`;
-      seen.add(id);
+      seen.add(c.id);
+      const prev = this.filters.get(c.id);
+      const id = prev?.el.id ?? `kf-${++nextFilterId}`;
       const markup = svgFilterMarkup(id, e);
-      if (this.filterKeys.get(id) === markup) continue;
-      this.filterDefs.querySelector(`#${CSS.escape(id)}`)?.remove();
+      if (prev?.markup === markup) continue;
+      prev?.el.remove();
       this.filterDefs.insertAdjacentHTML('beforeend', markup);
-      this.filterKeys.set(id, markup);
+      this.filters.set(c.id, { el: this.filterDefs.lastElementChild!, markup });
     }
-    for (const id of [...this.filterKeys.keys()]) {
-      if (!seen.has(id)) { this.filterDefs.querySelector(`#${CSS.escape(id)}`)?.remove(); this.filterKeys.delete(id); }
+    for (const [id, { el }] of this.filters) {
+      if (!seen.has(id)) { el.remove(); this.filters.delete(id); }
     }
+  }
+
+  private colorFilter(id: string): string {
+    const filter = this.filters.get(id);
+    return filter ? `url(#${filter.el.id})` : 'none';
   }
 
   // ---------- каждый кадр ----------
@@ -668,7 +685,7 @@ export class PreviewEngine {
       const paint = live ? live.canvas : c.chroma.paint ? this.paintFor(c.chroma.paint.path) : null;
       img = this.keyer().process(src.el as TexImageSource, Math.max(1, Math.round(src.w * sc)), Math.max(1, Math.round(src.h * sc)), c.chroma, paint, live ? live.ver : 0) ?? src.el;
     }
-    const colorFilter = isIdentity(effectiveColor(c.color)) ? 'none' : `url(#kf-${c.id})`;
+    const colorFilter = this.colorFilter(c.id);
     c2d.save();
     c2d.globalAlpha = Math.min(1, mp.opacity);
     if (!isMain && c.blend && c.blend !== 'normal') c2d.globalCompositeOperation = COMPOSITE[c.blend];
@@ -739,7 +756,7 @@ export class PreviewEngine {
     lc.save();
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'copy';
-    lc.filter = isIdentity(effectiveColor(c.color)) ? 'none' : `url(#kf-${c.id})`;
+    lc.filter = this.colorFilter(c.id);
     lc.drawImage(ctx.canvas, 0, 0, W, H);
     lc.restore();
     const cube = lutFor(c.grade?.lut?.path, this.readLut);

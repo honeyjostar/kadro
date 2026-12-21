@@ -1043,6 +1043,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     if (vel && w.speed >= 0.6) {
       const ca = makeClip(a, w.start, VEL_FAST * w.speed, vel.tA);
       const cb = makeClip(a, ca.out, Math.max(0.25, VEL_SLOW * w.speed), vel.tB);
+      ca.recutPair = cb.recutPair = true;
       zoomKeys(cb, 1, beforeDrop && st.build ? 1 + st.build : 1.08); // замедление — с лёгким наездом
       parts.push(ca, cb);
     } else {

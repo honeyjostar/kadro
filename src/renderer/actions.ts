@@ -14,7 +14,9 @@ import {
 import { renderTextLayers } from './engine/textExport';
 import { renderGlSegments } from './engine/glExport';
 import { DEMO_SCENES, DEMO_TEMPLATE, applyTemplate, projectToTemplate, type Template } from '../shared/templates';
-import { autoEdit, isFullLength, type AutoSummary, type Highlights } from '../shared/autoEdit';
+import { autoEdit, isFullLength, type AutoMedia, type AutoSummary, type Highlights } from '../shared/autoEdit';
+import { recutFrameKey } from '../shared/recut';
+import { commitRecut, withRecutPins } from '../shared/recutSession';
 import { applyTake, otherTakes } from '../shared/autoTakes';
 import type { DirectorOptions } from '../shared/director';
 import { readingTime, scriptBase, scriptEdit, splitScript, type ScriptScene, type ScriptSummary } from '../shared/scriptVideo';
@@ -1713,7 +1715,7 @@ const hlMemo = new Map<string, Highlights | null>();
 const autoShots = new WeakMap<MediaClip, DirectorOptions>();
 export function takeOptions(p: Project, c: MediaClip, a: MediaAsset) {
   const options = autoShots.get(c);
-  if (!options || a.missing || a.kind !== 'video') return null;
+  if (!options || c.recutPinned || a.missing || a.kind !== 'video') return null;
   return otherTakes(p, c, { asset: a, hl: hlMemo.get(a.path) }, options.focus);
 }
 export function chooseTake(c: MediaClip, a: MediaAsset, start: number) {
@@ -1721,7 +1723,12 @@ export function chooseTake(c: MediaClip, a: MediaAsset, start: number) {
   const opts = autoShots.get(c);
   if (!opts || !takeOptions(s.project, c, a)?.some((x) => x.start === start)) return;
   s.setPlaying(false);
-  s.commit((p) => applyTake(p, c, { asset: a, hl: hlMemo.get(a.path) }, start, opts.followFaces !== false));
+  s.commit((p) => {
+    const updated = applyTake(p, c, { asset: a, hl: hlMemo.get(a.path) }, start, opts.followFaces !== false);
+    const shot = findClip(updated, c.id)?.clip;
+    if (shot?.type === 'media' && shot !== c) shot.recutFrame = recutFrameKey(shot);
+    return updated;
+  });
   const next = findClip(getState().project, c.id)?.clip;
   if (next?.type === 'media') autoShots.set(next, opts);
   s.setPlayhead(c.start + clipDuration(c) / 2);
@@ -1731,6 +1738,60 @@ const autoMemo = new Map<string, { size: number; duration: number; light: boolea
 function needsAutoScan(a: MediaAsset): boolean {
   const hit = autoMemo.get(a.path);
   return !hit || !hlMemo.get(a.path) || hit.size !== a.size || hit.duration !== a.duration || (hit.light && !getState().lowEnd);
+}
+/** Переносим только метку авто-ролика, без изменения его звука, геометрии и истории. */
+export function pinRecut(ids: string[], pinned: boolean): void {
+  const s = getState();
+  const main = mainTrack(s.project);
+  if (!ids.length || main.locked) return;
+  const pins = new Set(main.clips.filter((c) => c.type === 'media' && c.recutPinned).map((c) => c.id));
+  for (const id of ids) { if (pinned) pins.add(id); else pins.delete(id); }
+  const next = withRecutPins(s.project, pins);
+  if (next !== s.project) acceptRecut(s.project, next);
+}
+
+export function acceptRecut(original: Project, preview: Project): boolean {
+  const s = getState();
+  const next = commitRecut(s.project, original, preview);
+  if (next === s.project) return false;
+  s.commit(() => next);
+  const current = getState().project;
+  if (current === s.project) return false;
+  // Изменение значка не должно отключить прежнюю быструю замену одного плана.
+  const prev = mainTrack(s.project).clips;
+  mainTrack(current).clips.forEach((c, i) => {
+    const old = prev[i];
+    if (c.type !== 'media' || old?.type !== 'media' || c.id !== old.id) return;
+    const opts = autoShots.get(old);
+    if (opts && old.in === c.in && old.assetId === c.assetId) autoShots.set(c, opts);
+  });
+  return true;
+}
+
+async function scanAutoSource(a: MediaAsset, jobId: string, stopped: () => boolean) {
+  const src = a.proxy === 'ready' && a.previewPath ? a.previewPath : a.path;
+  const light = getState().lowEnd;
+  const job: AiJob = { kind: 'highlights', jobId, path: src, duration: a.duration, speech: a.hasAudio, light, smart: true, width: a.width, height: a.height };
+  const r = await runJob(tx('Смотрю видео'), job);
+  if (stopped()) return;
+  const out = r.ok && r.output?.kind === 'highlights' ? r.output : null;
+  hlMemo.set(a.path, out ? { ...out.hl, ...(out.speech?.length ? { speech: out.speech } : {}) } : null);
+  if (out) autoMemo.set(a.path, { size: a.size, duration: a.duration, light });
+}
+
+/** После открытия сохранённого проекта поднимаем прежние оценки из кэша через обычное задание ИИ. */
+export async function recutMedia(assets: MediaAsset[], signal: AbortSignal, stage: (s: AutoStage) => void): Promise<AutoMedia[]> {
+  const todo = [...new Map(assets.filter(needsAutoScan).map((a) => [a.path, a])).values()];
+  for (const [step, asset] of todo.entries()) {
+    if (signal.aborted) return [];
+    const jobId = `rc_${uidShort()}`;
+    const stop = () => { void api.cancelAi(jobId); };
+    signal.addEventListener('abort', stop, { once: true });
+    stage({ label: asset.name, step, steps: todo.length, jobId });
+    try { await scanAutoSource(asset, jobId, () => signal.aborted); }
+    finally { signal.removeEventListener('abort', stop); }
+  }
+  return assets.map((asset) => ({ asset, hl: hlMemo.get(asset.path) ?? null }));
 }
 let autoCancel: (() => void) | null = null;
 let autoStopped = false;
@@ -1797,6 +1858,10 @@ async function assetsForPaths(paths: string[]): Promise<Map<string, MediaAsset>>
  * fresh — новым проектом (прошлый уйдёт в «Черновики»), иначе — вместо монтажа текущего проекта (Ctrl+Z вернёт).
  */
 export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; seed?: number; onStage?: (s: AutoStage) => void }): Promise<AutoSummary | null> {
+  if (!opts.fresh && mainTrack(getState().project).clips.some((c) => c.type === 'media' && c.recutPinned)) {
+    getState().toast(tx('Есть закреплённые кадры. Открой «Режиссёрскую правку» или начни новый проект.'));
+    return null;
+  }
   autoStopped = false;
   const stage = opts.onStage ?? (() => undefined);
   const s0 = getState();
@@ -1841,16 +1906,12 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
   const lane = async () => {
     while (!autoStopped && next < todo.length) {
       const a = todo[next++];
-      const src = a.proxy === 'ready' && a.previewPath ? a.previewPath : a.path;
-      const job: AiJob = { kind: 'highlights', jobId: `hl_${uidShort()}`, path: src, duration: a.duration, speech: a.hasAudio, light: getState().lowEnd, smart: true, width: a.width, height: a.height };
-      running.set(job.jobId, a.path);
-      stage({ label: todo.length > 1 ? tx('Смотрю видео {0} из {1}', Math.min(todo.length, done + 1), todo.length) : tx('Смотрю видео'), jobId: job.jobId, step: step + done, steps: Math.max(1, steps) });
+      const jobId = `hl_${uidShort()}`;
+      running.set(jobId, a.path);
+      stage({ label: todo.length > 1 ? tx('Смотрю видео {0} из {1}', Math.min(todo.length, done + 1), todo.length) : tx('Смотрю видео'), jobId, step: step + done, steps: Math.max(1, steps) });
       autoCancel = () => { for (const id of running.keys()) void api.cancelAi(id); };
-      let r: AiResponse;
-      try { r = await runJob(tx('Смотрю видео'), job); } finally { running.delete(job.jobId); }
+      try { await scanAutoSource(a, jobId, () => autoStopped); } finally { running.delete(jobId); }
       if (autoStopped) return;
-      hlMemo.set(a.path, r.ok && r.output?.kind === 'highlights' ? { ...r.output.hl, ...(r.output.speech?.length ? { speech: r.output.speech } : {}) } : null);
-      if (r.ok) autoMemo.set(a.path, { size: a.size, duration: a.duration, light: !!job.light });
       done++;
     }
   };
@@ -1873,6 +1934,9 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
         focus: params.focus, followFaces: params.followFaces, peak: params.peak,
       });
       summary = r.summary;
+      for (const c of mainTrack(r.project).clips) {
+        if (c.type === 'media' && (c.transform.x || c.transform.y || c.keyframes?.x || c.keyframes?.y)) c.recutFrame = recutFrameKey(c);
+      }
       return r.project;
     });
   } catch (e) {
@@ -1992,6 +2056,10 @@ export async function buildScriptVideo(params: ScriptParams, onStage?: (s: AutoS
 
 /** Тот же авто-ролик заново, с другими кусками и переходами (разбор видео уже есть — это быстро). */
 export async function autoVariant(): Promise<AutoSummary | null> {
+  if (mainTrack(getState().project).clips.some((c) => c.type === 'media' && c.recutPinned)) {
+    getState().setRecutOpen(true);
+    return null;
+  }
   const last = getState().autoLast;
   if (!last) return null;
   return buildAutoEdit({ ...last, aspect: getState().project.settings.aspect }, { fresh: false });

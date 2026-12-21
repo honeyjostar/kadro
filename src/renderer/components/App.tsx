@@ -33,6 +33,7 @@ const LAZY = {
   ExportDialog: () => import('./ExportDialog').then((m) => ({ default: m.ExportDialog })),
   Welcome: () => import('./Welcome').then((m) => ({ default: m.Welcome })),
   AutoEditDialog: () => import('./AutoEdit').then((m) => ({ default: m.AutoEditDialog })),
+  RecutDialog: () => import('./RecutDialog').then((m) => ({ default: m.RecutDialog })),
   SettingsDialog: () => import('./Settings').then((m) => ({ default: m.SettingsDialog })),
   ScriptDialog: () => import('./ScriptDialog').then((m) => ({ default: m.ScriptDialog })),
   ShortsDialog: () => import('./ShortsDialog').then((m) => ({ default: m.ShortsDialog })),
@@ -49,6 +50,7 @@ const LAZY = {
 const ExportDialog = lazy(LAZY.ExportDialog);
 const Welcome = lazy(LAZY.Welcome);
 const AutoEditDialog = lazy(LAZY.AutoEditDialog);
+const RecutDialog = lazy(LAZY.RecutDialog);
 const SettingsDialog = lazy(LAZY.SettingsDialog);
 const ScriptDialog = lazy(LAZY.ScriptDialog);
 const ShortsDialog = lazy(LAZY.ShortsDialog);
@@ -81,6 +83,7 @@ export function App() {
   useState(() => { applyInstallerAbout(); return 0; });
   const m3d = useStore((s) => s.model3dEdit);
   const autoOpen = useStore((s) => s.autoOpen);
+  const recutOpen = useStore((s) => s.recutOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
   const sourceView = useStore((s) => s.sourceView);
   const scriptOpen = useStore((s) => s.scriptOpen);
@@ -183,6 +186,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = getState();
+      if (s.recutOpen) return;
       // окно со всеми клавишами — отовсюду, и с главного экрана, и из поля ввода (F1 и Ctrl+/ текст не печатают)
       if (e.key === 'F1' || ((e.ctrlKey || e.metaKey) && e.code === 'Slash')) { e.preventDefault(); s.setKeysOpen(!s.keysOpen); return; }
       const ctrl = e.ctrlKey || e.metaKey;
@@ -251,6 +255,7 @@ export function App() {
     const drop = (e: DragEvent) => {
       if (!e.dataTransfer?.files.length) return;
       e.preventDefault();
+      if (getState().recutOpen) return;
       let paths = [...e.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean);
       // шейдеры .glsl — это плагины: ставим в папку плагинов
       const shaders = paths.filter((p) => /\.(glsl|frag)$/i.test(p));
@@ -303,6 +308,7 @@ export function App() {
       {home && <Home />}
       {m3d && <Model3DDialog key={`${m3d.init.source}-${m3d.clipId ?? ''}`} />}
       {autoOpen && <Suspense fallback={null}><AutoEditDialog /></Suspense>}
+      {recutOpen && <Suspense fallback={null}><RecutDialog /></Suspense>}
       {settingsOpen && <Suspense fallback={null}><SettingsDialog /></Suspense>}
       {sourceView && <SourceView />}
       {scriptOpen && <Suspense fallback={null}><ScriptDialog /></Suspense>}

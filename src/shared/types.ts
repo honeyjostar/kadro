@@ -208,6 +208,9 @@ export interface MediaClip {
   transform: Transform;
   color: ColorAdjust;
   transitionOut?: Transition;   // переход к следующему клипу основной дорожки
+  recutPinned?: boolean;        // оставлять этот план при подборе новых вариантов монтажа
+  recutPair?: boolean;          // часть непрерывной пары ускорения и замедления
+  recutFrame?: string;          // последнее автонаведение камеры, для защиты ручных правок
   cutSound?: import('./sfx').SfxId; // звук на стыке после клипа (свуш, щелчок, «бум»)
   removeBg: AiResult;
   denoise: AiResult;

@@ -19,6 +19,7 @@ const ASPECTS: { value: AspectKey; label: string }[] = [
 export function SimpleFlow() {
   const project = useStore((s) => s.project);
   const last = useStore((s) => s.autoLast);
+  const pinned = project.tracks[0]?.clips.some((c) => c.type === 'media' && c.recutPinned);
   const [style, setStyle] = useState<AutoStyle>(last?.style && STYLES.includes(last.style) ? last.style : 'energy');
   const [aspect, setAspect] = useState<AspectKey>(project.settings.aspect);
   const [stage, setStage] = useState<AutoStage | null>(null);
@@ -75,11 +76,14 @@ export function SimpleFlow() {
             {ASPECTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
           </select>
         </div>
-        {stage
+        {!pinned && (stage
           ? (<div className="sf-progress" data-testid="sf-progress"><span>{stage.label}…</span><Progress value={progress} />
             <button className="btn small" onClick={() => cancelAutoEdit()}><Square size={12} />{tx('Остановить')}</button></div>)
           : (<button className={`btn ${videos.length && !made ? 'primary' : ''}`} disabled={!videos.length} onClick={() => void make()} data-testid="sf-make">
-            {made ? <RefreshCw size={15} /> : <WandSparkles size={15} />}{made ? tx('Другой вариант') : song ? tx('Смонтировать под бит') : tx('Смонтировать')}</button>)}
+            {made ? <RefreshCw size={15} /> : <WandSparkles size={15} />}{made ? tx('Другой вариант') : song ? tx('Смонтировать под бит') : tx('Смонтировать')}</button>))}
+        {project.tracks[0]?.clips.length > 0 && !busy && <button className="btn recut-launch" data-testid="recut-open" onClick={() => getState().setRecutOpen(true)}>
+          <WandSparkles size={15} />{tx('Режиссёрская правка')}<span>1.3</span>
+        </button>}
       </>), 'sf-edit')}
       {step(4, false, tx('Сохранить'), (
         <button className={`btn ${made ? 'primary' : ''}`} disabled={busy || !project.tracks.some((t) => t.clips.length)} onClick={() => getState().setExportOpen(true)} data-testid="sf-export"><Download size={15} />{tx('Сохранить видео')}</button>

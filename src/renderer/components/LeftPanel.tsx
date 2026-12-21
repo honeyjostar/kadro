@@ -130,6 +130,7 @@ function TemplatesPanel() {
   const [busy, setBusy] = useState(false);
   const libCount = useStore((s) => s.project.assets.filter((a) => !a.derived && (a.kind === 'video' || a.kind === 'image')).length);
   const hasMain = useStore((s) => s.project.tracks[0]?.clips.length > 0);
+  const pinned = useStore((s) => s.project.tracks[0]?.clips.some((c) => c.type === 'media' && c.recutPinned));
   const hasDemo = useStore((s) => !!s.demo && Object.keys(s.demo.scenes).length > 0);
   const autoLast = useStore((s) => s.autoLast);
   const refresh = () => void api.listTemplates().then(setMine);
@@ -174,9 +175,12 @@ function TemplatesPanel() {
           <b><WandSparkles size={15} />{tx('Авто-ролик')}</b>
           <span className="hint small">{tx('Kadro сам возьмёт лучшие куски видео и смонтирует их в ритм музыки.')}</span>
           <div className="row-btns">
-            <button className="btn primary small" disabled={busy} onClick={() => getState().setAutoOpen({ files: autoLast?.files ?? [], fresh: false })} data-testid="tpl-auto">{autoLast ? tx('Настроить…') : tx('Собрать…')}</button>
-            {autoLast && <button className="btn small" disabled={busy} onClick={() => void run(autoVariant)} title={tx('Другие куски видео и переходы, те же файлы и стиль')} data-testid="tpl-auto-variant"><Shuffle size={13} />{tx('Ещё вариант')}</button>}
+            <button className="btn primary small" disabled={busy} onClick={() => getState().setAutoOpen({ files: autoLast?.files ?? [], fresh: !!pinned })} data-testid="tpl-auto">{pinned ? tx('Собрать новым проектом') : autoLast ? tx('Настроить…') : tx('Собрать…')}</button>
+            {autoLast && !pinned && <button className="btn small" disabled={busy} onClick={() => void run(autoVariant)} title={tx('Другие куски видео и переходы, те же файлы и стиль')} data-testid="tpl-auto-variant"><Shuffle size={13} />{tx('Ещё вариант')}</button>}
           </div>
+          {hasMain && <button className="btn small recut-launch" data-testid="recut-open" disabled={busy} onClick={() => getState().setRecutOpen(true)}>
+            <Clapperboard size={15} />{tx('Режиссёрская правка')}<span>1.3</span>
+          </button>}
           {autoLast && (autoLast.style !== 'velocity' || isFullLength(autoLast.length)) && <AutoTakes busy={busy} />}
         </div>
         <div className="auto-card" data-testid="tpl-workshop-card">
