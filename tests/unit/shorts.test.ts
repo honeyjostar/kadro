@@ -1,6 +1,6 @@
 // Нарезка в шортсы: поиск лучших моментов по речи и сборка вертикального проекта.
 import { describe, expect, it } from 'vitest';
-import { findMoments, learnTaste, loudnessFrom, NO_TASTE, phrasesOf, shortProject, SHORT_FEATURES, TASTE_MAX, titleOf } from '../../src/shared/shorts';
+import { findMoments, learnTaste, loudnessFrom, NO_TASTE, phrasesOf, prepareMoments, shortProject, SHORT_FEATURES, TASTE_MAX, titleOf, whyOf } from '../../src/shared/shorts';
 import { BLOG_STYLES } from '../../src/shared/blogCaptions';
 import { mainTrack } from '../../src/shared/timeline';
 import type { MediaAsset, MediaClip, TextClip, Word } from '../../src/shared/types';
@@ -88,6 +88,14 @@ describe('проект шортса', () => {
     id: 'a1', kind: 'video', path: '/v/stream.mp4', previewPath: '/v/stream.mp4', name: 'stream.mp4', duration: 3600, width: 1920, height: 1080,
     fps: 30, hasVideo: true, hasAudio: true, size: 1, rotation: 0, proxy: 'none',
   };
+  it('запас по краям не захватывает соседние слова даже без пауз', () => {
+    const ws = speech([{ at: 2, text: 'Предыдущий сюжет. Что делать дальше? Просто сохрани этот файл. Следующий сюжет.' }]);
+    const m = findMoments(ws, { min: 2.7, max: 3, count: 1, goal: 'qa' })[0];
+    expect(m.reasons).toContain('answer');
+    const clip = mainTrack(shortProject(asset, m, 1)).clips[0] as MediaClip;
+    expect(clip.in).toBeCloseTo(ws[1].end, 3);
+    expect(clip.out).toBeCloseTo(ws[9].start, 3);
+  });
   it('9:16, кусок видео на весь кадр, субтитры от начала куска, крючок сверху', () => {
     const words = speech([{ at: 600, text: 'Почему никто не говорит про это? Сейчас расскажу всё по порядку!' }]);
     const m = findMoments(words, { min: 3, max: 35, count: 1 })[0];
@@ -107,6 +115,79 @@ describe('проект шортса', () => {
     expect(title.text).toBe(m.title);
     expect(title.y).toBe(0.2);
     expect(title.start).toBe(0);
+  });
+});
+
+describe('цели нарезки и цельность реплик', () => {
+  const ws = speech([
+    { at: 0, text: 'Почему в кадре темно? Камере нужно больше света от окна.' },
+    { at: 20, text: 'Сначала выбери дорожку для музыки. Затем нажми на кнопку записи.' },
+    { at: 40, text: 'Вау это просто невероятно! Я вообще не ожидал такого поворота!' },
+    { at: 60, text: 'Почему тогда такие настройки вообще есть в меню этой камеры?' },
+  ]);
+  it('переставляет варианты по цели без пересчёта звука, показывает причину, при смене цели помнит фрагмент', () => {
+    let runs = 0;
+    const pick = prepareMoments(ws, { min: 3, max: 6, count: 2, loud: () => { runs++; return 1; } });
+    const analyzed = runs;
+    expect(analyzed).toBeGreaterThan(0);
+    const qa = pick('qa')[0];
+    expect(qa.start).toBe(0);
+    expect(whyOf(qa)).toContain('пояснение');
+    expect(qa.words.at(-1)?.text).toBe('окна.');
+    expect(pick('tips')[0].start).toBe(20);
+    expect(whyOf(pick('tips')[0])).toContain('пошаговые');
+    expect(pick('emotion')[0].start).toBe(40);
+    expect(pick('qa')[0]).toBe(qa);
+    expect(runs).toBe(analyzed);
+  });
+  it('тема и диапазон важнее цели, вопрос без ответа не помечается как пара', () => {
+    const m = findMoments(ws, { min: 3, max: 6, count: 3, goal: 'qa', topic: 'настройки', from: 15 });
+    expect(m).toHaveLength(1);
+    expect(m[0].start).toBe(60);
+    expect(m[0].reasons).toContain('question');
+    expect(m[0].reasons).not.toContain('answer');
+  });
+  it('заканчивает перед следующим вопросом и распознаёт знаки перед кавычкой', () => {
+    const words = speech([{ at: 0, text: '«How does this work?» Each clip starts on the beat. What about lighting?' }]);
+    const m = findMoments(words, { min: 3, max: 6, count: 1, goal: 'qa' })[0];
+    expect(m.reasons).toContain('answer');
+    expect(m.words.at(-1)?.text).toBe('beat.');
+  });
+  it('замечает объяснение без пунктуации и не принимает одну команду за последовательность шагов', () => {
+    const words = speech([{ at: 0, text: 'почему фон получается темным потому что свет падает только на лицо' },
+      { at: 20, text: 'Для начала сначала нажми на большую кнопку в середине экрана.' }]);
+    const [qa, one] = findMoments(words, { min: 3, max: 6, count: 2, goal: 'qa' });
+    expect(qa.reasons).toContain('answer');
+    expect(one.reasons).not.toContain('steps');
+  });
+  it('из двух похожих дублей оставляет более выразительный, но сохраняет изменившуюся цифру', () => {
+    const take = 'Открой окно настроек проекта и установи частоту кадров 25 затем сохрани изменения и проверь плавность движения';
+    const words = speech([
+      { at: 0, text: take + '.' },
+      { at: 20, text: take.replace('и установи', 'и сразу установи') + '!' },
+      { at: 40, text: take.replace('25', '60') + '.' },
+    ]);
+    const ms = findMoments(words, { min: 5, max: 8, count: 3, loud: (a) => a === 20 ? 1.5 : 1 });
+    expect(ms.map((m) => m.start)).toEqual([20, 40]);
+  });
+  it('не возвращает повторный дубль со сдвигом на несколько фраз', () => {
+    const text = 'Почему никто не говорит как сделать красивую фотографию? Сначала проверь линзы камеры и вытри их салфеткой. Потом найди хороший свет рядом с окном. Выбери необычный ракурс для своей фотосессии. Попроси модель встать рядом с креслом. Отойди немного назад чтобы показать интерьер. Проверь что тени действительно достаточно светлые. Вот и всё теперь снимаем итоговый портрет!';
+    const words = speech([{ at: 0, text }, { at: 100, text }]);
+    expect(findMoments(words, { min: 15, max: 35, count: 3 })).toHaveLength(1);
+  });
+  it('не склеивает разные темы через длинную тишину ради попадания в длину', () => {
+    expect(findMoments(ws, { min: 15, max: 30, count: 3 })).toEqual([]);
+  });
+  it('для сплошной речи без пунктуации находит внутреннюю паузу и сохраняет слова целиком', () => {
+    const words = speech([
+      { at: 0, text: 'монтаж видео начинается с выбора материала '.repeat(9).trim() },
+      { at: 22, text: 'затем переходим к следующему этапу работы '.repeat(9).trim() },
+    ]);
+    expect(phrasesOf(words)).toHaveLength(1);
+    const m = findMoments(words, { min: 15, max: 35, count: 1 })[0];
+    expect(m.end - m.start).toBeCloseTo(21.54, 2);
+    expect(m.words).toHaveLength(54);
+    expect([0, 22]).toContain(m.start);
   });
 });
 

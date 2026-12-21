@@ -8,6 +8,7 @@ import type { Platform } from '../shared/safezones';
 import { projectDuration } from '../shared/timeline';
 import type { AspectKey, MediaAsset, Model3D, Project } from '../shared/types';
 import type { AutoStyle } from '../shared/autoEdit';
+import type { DirectorOptions } from '../shared/director';
 import { normalizeAppearance, type Appearance } from '../shared/appearance';
 import type { CustomStatus } from '../shared/ipc';
 
@@ -20,7 +21,7 @@ export type PreviewQuality = 'auto' | 'high' | 'medium' | 'low';
 export interface Job { id: string; label: string; progress: number; stage?: string; clipId?: string; cancellable: boolean }
 export interface Toast { id: number; text: string; kind: 'info' | 'ok' | 'err' }
 /** Настройки авто-ролика (что выбрал человек). */
-export interface AutoParams {
+export interface AutoParams extends DirectorOptions {
   files: string[];                 // видео и фото по порядку
   music: string | null;            // путь к музыке
   style: AutoStyle;
@@ -345,7 +346,7 @@ export const useStore = create<State>((set, get) => ({
     });
   },
   replace: (p, path = null) => {
-    set({ project: p, projectPath: path, past: [], future: [], dirty: false, selection: [], playhead: 0, playing: false, junction: null, retention: null });
+    set({ project: p, projectPath: path, past: [], future: [], dirty: false, selection: [], playhead: 0, playing: false, junction: null, retention: null, autoLast: null });
     takeEarlyPatches(p.assets.map((a) => a.id));
   },
   patchAsset: (id, patch) => set((s) => {

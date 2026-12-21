@@ -1,2 +1,4 @@
 community-plugins/**/*.glsl text eol=lf
 community-plugins/index.json text eol=lf
+community-plugins/templates/*.json text eol=lf
+community-plugins/packs/*.kpack text eol=lf

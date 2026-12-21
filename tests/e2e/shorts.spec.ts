@@ -53,6 +53,19 @@ test('длинное видео → моменты → проекты шортс
   expect(n).toBeLessThanOrEqual(3);
   await expect(win.getByTestId('shorts-item').first()).toContainText('«');
   await expect(win.getByTestId('shorts-why').first()).toContainText('Почему: про «субтитры»');
+  // Расшифровка открывается без снятия галки. Смена цели работает сразу, выбор сохраняется.
+  const first = win.getByTestId('shorts-item').first();
+  await first.locator('summary').click();
+  await expect(first.getByTestId('shorts-text')).toHaveAttribute('open', '');
+  await expect(first.getByTestId('shorts-text')).toContainText(/субтитр/i);
+  await expect(first.locator('input')).toBeChecked();
+  await first.locator('input').uncheck();
+  await win.getByTestId('shorts-goal-tips').click();
+  await expect(win.getByTestId('shorts-goal-tips')).toHaveAttribute('aria-pressed', 'true');
+  await expect(win.getByTestId('shorts-progress')).toHaveCount(0);
+  await win.getByTestId('shorts-goal-auto').click();
+  await expect(first.locator('input')).not.toBeChecked();
+  await first.locator('input').check();
   // вкус: сними галку с неудачного — Kadro запомнит
   await expect(win.getByTestId('shorts-taste')).toContainText('запомнит твой вкус');
   const untick = n >= 2;
@@ -114,6 +127,7 @@ test('игра: моменты по экшену без речи → верти�
   await win.getByTestId('shorts-layout-blur').click();
   await win.getByTestId('shorts-find').click();
   await expect(win.getByTestId('shorts-list')).toBeVisible({ timeout: 120_000 });
+  await expect(win.getByTestId('shorts-goal-auto')).toHaveCount(0);
   // первый (лучший) — вокруг 40-й секунды: и громко, и движение
   await expect(win.getByTestId('shorts-item').first()).toContainText('ЭТО БЫЛО ЖЁСТКО');
   await expect(win.getByTestId('shorts-item').first()).toContainText('много движения');

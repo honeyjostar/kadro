@@ -14,7 +14,9 @@ import {
 import { renderTextLayers } from './engine/textExport';
 import { renderGlSegments } from './engine/glExport';
 import { DEMO_SCENES, DEMO_TEMPLATE, applyTemplate, projectToTemplate, type Template } from '../shared/templates';
-import { autoEdit, type AutoSummary, type Highlights } from '../shared/autoEdit';
+import { autoEdit, isFullLength, type AutoSummary, type Highlights } from '../shared/autoEdit';
+import { applyTake, otherTakes } from '../shared/autoTakes';
+import type { DirectorOptions } from '../shared/director';
 import { readingTime, scriptBase, scriptEdit, splitScript, type ScriptScene, type ScriptSummary } from '../shared/scriptVideo';
 import type { AspectKey, BlurRegion, Clip, ExportOptions, MediaAsset, MediaClip, Model3D, ObjectFx, PersonFx, Project, RampPoint, Retime, StickerMotion, TextClip, VoiceEffect, Word } from '../shared/types';
 import { retimeWords } from '../shared/captions';
@@ -33,7 +35,7 @@ import { api, getState, takeEarlyPatches, type AutoParams } from './store';
 import { fmtDur, fmtTime, plural, uidShort } from './util';
 import { VoiceRecorder } from './recorder';
 import { addMarker, nextMarker, prevMarker, youtubeChapters } from '../shared/markers';
-import { SHORT_LENS, findMoments, loudnessFrom, shortProject, type ShortLen, type ShortMoment, type ShortOpts } from '../shared/shorts';
+import { SHORT_LENS, prepareMoments, loudnessFrom, shortProject, type MomentPicker, type ShortLen, type ShortMoment, type ShortOpts } from '../shared/shorts';
 import type { BlogStyle } from '../shared/blogCaptions';
 import { retentionIssues, zoomKeys, type RetIssue } from '../shared/retention';
 import { captionCues, dubPhrases, fitSpeed, placeDub, quietOriginal, slotOf } from '../shared/dub';
@@ -1706,6 +1708,30 @@ export async function place3D(m: Model3D, clipId?: string, onProgress?: (p: numb
 export interface AutoStage { label: string; jobId?: string; step: number; steps: number }
 
 const hlMemo = new Map<string, Highlights | null>();
+// shareEqual сохраняет объект неизменённого клипа. При ручном редактировании
+// предложение замены исчезнет, а отмена вернёт и клип, и его варианты.
+const autoShots = new WeakMap<MediaClip, DirectorOptions>();
+export function takeOptions(p: Project, c: MediaClip, a: MediaAsset) {
+  const options = autoShots.get(c);
+  if (!options || a.missing || a.kind !== 'video') return null;
+  return otherTakes(p, c, { asset: a, hl: hlMemo.get(a.path) }, options.focus);
+}
+export function chooseTake(c: MediaClip, a: MediaAsset, start: number) {
+  const s = getState();
+  const opts = autoShots.get(c);
+  if (!opts || !takeOptions(s.project, c, a)?.some((x) => x.start === start)) return;
+  s.setPlaying(false);
+  s.commit((p) => applyTake(p, c, { asset: a, hl: hlMemo.get(a.path) }, start, opts.followFaces !== false));
+  const next = findClip(getState().project, c.id)?.clip;
+  if (next?.type === 'media') autoShots.set(next, opts);
+  s.setPlayhead(c.start + clipDuration(c) / 2);
+}
+// Шаблоны и поиск провалов сохраняют только оценки картинки. Авто-ролику нужны ещё смысл и звук.
+const autoMemo = new Map<string, { size: number; duration: number; light: boolean }>();
+function needsAutoScan(a: MediaAsset): boolean {
+  const hit = autoMemo.get(a.path);
+  return !hit || !hlMemo.get(a.path) || hit.size !== a.size || hit.duration !== a.duration || (hit.light && !getState().lowEnd);
+}
 let autoCancel: (() => void) | null = null;
 let autoStopped = false;
 
@@ -1786,7 +1812,8 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
 
   const videos = [...new Map(media.filter((a) => a.kind === 'video').map((a) => [a.path, a])).values()];
   const needBeats = !!music && (!music.beats || !music.shape); // форма музыки (громкость, дропы) — для ритма монтажа
-  const steps = videos.filter((a) => !hlMemo.has(a.path)).length + (needBeats ? 1 : 0);
+  const todo = videos.filter(needsAutoScan);
+  const steps = todo.length + (needBeats ? 1 : 0);
   let step = 0;
   const run = async (label: string, job: AiJob): Promise<AiResponse> => {
     stage({ label, jobId: job.jobId, step: step++, steps: Math.max(1, steps) });
@@ -1806,7 +1833,6 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
   }
   // лучшие места в видео
   // много файлов — смотрим по несколько сразу (ffmpeg на одном видео не загружает все ядра и видеокарту)
-  const todo = videos.filter((a) => !hlMemo.has(a.path));
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const lanes = todo.length < 3 || getState().lowEnd || cores <= 4 ? 1 : cores >= 12 ? 3 : 2;
   const running = new Map<string, string>(); // jobId → путь: «Остановить» отменяет все
@@ -1816,7 +1842,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
     while (!autoStopped && next < todo.length) {
       const a = todo[next++];
       const src = a.proxy === 'ready' && a.previewPath ? a.previewPath : a.path;
-      const job: AiJob = { kind: 'highlights', jobId: `hl_${uidShort()}`, path: src, duration: a.duration, speech: a.hasAudio, light: getState().lowEnd, smart: true, ...(a.rotation % 180 ? { width: a.height, height: a.width } : { width: a.width, height: a.height }) };
+      const job: AiJob = { kind: 'highlights', jobId: `hl_${uidShort()}`, path: src, duration: a.duration, speech: a.hasAudio, light: getState().lowEnd, smart: true, width: a.width, height: a.height };
       running.set(job.jobId, a.path);
       stage({ label: todo.length > 1 ? tx('Смотрю видео {0} из {1}', Math.min(todo.length, done + 1), todo.length) : tx('Смотрю видео'), jobId: job.jobId, step: step + done, steps: Math.max(1, steps) });
       autoCancel = () => { for (const id of running.keys()) void api.cancelAi(id); };
@@ -1824,6 +1850,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
       try { r = await runJob(tx('Смотрю видео'), job); } finally { running.delete(job.jobId); }
       if (autoStopped) return;
       hlMemo.set(a.path, r.ok && r.output?.kind === 'highlights' ? { ...r.output.hl, ...(r.output.speech?.length ? { speech: r.output.speech } : {}) } : null);
+      if (r.ok) autoMemo.set(a.path, { size: a.size, duration: a.duration, light: !!job.light });
       done++;
     }
   };
@@ -1843,6 +1870,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
         media: media.map((a) => ({ asset: live(a), hl: hlMemo.get(a.path) ?? null })),
         music: music ? { ...live(music), beats: music.beats, bpm: music.bpm, shape: music.shape } : null,
         style: params.style, aspect: params.aspect, length: params.length, title: params.title, videoSound: params.videoSound, seed, hook: params.hook,
+        focus: params.focus, followFaces: params.followFaces, peak: params.peak,
       });
       summary = r.summary;
       return r.project;
@@ -1854,12 +1882,19 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
   const sum = summary as AutoSummary | null;
   if (!sum) return null;
   const st = getState();
+  // В велосити ускорение и замедление образуют один непрерывный фрагмент.
+  if (params.style !== 'velocity' || isFullLength(params.length)) {
+    for (const c of mainTrack(st.project).clips) if (c.type === 'media') autoShots.set(c, params);
+  }
   st.setAutoLast(params);
   api.track(`auto/${params.length === 'full' ? 'full' : params.length === 'auto' ? 'clip' : 'len'}`);
   st.select([]);
   st.setPlayhead(0);
   st.setLeftTab('templates');
   const notes: string[] = [];
+  if (sum.reframed) notes.push(tx('кадров с фокусом на лице — {0}', sum.reframed));
+  if (params.peak && typeof params.length === 'number' && !isFullLength(params.length) && music && sum.onBeats) notes.push(tx('музыка с {0}', fmtTime(sum.musicIn ?? 0)));
+  if (videos.length && !sum.analyzed && params.focus && params.focus !== 'auto') notes.push(tx('CLIP недоступна, отбор по локальным признакам'));
   if (music && !sum.onBeats) notes.push(tx('ритм в музыке не нашёлся — склейки по ровному темпу'));
   if (sum.dropped > 0) notes.push(tx('не поместилось файлов: {0} ({1})', sum.dropped, params.length === 'auto' ? tx('музыка короче') : tx('выбери длину побольше')));
   if (sum.repeated) notes.push(tx('материала мало — кадры повторяются'));
@@ -2014,7 +2049,7 @@ export async function shortsAsset(path: string): Promise<MediaAsset | null> {
 }
 
 /** Распознать речь всего видео и найти лучшие моменты. null — отменили или не вышло (сообщение уже показано). */
-export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number; model: 'multi' | 'ru'; topic?: string; from?: number; to?: number }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
+export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; count: number; model: 'multi' | 'ru'; topic?: string; from?: number; to?: number; onAnalyzed?: (pick: MomentPicker) => void }, onStage: (s: ShortsStage) => void): Promise<ShortMoment[] | null> {
   if (asset.kind !== 'video' || !asset.hasAudio) { getState().toast(tx('Нужно видео со звуком — шортсы ищутся по речи'), 'err'); return null; }
   onStage({ label: tx('Готовлю распознавание'), step: 1, steps: 2 });
   if (!(await ensureModel(o.model))) return null;
@@ -2028,7 +2063,9 @@ export async function findShortMoments(asset: MediaAsset, o: { len: ShortLen; co
   if (!words.length) { getState().toast(tx('Речь не найдена. Проверь, что у видео есть звук.')); return null; }
   const len = SHORT_LENS[o.len];
   const taste = readTaste();
-  const ms = findMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration), taste: taste.n ? taste.w : undefined, topic: o.topic, from: o.from, to: o.to });
+  const pick = prepareMoments(words, { min: len.min, max: len.max, count: o.count, loud: loudnessFrom(asset.peaks, asset.duration), taste: taste.n ? taste.w : undefined, topic: o.topic, from: o.from, to: o.to });
+  const ms = pick('auto');
+  if (ms.length) o.onAnalyzed?.(pick);
   if (!ms.length) getState().toast(o.from != null || o.to != null
     ? tx('Подходящих моментов нет: в выбранном куске видео мало речи — расширь «Где искать».')
     : tx('Подходящих моментов нет: видео короче, чем нужно для шортса, или в нём мало речи.'));

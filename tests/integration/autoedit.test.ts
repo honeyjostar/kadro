@@ -7,10 +7,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 process.env.KADRO_DATA = path.join(os.tmpdir(), 'kadro-tests', 'data');
 
 import { highlights } from '../../src/main/highlights';
+import { analyze } from '../../src/main/media';
 import { AUTO_STYLES, autoEdit, type Highlights } from '../../src/shared/autoEdit';
 import { newProject } from '../../src/shared/defaults';
 import { projectDuration } from '../../src/shared/timeline';
-import { assetFromFile, ff, makeImage, makeTone, probe, runExport, tmpDir } from '../helpers/media';
+import { assetFromFile, ff, ffmpegMajor, makeImage, makeTone, probe, runExport, tmpDir } from '../helpers/media';
 
 const D = tmpDir('autoedit');
 const f = (n: string) => path.join(D, n);
@@ -36,6 +37,23 @@ beforeAll(async () => {
 }, 120_000);
 
 describe('авто-ролик с настоящими файлами', () => {
+  it('поворот телефона применяется один раз при импорте, и в клипе, и в полном фильме', async () => {
+    const portrait = f('portrait.mp4');
+    const rotation = ffmpegMajor() >= 6 ? ['-display_rotation:v:0', '90', '-i', VIDEO] : ['-i', VIDEO, '-metadata:s:v:0', 'rotate=90'];
+    ff([...rotation, '-c', 'copy', portrait]);
+    const { asset } = await analyze(portrait);
+    expect([asset.width, asset.height]).toEqual([180, 320]);
+    const face = Array(9).fill(0.9);
+    const media = [{ asset, hl: { ...hl, meaning: { step: 1, v: face, face, cx: face, cy: face } } }];
+    for (const length of [8, 'full'] as const) {
+      const options = { media, music: null, length, style: 'clean', title: '', videoSound: 'off', seed: 1 } as const;
+      const vertical = autoEdit(newProject(), { ...options, aspect: '9:16' });
+      expect(vertical.summary.reframed).toBe(0);
+      const wide = autoEdit(newProject(), { ...options, aspect: '16:9' });
+      expect(wide.project.settings.background).toBe('blur');
+    }
+  });
+
   it('разбор видео: склейки найдены, размытый тёмный кусок оценён ниже', () => {
     expect(hl.step).toBe(0.25);
     expect(hl.score.length).toBeGreaterThanOrEqual(35);

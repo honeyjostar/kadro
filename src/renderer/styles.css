@@ -966,16 +966,31 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.4; user-sele
 .auto-card b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .auto-card b svg { color: var(--accent); }
 .auto-card .row-btns { margin-top: 6px; }
+.auto-takes { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.auto-takes > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 7px; }
+.auto-takes button { padding: 0 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 8px; border: 1px solid var(--line-soft); background: var(--raised); color: var(--text); font-size: 11px; }
+.auto-takes button:hover { border-color: var(--accent); }
+.auto-takes button > span { display: block; position: relative; aspect-ratio: 1.45; margin-bottom: 4px; background: var(--panel); }
+.auto-takes img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auto-takes time { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 4px; font-size: 10px; font-variant-numeric: tabular-nums; background: #000a; color: white; }
 .auto-from-media { margin-top: 8px; justify-content: center; }
 .lib-auto { margin-top: 10px; justify-content: center; }
 .lib-head > .hint { white-space: nowrap; }
 .auto-modal { width: 860px; }
 .auto-modal h3 { display: flex; align-items: center; gap: 8px; }
 .auto-modal h3 svg { color: var(--accent); }
-.auto-lead { margin: 0 0 6px; max-width: 74ch; }
+.auto-lead { margin: 0 0 6px; }
+.auto-focus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.auto-focus button { background: var(--bg); color: var(--muted); border: 1px solid var(--line-soft); border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 0; font-size: 12px; }
+.auto-focus button:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+.auto-focus button[aria-pressed=true] { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.auto-focus button[aria-pressed=true] svg { color: var(--accent); }
+.auto-focus-hint { margin: 7px 0 0; min-height: 2.8em; }
+.auto-check { display: flex; align-items: center; gap: 7px; cursor: pointer; margin-top: 9px; font-size: 12.5px; }
+.auto-check input { accent-color: var(--accent); margin: 0; }
 .auto-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 24px; align-items: start; }
 .auto-col > .section-title:first-child { margin-top: 10px; }
-.auto-files { border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg); height: 196px; overflow-y: auto; padding: 4px; }
+.auto-files { border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg); height: 134px; overflow-y: auto; padding: 4px; }
 .auto-file { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; border-radius: 6px; font-size: 12.5px; color: var(--text); }
 .auto-file svg { flex-shrink: 0; color: var(--muted); }
 .auto-file:hover { background: var(--raised); }

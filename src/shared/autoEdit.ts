@@ -2,6 +2,9 @@
 // Склейки — на долях музыки. Из видео берутся лучшие куски: резкие, хорошо освещённые, с умеренным движением
 // и без склеек внутри. Стиль задаёт длину кадров, переходы, цвет, эффекты и надпись.
 import { tx } from './i18n';
+import type { Meaning } from './meaning';
+import { directMedia, musicSection, shotBonus, type DirectorOptions, type ShotRole } from './director';
+import { frameAutoClips } from './autoFraming';
 import { ASPECTS, DEFAULT_COLOR, DEFAULT_TRANSFORM, TEXT_PRESETS, newMediaClip, newTextClip, newTrack } from './defaults';
 import { layoutMain, mainTrack } from './timeline';
 import type {
@@ -28,7 +31,15 @@ export interface FrameStat { b: number; s: number; m: number; c: number; g?: num
  * Оценка видео по времени: score[i] — насколько хорош момент i·step (0..1); cuts — где внутри видео склейки;
  * sig — отпечатки кадров подряд по 16 чисел (может не быть у старых разборов).
  */
-export interface Highlights { step: number; score: number[]; cuts: number[]; sig?: number[]; act?: number[]; /** громкость звука с шагом SPEECH_STEP — чтобы не резать посреди фразы */ speech?: number[]; /** средняя яркость кадра 0…255 — чтобы выровнять свет между кусками */ lum?: number[] }
+export interface Highlights {
+  step: number; score: number[]; cuts: number[]; sig?: number[]; act?: number[];
+  /** Оценки CLIP и положение лица в координатах исходника. */
+  meaning?: Meaning;
+  /** Громкость звука с шагом SPEECH_STEP — чтобы не резать посреди фразы. */
+  speech?: number[];
+  /** Средняя яркость кадра 0…255 — чтобы выровнять свет между кусками. */
+  lum?: number[];
+}
 /** Шаг громкости для склеек в паузах речи, сек. */
 export const SPEECH_STEP = 0.1;
 const speechRef = new WeakMap<number[], number>();
@@ -307,11 +318,14 @@ const TOP_K = 8;
  * спокойные. Порядок по времени видео сохраняется, поэтому это добавка к оценке, а не перестановка кусков.
  */
 export const ENERGY_W = 0.22;
-export function pickWindows(hl: Highlights | null | undefined, needs: number[], a0: number, a1: number, noise?: () => number, want?: number[]): number[] {
+export function pickWindows(hl: Highlights | null | undefined, needs: number[], a0: number, a1: number, noise?: () => number, want?: number[], opts?: { roles?: ShotRole[]; audible?: boolean }): number[] {
   const span = a1 - a0;
   const total = needs.reduce((x, y) => x + y, 0);
   const R = needs.length;
+  if (!R) return [];
   if (hl?.score.length && total <= span + 1e-6) {
+    const bonus = opts?.roles && shotBonus(hl, opts.roles);
+    const audible = opts?.audible && hl.speech?.length;
     const gap = Math.min(0.5, Math.max(0, (span - total) / (R + 1)));
     // сетка начал кусков: шаг разбора (мельче — у коротких видео), но не больше ~1500 начал: у серии на час
     // иначе были бы миллионы вариантов и окно Kadro подвисало бы на минуты
@@ -336,6 +350,9 @@ export function pickWindows(hl: Highlights | null | undefined, needs: number[], 
       const i = firstAfter(s + 0.08);
       const cut = i < cutsSorted.length && cutsSorted[i] < s + len - 0.08;
       let v = windowValue(sc, pre, x, y) - (cut ? 0.6 : 0) + (noise ? noise() * 0.06 : 0);
+      if (bonus) v += bonus(r, x, y);
+      // Длину и сетку не меняем. При равной картинке предпочитаем паузы на обоих краях.
+      if (audible) v -= 0.11 * (Math.min(1, cutCost(hl, s)) + Math.min(1, cutCost(hl, s + len)));
       if (act && want![r] !== undefined) {
         const rel = clamp(((preAct[y] - preAct[x]) / (y - x) - actMid) / actSpread, -1, 1);
         v += ENERGY_W * (2 * clamp(want![r], 0, 1) - 1) * rel;
@@ -584,7 +601,7 @@ export const autoStyle = (id: AutoStyle): AutoStyleDef => AUTO_STYLES.find((s) =
 
 // ---------- сборка ----------
 export interface AutoMedia { asset: MediaAsset; hl?: Highlights | null }
-export interface AutoInput {
+export interface AutoInput extends DirectorOptions {
   media: AutoMedia[];             // видео и фото по порядку
   music?: MediaAsset | null;      // если у неё есть beats — склейки на её долях
   style: AutoStyle;
@@ -597,6 +614,9 @@ export interface AutoInput {
   hook?: boolean;
 }
 export interface AutoSummary {
+  reframed?: number;
+  musicIn?: number;
+  analyzed?: number;
   cuts: number;
   duration: number;
   used: number;                   // сколько файлов вошло
@@ -637,7 +657,7 @@ const usable = (a: MediaAsset) => {
  * Музыка начинается с сильной доли (первой доли такта): тогда склейки по 2, 4, 8 долей ложатся на «раз»,
  * а не на слабые доли (иначе кажется, что монтаж «невпопад»). phase — сильная доля в новой сетке (всегда 0 с музыкой).
  */
-export function beatGrid(music: MediaAsset | null | undefined, bpm: number, maxT: number): { grid: number[]; beat: number; musicIn: number; onBeats: boolean; phase: number } {
+export function beatGrid(music: MediaAsset | null | undefined, bpm: number, maxT: number, peak = false): { grid: number[]; beat: number; musicIn: number; onBeats: boolean; phase: number } {
   const raw = (music?.beats ?? []).filter((b) => b >= 0 && b <= (music?.duration ?? 0)).sort((a, b) => a - b);
   const beats: number[] = [];
   for (const b of raw) if (!beats.length || b - beats[beats.length - 1] >= 0.18) beats.push(b);
@@ -645,7 +665,8 @@ export function beatGrid(music: MediaAsset | null | undefined, bpm: number, maxT
     const diffs = beats.slice(1).map((b, i) => b - beats[i]);
     const beat = quantile(diffs, 0.5);
     // первая сильная доля (номер доли в такте — из формы музыки); долгое тихое вступление — пропускаем
-    const p0 = clamp(Math.round(music.shape?.phase ?? 0), 0, 3) % beats.length;
+    const phase = clamp(Math.round(music.shape?.phase ?? 0), 0, 3) % beats.length;
+    const p0 = peak ? musicSection(music, beats, phase, maxT) : phase;
     const first = beats[p0];
     const musicIn = first > 0.3 ? Math.max(0, first - 0.02) : 0;
     const grid = [0, ...beats.slice(p0 + 1).map((b) => b - musicIn).filter((b) => b >= beat * 0.6)];
@@ -706,7 +727,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   if (inp.length === 'full' || (typeof inp.length === 'number' && inp.length >= FULL_FROM)) return fullEdit(base, inp);
   const st = autoStyle(inp.style);
   const rand = rng(inp.seed);
-  const media = inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image');
+  const media = directMedia(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image'), inp.focus);
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
   const music = inp.music && (inp.music.kind === 'audio' || inp.music.hasAudio) ? inp.music : null;
   // «вся песня» — тот же клип под бит, только длиной с музыку (эдит на целый трек: аниме, игры, тревел)
@@ -721,7 +742,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   const weight = media.map((m, i) => (isVideo(m.asset) ? (1 + Math.min(3, good[i] / (st.cut * 4))) * (0.6 + 0.8 * topScore(m.hl)) : 1));
 
   const maxT = len === 'auto' ? 600 : len;
-  const { grid, beat, musicIn, onBeats, phase } = beatGrid(music, st.bpm, maxT);
+  const { grid, beat, musicIn, onBeats, phase } = beatGrid(music, st.bpm, maxT, inp.peak && typeof inp.length === 'number');
   const k0 = baseBeats(st.cut, beat);
   const maxIdx = grid.length - 1;
   // форма музыки: громкость по времени ролика, дропы — на долях сетки, сильная доля такта
@@ -731,7 +752,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     return shape.energy[clamp(Math.round((t + musicIn) / shape.step), 0, shape.energy.length - 1)];
   };
   const nearestIdx = (t: number) => grid.reduce((b, g, i) => (Math.abs(g - t) < Math.abs(grid[b] - t) ? i : b), 0);
-  const dropIdx = [...new Set((shape?.drops ?? []).map((d) => d - musicIn).filter((d) => d > 0.5).map(nearestIdx))].filter((i) => i > 0 && i < maxIdx);
+  const dropIdx = [...new Set((shape?.drops ?? []).map((d) => d - musicIn).filter((d) => d > 0.5 && d <= grid[maxIdx]).map(nearestIdx))].filter((i) => i > 0 && i < maxIdx);
   const inBurst = (at: number) => !!st.burst && dropIdx.some((d) => at >= d && at < d + 8);
   /** Длина кадра j в долях, если он начинается с доли at: ритм стиля, громкость музыки, всплеск после дропа. */
   const kAt = (j: number, at = 0) => {
@@ -761,7 +782,8 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   const down = NB - (NB % 4);
   if (NB % 4) {
     if (len === 'auto' && up <= maxIdx && (up - NB) * beat <= Math.max(1.6, 0.15 * NB * beat)) NB = up;
-    else if (down >= 4 && (NB - down) * beat <= Math.max(1.6, 0.12 * NB * beat)) NB = down;
+    // При заданной длине не теряем целые секунды ради последней сильной доли.
+    else if (down >= 4 && (NB - down) * beat <= (len === 'auto' ? Math.max(1.6, 0.12 * NB * beat) : 0.5)) NB = down;
   }
   NB = Math.max(1, NB);
 
@@ -776,7 +798,15 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     sum += k;
   }
   // последний кадр не обрывается коротким: меньше ¾ обычного — сливается с предыдущим
-  if (ks.length > 1 && ks[ks.length - 1] < Math.max(1, k0 * 0.75)) { const last = ks.pop()!; ks[ks.length - 1] += last; }
+  if (ks.length > 1 && ks[ks.length - 1] < Math.max(1, k0 * 0.75)) {
+    const tail = ks.pop()!;
+    const prev = ks.length - 1;
+    // При двух планах лучше поделить такты, чем потерять второй исходник.
+    if (prev === 0 && media.length > 1 && tail + ks[prev] >= 4) {
+      const total = tail + ks[prev];
+      ks = [Math.ceil(total / 2), Math.floor(total / 2)];
+    } else ks[prev] += tail;
+  }
 
   // какие файлы в какие кадры
   const count = media.map((_, i) => natural[i]);
@@ -927,7 +957,8 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
       const part = u.len / needs.length;
       windows.set(i, needs.map((n, r) => {
         const len = Math.min(n, u.len);
-        const lo = Math.max(u.a0, u.a0 + part * (r - 0.25));
+        // Ускорение может потребовать больше своей части. Оставляем место до конца файла и для замедления.
+        const lo = clamp(u.a0 + part * (r - 0.25), u.a0, u.a1 - len);
         const hi = Math.min(u.a1, Math.max(u.a0 + part * (r + 1.25), lo + len));
         return { start: bestWindow(m.hl, len, lo, hi, rand), speed: len < n - 1e-6 ? Math.max(0.25, len / n) : 1 };
       }));
@@ -938,7 +969,14 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     const src = needs.map((n) => Math.min(n * speed, u.len));
     // громкость музыки под каждым кадром: на дроп и громкие места — куски живее, в тихих местах — спокойнее
     const want = shape ? mine.map((x) => slotEnergy(x.j)) : undefined;
-    const starts = pickWindows(m.hl, src, u.a0, u.a1, rand, want);
+    const roles = mine.map(({ j, q }): ShotRole => {
+      if (dropIdx.includes(idx[j])) return 'peak';
+      if (!q) return 'opening';
+      if (q === slots.length - 1) return 'ending';
+    });
+    const starts = pickWindows(m.hl, src, u.a0, u.a1, rand, want, {
+      roles, audible: (!music || inp.videoSound !== 'off') && !st.velocity && speed === 1,
+    });
     windows.set(i, starts.map((start, r) => ({ start, speed: src[r] < needs[r] * speed - 1e-6 ? Math.max(0.25, src[r] / needs[r]) : speed })));
   });
   const used = new Map<number, number>();
@@ -949,8 +987,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   /** Клип из файла: кадрирование, звук, цвет. */
   const makeClip = (a: MediaAsset, inT: number, speed: number, dur: number): MediaClip => {
     const c: MediaClip = newMediaClip(a);
-    const rot = Math.abs(a.rotation % 180) === 90;
-    const ar = (rot ? a.height : a.width) / Math.max(1, rot ? a.width : a.height);
+    const ar = a.width / Math.max(1, a.height);
     // вертикальное видео в горизонтальном ролике — целиком на размытом фоне; горизонтальное в вертикальном — обрезаем по бокам, как в TikTok
     c.fit = ar && frameAR && frameAR / ar > 1.5 ? 'contain' : 'cover';
     if (c.fit === 'contain') anyContain = true;
@@ -1098,7 +1135,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     project: p,
     summary: {
       cuts: Math.max(0, main.clips.length - 1), duration: total, used: usedCount, dropped: media.length - usedCount, repeated,
-      bpm: Math.round(60 / beat), onBeats, light,
+      bpm: Math.round(60 / beat), onBeats, light, musicIn, ...directorSummary(p, media, inp),
     },
   };
 }
@@ -1209,7 +1246,7 @@ export function fullBudgets(good: number[], quality: number[], lens: number[], i
 export function fullEdit(base: Project, inp: AutoInput): { project: Project; summary: AutoSummary } {
   const st = autoStyle(inp.style);
   const rand = rng(inp.seed);
-  const media = shootingOrder(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image'));
+  const media = directMedia(shootingOrder(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image')), inp.focus);
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
   const music = inp.music && (inp.music.kind === 'audio' || inp.music.hasAudio) ? inp.music : null;
 
@@ -1269,8 +1306,7 @@ export function fullEdit(base: Project, inp: AutoInput): { project: Project; sum
 
   const makeClip = (a: MediaAsset, inT: number, dur: number): MediaClip => {
     const c: MediaClip = newMediaClip(a);
-    const rot = Math.abs(a.rotation % 180) === 90;
-    const ar = (rot ? a.height : a.width) / Math.max(1, rot ? a.width : a.height);
+    const ar = a.width / Math.max(1, a.height);
     c.fit = ar && frameAR && frameAR / ar > 1.5 ? 'contain' : 'cover';
     if (c.fit === 'contain') anyContain = true;
     c.transform = { ...DEFAULT_TRANSFORM };
@@ -1456,8 +1492,14 @@ export function fullEdit(base: Project, inp: AutoInput): { project: Project; sum
     project: p,
     summary: {
       cuts: Math.max(0, main.clips.length - 1), duration: total, used: usedCount, dropped: media.length - usedCount, repeated: false,
-      bpm: Math.round(60 / beat), onBeats: beats.length > 0, dupes, hook: hooked, light,
+      bpm: Math.round(60 / beat), onBeats: beats.length > 0, dupes, hook: hooked, light, musicIn, ...directorSummary(p, media, inp),
     },
   };
 }
 const clipLen = (c: MediaClip) => (c.out - c.in) / c.speed;
+
+function directorSummary(project: Project, media: AutoMedia[], options: DirectorOptions) {
+  const analyzed = media.filter((m) => m.hl?.meaning?.action?.length).length;
+  const reframed = options.followFaces === false ? 0 : frameAutoClips(project, media);
+  return { analyzed, reframed };
+}

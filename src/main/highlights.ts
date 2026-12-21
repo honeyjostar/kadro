@@ -40,6 +40,7 @@ export async function highlights(file: string, duration: number, onProgress?: (p
   let key = file;
   let size = 0;
   try { const s = fs.statSync(file); key = `${file}|${s.size}|${s.mtimeMs}`; size = s.size; } catch { /* нет файла — ffmpeg скажет */ }
+  if (light) key += '|light';
   const hit = cache.get(key) ?? fromDisk(key);
   if (hit) { cache.set(key, hit); onProgress?.(1); return hit; }
   // большой файл (4K с телефона, экшн-камера) — декодирует видеокарта; не вышло — ещё раз процессором

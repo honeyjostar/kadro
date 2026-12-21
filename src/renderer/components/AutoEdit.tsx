@@ -2,10 +2,11 @@
 // (лучшие куски видео, склейки в ритм музыки, переходы, цвет, надпись). Дальше его можно править как обычно.
 import { tx } from '../../shared/i18n';
 import { txj } from '../txj';
-import { Film, FolderOpen, Image as ImageIcon, Music, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { Film, FolderOpen, Image as ImageIcon, Mountain, Music, ScanFace, Sparkles, TriangleAlert, WandSparkles, X, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AUTO_STYLES, isFullLength, type AutoStyle, type AutoStyleDef } from '../../shared/autoEdit';
 
+import type { AutoFocus } from '../../shared/director';
 import type { AspectKey } from '../../shared/types';
 import { buildAutoEdit, cancelAutoEdit, loadDemoFiles, type AutoStage } from '../actions';
 import { api, getState, useStore } from '../store';
@@ -47,6 +48,12 @@ const LENGTHS: { value: number | 'auto' | 'full' | 'song'; label: string; hint: 
 ];
 /** Столько файлов и больше — по умолчанию «Весь материал» (из 60 кусков клип на 40 секунд никому не нужен). */
 const MANY_FILES = 8;
+const FOCUS = [
+  { id: 'auto', icon: Sparkles, label: tx('Авто'), hint: tx('В начале — герой или действие, на дропе — движение, в финале — реакция или красивый план.') },
+  { id: 'people', icon: ScanFace, label: tx('Люди'), hint: tx('В приоритете лица и реакции. Подходит для влогов, интервью и эдитов с персонажами.') },
+  { id: 'action', icon: Zap, label: tx('Экшен'), hint: tx('Больше действия и быстрых движений. Смаз и тряска снижают оценку кадра.') },
+  { id: 'scenic', icon: Mountain, label: tx('Виды'), hint: tx('В приоритете спокойные общие планы. Подходит для путешествий и прогулок.') },
+] as const;
 const SOUNDS: { value: 'off' | 'quiet' | 'on'; label: string }[] = [
   { value: 'off', label: tx('Только музыка') }, { value: 'quiet', label: tx('Видео тихо под музыкой') }, { value: 'on', label: tx('Видео и музыка') },
 ];
@@ -64,7 +71,11 @@ export function AutoEditDialog() {
   const [length, setLengthRaw] = useState<number | 'auto' | 'full' | 'song'>(open?.length ?? last?.length ?? 'auto');
   const lengthTouched = useRef(false);
   const setLength = (l: number | 'auto' | 'full' | 'song') => { lengthTouched.current = true; setLengthRaw(l); if (isFullLength(l) && sound === 'off') setSound('quiet'); };
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(open?.fresh ? '' : last?.title ?? '');
+  const [focus, setFocus] = useState<AutoFocus>(last?.focus ?? 'auto');
+  const [followFaces, setFollowFaces] = useState(last?.followFaces !== false);
+  const [peak, setPeak] = useState(last?.peak ?? false);
+  const canPickPeak = !!music && typeof length === 'number' && !isFullLength(length);
   const [sound, setSound] = useState<'off' | 'quiet' | 'on'>(last?.videoSound ?? 'off');
   const [hook, setHook] = useState(last?.hook !== false);
   const [stage, setStage] = useState<AutoStage | null>(null);
@@ -102,7 +113,8 @@ export function AutoEditDialog() {
     setNote('');
     setStage({ label: tx('Готовлю'), step: 0, steps: 1 });
     try {
-      const r = await buildAutoEdit({ files, music, style, aspect, length, title, videoSound: music ? sound : 'on', hook }, { fresh: open.fresh, onStage: setStage });
+      const r = await buildAutoEdit({ files, music, style, aspect, length, title, videoSound: music ? sound : 'on', hook,
+        focus, followFaces, peak: canPickPeak && peak }, { fresh: open.fresh, onStage: setStage });
       if (r) getState().setAutoOpen(null);
     } finally {
       setStage(null);
@@ -120,11 +132,11 @@ export function AutoEditDialog() {
           <h3><WandSparkles size={17} />{tx('Авто-ролик')}</h3>
           <button className="icon-btn" onClick={close} title={busy ? tx('Остановить') : tx('Закрыть')}><X size={17} /></button>
         </div>
-        <p className="hint auto-lead">{tx('Kadro выберет в видео лучшие куски — резкие, светлые, с движением, — поставит склейки в ритм музыки, добавит переходы, цвет и надпись. Готовый ролик можно править как обычно.')}</p>
+        <p className="hint auto-lead">{tx('Выбери, что показать. Kadro подберёт кадры и ритм, а после сборки можно заменить отдельный момент.')}</p>
 
         <div className="auto-body">
           <div className="auto-col">
-            <div className="section-title">{tx('Видео и фото — в ролике будут по порядку')}</div>
+            <div className="section-title">{isFullLength(length) ? tx('Видео и фото по порядку съёмки') : tx('Видео и фото')}</div>
             <div className="auto-files" data-testid="auto-files">
               {files.length === 0 && <div className="auto-empty">{tx('Добавь видео и фото, из которых собрать ролик.')}</div>}
               {files.map((f, i) => (
@@ -143,6 +155,19 @@ export function AutoEditDialog() {
               {files.length > 0 && <button className="btn ghost" disabled={busy} onClick={() => setFiles([])}>{tx('Очистить')}</button>}
             </div>
 
+            <div className="section-title">{tx('Какие кадры искать')}</div>
+            <div className="auto-focus" role="group" aria-label={tx('Какие кадры искать')}>
+              {FOCUS.map(({ id, icon: Icon, label, hint }) => (
+                <button key={id} disabled={busy} title={hint} aria-pressed={focus === id} onClick={() => setFocus(id)} data-testid={`auto-focus-${id}`}>
+                  <Icon size={15} />{label}
+                </button>
+              ))}
+            </div>
+            <p className="hint small auto-focus-hint">{FOCUS.find((x) => x.id === focus)?.hint}</p>
+            <label className="auto-check">
+              <input type="checkbox" checked={followFaces} disabled={busy} onChange={(e) => setFollowFaces(e.target.checked)} data-testid="auto-follow" />
+              {tx('Удерживать лицо в кадре при обрезке')}
+            </label>
             <div className="section-title">{tx('Музыка')}</div>
             <div className="chips auto-music">
               <button className={music === null ? 'active' : ''} disabled={busy} onClick={() => setMusic(null)} data-testid="auto-music-none">{tx('Без музыки')}</button>
@@ -154,6 +179,10 @@ export function AutoEditDialog() {
             </div>
             {music
               ? (<>
+                {canPickPeak && <label className="auto-check">
+                  <input type="checkbox" checked={peak} disabled={busy} onChange={(e) => setPeak(e.target.checked)} data-testid="auto-peak" />
+                  {tx('Найти самый выразительный отрывок трека')}
+                </label>}
                 <div className="section-title">{tx('Звук из видео')}</div>
                 <div className="chips">{SOUNDS.map((x) => <button key={x.value} className={sound === x.value ? 'active' : ''} disabled={busy} onClick={() => setSound(x.value)} data-testid={`auto-sound-${x.value}`}>{x.label}</button>)}</div>
               </>)

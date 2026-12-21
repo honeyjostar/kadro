@@ -63,7 +63,8 @@ export function applyWindowIcon(win: BrowserWindow | null, a: Appearance): void 
 export function applyShortcutIcons(a: Appearance): number {
   // Linux, AppImage: значок ярлыка в меню приложений
   if (process.platform === 'linux' && process.env.APPIMAGE) { integrateAppImage(iconPng(a), () => undefined); return 0; }
-  if (process.platform !== 'win32') return 0;
+  // Отдельный профиль предпросмотра не должен менять ярлыки установленной версии.
+  if (process.platform !== 'win32' || process.env.KADRO_DATA) return 0;
   const paths = shortcutPaths(app.getPath('desktop'), app.getPath('appData'));
   return updateShortcutIcons(paths, iconIco(a), {
     exists: (p) => fs.existsSync(p),

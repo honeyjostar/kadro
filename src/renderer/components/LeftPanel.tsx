@@ -44,6 +44,8 @@ import { sampleCanvas, useSamplesReady } from '../sampleFrames';
 import { listMics, recPrefs, type MicInfo } from '../recorder';
 import { BUILTIN_TEMPLATES, TEMPLATE_CATS, templateDuration, type Template, type TemplateCat } from '../../shared/templates';
 import { TemplatePreview } from './Home';
+import { AutoTakes } from './AutoTakes';
+import { isFullLength } from '../../shared/autoEdit';
 import { LibraryView } from './Library';
 import { Objects3DPanel } from './Objects3D';
 import { useClipJob, useJobRunning, useSelected } from '../hooks';
@@ -175,6 +177,7 @@ function TemplatesPanel() {
             <button className="btn primary small" disabled={busy} onClick={() => getState().setAutoOpen({ files: autoLast?.files ?? [], fresh: false })} data-testid="tpl-auto">{autoLast ? tx('Настроить…') : tx('Собрать…')}</button>
             {autoLast && <button className="btn small" disabled={busy} onClick={() => void run(autoVariant)} title={tx('Другие куски видео и переходы, те же файлы и стиль')} data-testid="tpl-auto-variant"><Shuffle size={13} />{tx('Ещё вариант')}</button>}
           </div>
+          {autoLast && (autoLast.style !== 'velocity' || isFullLength(autoLast.length)) && <AutoTakes busy={busy} />}
         </div>
         <div className="auto-card" data-testid="tpl-workshop-card">
           <b><Puzzle size={15} />{tx('Мастерская')}</b>

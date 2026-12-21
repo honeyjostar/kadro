@@ -115,7 +115,7 @@ export class PreviewEngine {
     const t0 = performance.now();
     // карты кисти хромакея у видимых клипов — до кадра
     for (const t of this.project.tracks) for (const c of t.clips) if (c.type === 'media' && c.chroma?.paint && visible.includes(c.id)) this.paintFor(c.chroma.paint.path);
-    while ((!visible.every((id) => this.frameReady(id)) || this.paintsPending()) && performance.now() - t0 < timeout) {
+    while ((visible.some((id) => this.framePending(id)) || this.paintsPending()) && performance.now() - t0 < timeout) {
       await new Promise((r) => setTimeout(r, 5));
       this.syncPlayback(this.t);
     }
@@ -132,7 +132,7 @@ export class PreviewEngine {
       for (const c of track.clips) {
         if (c.type !== 'media' || t < c.start - EPS || t >= clipEnd(c) - EPS) continue;
         const a = p.assets.find((x) => x.id === c.assetId);
-        if (a && a.kind !== 'audio' && !a.adjust) out.push(c.id);
+        if (a && !a.missing && a.kind !== 'audio' && !a.adjust) out.push(c.id);
       }
     }
     return out;
@@ -374,6 +374,7 @@ export class PreviewEngine {
       img.crossOrigin = 'anonymous';
       img.decoding = 'async';
       img.onload = () => { entry.ready = true; this.dropFallback(entry); this.dirty = true; };
+      img.onerror = () => { this.dirty = true; };
       img.src = src;
       el = img;
     } else {
@@ -394,7 +395,7 @@ export class PreviewEngine {
         const onFrame = () => { this.dirty = true; if (v.src) v.requestVideoFrameCallback?.(onFrame); };
         v.requestVideoFrameCallback?.(onFrame);
       }
-      m.onerror = () => { entry.ready = false; };
+      m.onerror = () => { entry.ready = false; this.dirty = true; };
       m.src = src;
       el = m;
     }
@@ -915,20 +916,21 @@ export class PreviewEngine {
     return cv;
   }
 
-  /**
-   * Кадр клипа готов: видео загружено и не перематывается. Перематывающийся элемент показывает старый кадр —
-   * возможно, из другого куска того же файла, поэтому такой кадр не рисуем.
-   */
-  private frameReady(clipId: string): boolean {
+  /** Ждём загрузку и перемотку, чтобы не показать кадр из другого куска того же файла.
+   * Ошибка загрузки одного слоя не должна замораживать остальные. */
+  private framePending(clipId: string): boolean {
     const cur = this.media.get(`${clipId}:v`);
-    if (!cur) return false;
-    const e = cur.ready ? cur : cur.fallback?.ready ? cur.fallback : undefined;
-    if (!e) return false;
-    if (e.kind === 'image') return (e.el as HTMLImageElement).complete;
+    if (!cur) return true;
+    const e = !cur.ready && cur.fallback?.ready ? cur.fallback : cur;
+    if (e.kind === 'image') {
+      const img = e.el as HTMLImageElement;
+      return !img.complete || (!e.ready && !!img.naturalWidth);
+    }
     const v = e.el as HTMLVideoElement;
-    return v.readyState >= 2 && !v.seeking && !!v.videoWidth;
+    return !v.error && (!e.ready || v.readyState < 2 || v.seeking || !v.videoWidth);
   }
   private holdSince = 0;
+  private waitingFor?: string;
   private drewOnce = false;
   /** Сколько можно держать прошлый кадр, пока новый не готов (дальше — рисуем как есть, например без пропавшего файла). */
   private static readonly HOLD_MAX = 1500;
@@ -938,21 +940,14 @@ export class PreviewEngine {
     const p = this.project!;
     const { ctx, W, H } = this;
     if (!W || !H) return true;
-    const visible: string[] = [];
-    for (const track of p.tracks) {
-      if (track.hidden || track.kind === 'audio' || track.kind === 'text') continue;
-      for (const c of track.clips) {
-        if (c.type !== 'media' || t < c.start - EPS || t >= clipEnd(c) - EPS) continue;
-        const a = p.assets.find((x) => x.id === c.assetId);
-        if (a && a.kind !== 'audio' && !a.adjust) visible.push(c.id);
-      }
-    }
-    if (this.drewOnce && !visible.every((id) => this.frameReady(id))) {
+    // В быстрой нарезке следующий клип может начаться до готовности предыдущего.
+    // Таймаут старого декодера не должен заставлять рисовать ещё пустой новый.
+    const waiting = this.drewOnce ? this.visibleClips(t).find((id) => this.framePending(id)) : undefined;
+    if (waiting) {
       const now = performance.now();
-      if (!this.holdSince) this.holdSince = now;
+      if (waiting !== this.waitingFor) { this.waitingFor = waiting; this.holdSince = now; }
       if (now - this.holdSince < PreviewEngine.HOLD_MAX) return false;
-    }
-    this.holdSince = 0;
+    } else this.waitingFor = undefined;
     this.drewOnce = true;
     ctx.save();
     ctx.fillStyle = '#000';

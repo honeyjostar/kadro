@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { applyMeaning, faceValue, interestOf, meaningRate, yoloFaceShare, type ClipPrompts } from '../../src/shared/meaning';
+import { applyMeaning, faceFocus, faceValue, frameMeaning, interestOf, meaningRate, yoloFaces, yoloFaceShare, type ClipPrompts } from '../../src/shared/meaning';
 import type { Highlights } from '../../src/shared/autoEdit';
 
 describe('что в кадре (CLIP)', () => {
@@ -33,6 +33,45 @@ describe('что в кадре (CLIP)', () => {
     expect(j.vec).toHaveLength(j.pos.length + j.neg.length);
     expect(j.neg).toContain('white text credits on a dark background');
     for (const v of j.vec) { expect(v).toHaveLength(512); expect(Math.hypot(...v)).toBeCloseTo(1, 3); }
+  });
+  it('встроенные описания попадают в свою тему, у титров и логотипов все три оценки низкие', () => {
+    const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/models/clip_prompts.json'), 'utf8')) as ClipPrompts;
+    const themes = ['action', 'people', 'people', 'action', 'scenic', 'people', 'action', 'action', 'people'] as const;
+    expect(j.pos).toHaveLength(themes.length);
+    for (const [i, vec] of j.vec.entries()) {
+      const m = frameMeaning(vec, j);
+      expect(m.action + m.people + m.scenic).toBeCloseTo(m.v, 2);
+      if (i < themes.length) expect(m[themes[i]]).toBeGreaterThan(0.99);
+      else expect(m.v).toBeLessThan(0.01);
+    }
+  });
+  it('количество похожих описаний в теме не даёт ей преимущества', () => {
+    const prompts = {
+      model: 'test', scale: 100, neg: [],
+      pos: ['a beautiful cinematic shot', 'a fight scene', 'a person laughing', 'an action scene with fast movement'],
+      vec: [[1], [1], [1], [1]],
+    };
+    expect(frameMeaning([1], prompts)).toEqual({ v: 1, action: 0.333, people: 0.333, scenic: 0.333 });
+  });
+  it('координаты лица нормируются по видимой части кадра, без чёрных полей', () => {
+    const person = { x: 480, y: 90, w: 70, h: 70, score: 0.8 };
+    const pad = { x: 500, y: 500, w: 200, h: 200, score: 0.9 };
+    expect(faceFocus([pad, person], 640, 360)).toEqual({ face: faceValue(70 / 360), cx: 0.75, cy: 0.25 });
+    const anime = yoloFaces([90, 480, 120, 120, 0.9], 1, 0.35);
+    expect(faceFocus([pad, ...anime], 360, 640)).toEqual({ face: 1, cx: 0.25, cy: 0.75 });
+    expect(faceFocus([pad, ...anime], 640, 360)).toEqual({ face: 0, cx: 0.5, cy: 0.5 });
+    const weak = yoloFaces([140, 180, 160, 160, 0.1], 1, 0.35);
+    expect(faceFocus([person, ...weak], 640, 360).cx).toBe(0.75);
+    expect(faceFocus([person, ...yoloFaces([180, 90, 120, 120, 0.8], 1, 0.35)], 640, 360).cx).toBeCloseTo(180 / 640);
+  });
+  it('офлайн без CLIP детектор сохраняет координаты, отсутствие лиц не меняет исходный рейтинг', () => {
+    const hl: Highlights = { step: 0.5, score: [0.7, 0.9, 0.2, 0.6], cuts: [] };
+    const m = { step: 1, v: [0.5, 0.5], face: [0, 0], cx: [0.5, 0.5], cy: [0.5, 0.5] };
+    const out = applyMeaning(hl, m);
+    expect(out.score).toEqual(hl.score);
+    expect(out.meaning).toBe(m);
+    expect(out.meaning?.action).toBeUndefined();
+    expect(hl.meaning).toBeUndefined();
   });
   it('лица: самое крупное уверенное из выхода YOLO, общий план — 0, крупный план — 1; кадры с героем — выше кадров без него', () => {
     // 3 находки: мелкая уверенная, крупная неуверенная, средняя уверенная; картинка 640×360 в квадрате 640

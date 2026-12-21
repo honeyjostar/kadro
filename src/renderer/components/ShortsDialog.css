@@ -1,0 +1,8 @@
+.shorts-goal { margin: 8px 0 12px; }
+.shorts-goal .chips { align-items: center; }
+.shorts-goal strong { margin-right: 6px; font-size: 13px; color: var(--strong); }
+.shorts-goal .hint { margin: 6px 0 0; }
+.shorts-item label { cursor: pointer; }
+.shorts-text { margin-top: 3px; cursor: text; user-select: text; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.shorts-text summary { color: var(--accent); font-size: 12px; cursor: pointer; user-select: none; }
+.shorts-text[open] summary { margin-bottom: 4px; }
