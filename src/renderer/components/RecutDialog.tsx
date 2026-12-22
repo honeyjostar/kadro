@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronRight, Clapperboard, Film, Lock, Mountain, Pin, Play, ScanFace, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Clapperboard, Columns2, Film, Lock, Mountain, Pin, Play, ScanFace, Sparkles, X, Zap } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tx } from '../../shared/i18n';
 import { recutEligible, type RecutVariant } from '../../shared/recut';
@@ -42,6 +42,7 @@ export function RecutDialog() {
   const [follow, setFollow] = useState(() => getState().autoLast?.followFaces !== false);
   const [versions, setVersions] = useState<RecutVariant[]>([]);
   const [index, setIndex] = useState(0);
+  const [split, setSplit] = useState(false);
   const [mix, setMix] = useState<Map<string, number> | null>(null);
   const [stage, setStage] = useState<AutoStage | null>(null);
   const [note, setNote] = useState('');
@@ -67,6 +68,7 @@ export function RecutDialog() {
   const preview = active?.project ?? base;
   const shots = useMemo(() => mainTrack(preview).clips.filter((c): c is MediaClip => c.type === 'media'), [preview]);
   const changed = useMemo(() => new Set(active?.changed), [active]);
+  const showSplit = comparing && split && changed.size > 0;
   const choices = useMemo(() => versions.map((v) => new Set(v.changed)), [versions]);
   const conflicts = index < 0 ? mixed?.conflicts : null;
   const from = targets[0]?.start ?? 0;
@@ -216,9 +218,13 @@ export function RecutDialog() {
         <div className="rc-view">
           <div className="rc-view-top"><b>{index < 0 ? tx('Сравнение') : index ? tx('Приоритет — {0}', themes[versions[index - 1].focus].label) : tx('Оригинал')}</b>
             {mix && <button className={'btn small' + (index < 0 ? ' primary' : '')} data-testid="recut-custom" onClick={() => setIndex(-1)}>{tx('Своя версия')}</button>}
+            {comparing && <button className="btn small rc-compare" data-testid="recut-compare" disabled={!changed.size}
+              title={tx('Слева оригинал, справа выбранная версия. Звук только у выбранной версии.')}
+              aria-pressed={showSplit} onClick={() => setSplit(!split)}><Columns2 size={14} />{tx('До / После')}</button>}
             <time>{stamp(from)} — {stamp(to)}</time>
           </div>
-          <div className="rc-screen"><RecutPlayer project={preview} from={from} to={to} cue={cue} /></div>
+          <div className="rc-screen"><RecutPlayer project={preview} original={showSplit ? base : undefined}
+            changed={comparing ? changed : undefined} from={from} to={to} cue={cue} /></div>
           {comparing && <div className="rc-cards">
             <button type="button" className="rc-card" aria-pressed={index === 0} onClick={() => setIndex(0)} data-testid="recut-original"><Film size={17} /><span><b>{tx('Оригинал')}</b><small>{tx('До правки')}</small></span><kbd>0</kbd></button>
             {versions.map((v, i) => {

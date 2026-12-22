@@ -77,10 +77,12 @@ export class PreviewEngine {
   onTime?: (t: number) => void;
   onEnded?: () => void;
 
-  /** offline — для экспорта по кадрам: без своего цикла и без звука, кадр рисуется по запросу (renderAt). */
+  /** offline — экспорт по кадрам (renderAt). clock — немой второй ракурс сравнения,
+   * который берёт время и состояние воспроизведения у основного плеера. */
   constructor(private canvas: HTMLCanvasElement, private mediaUrl: (p: string) => string, private readLut: (p: string) => Promise<string | null> = async () => null,
     private readonly offline = false,
-    private readonly filterDefs: SVGDefsElement | null = document.querySelector('#kadro-filters defs')) {
+    private readonly filterDefs: SVGDefsElement | null = document.querySelector('#kadro-filters defs'),
+    private readonly clock?: PreviewEngine) {
     if (!offline) this.unsubscribeLut = onLutLoaded(() => { this.dirty = true; });
     this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
     if (offline) return;
@@ -204,7 +206,7 @@ export class PreviewEngine {
   }
 
   async play(from?: number): Promise<void> {
-    if (!this.project) return;
+    if (!this.project || this.clock) return;
     const request = ++this.playRequest;
     if (from !== undefined) this.seek(from);
     this.syncElements();
@@ -390,6 +392,7 @@ export class PreviewEngine {
       el = img;
     } else {
       const m = document.createElement(kind === 'video' ? 'video' : 'audio');
+      if (this.clock) m.muted = true;
       m.crossOrigin = 'anonymous';
       m.preload = 'auto';
       (m as HTMLVideoElement).playsInline = true;
@@ -440,14 +443,14 @@ export class PreviewEngine {
         if (!a || a.adjust) continue; // корректирующему слою грузить нечего
         if (a.kind === 'image') { want.set(`${c.id}:v`, { kind: 'image', path: a.previewPath || a.path, offset: 0 }); continue; }
         if (a.kind === 'audio') {
-          if (this.offline) continue;
+          if (this.offline || this.clock) continue;
           const as = audioSource(c);
           want.set(`${c.id}:a`, { kind: 'audio', path: as ? as.path : a.previewPath || a.path, offset: as ? as.offset : 0 });
           continue;
         }
         const vs = videoSource(c);
         want.set(`${c.id}:v`, { kind: 'video', path: vs ? vs.path : a.previewPath || a.path, offset: vs ? vs.offset : 0 });
-        if (this.offline || c.person?.layer) continue; // вырезанный человек — без звука (звук у самого клипа)
+        if (this.offline || this.clock || c.person?.layer) continue; // вырезанный человек — без звука (звук у самого клипа)
         const as = audioSource(c);
         if (as) want.set(`${c.id}:a`, { kind: 'audio', path: as.path, offset: as.offset });
         else if (vs && a.hasAudio) want.set(`${c.id}:a`, { kind: 'audio', path: a.previewPath || a.path, offset: 0 });
@@ -522,24 +525,36 @@ export class PreviewEngine {
   private frame(): void {
     const p = this.project;
     if (!p) return;
+    if (this.clock) {
+      const { time, isPlaying } = this.clock;
+      const switched = this.playing !== isPlaying;
+      if (switched) {
+        this.playing = isPlaying;
+        this.lastFrameAt = 0;
+        this.applySize();
+      }
+      if (switched || this.t !== time) {
+        const jump = switched || !isPlaying || time < this.t || time - this.t > 0.2;
+        this.t = time;
+        this.rate = this.clock.rate;
+        this.dirty = true;
+        if (jump) this.syncElements();
+      }
+    }
     if (this.playing) {
       const now = performance.now();
       if (this.adapt && this.lastFrameAt && this.adapt.feed(now - this.lastFrameAt, now)) this.applySize();
       this.lastFrameAt = now;
-      const dur = projectDuration(p);
-      this.t = this.tStart + (this.rate * (performance.now() - this.wallStart)) / 1000;
-      if (this.rate < 0 && this.t <= 0) {
-        this.t = 0;
-        this.pause();
+      if (!this.clock) {
+        const dur = projectDuration(p);
+        this.t = this.tStart + (this.rate * (now - this.wallStart)) / 1000;
+        const ended = (this.rate < 0 && this.t <= 0) || this.t >= dur;
+        if (ended) {
+          this.t = Math.max(0, Math.min(this.t, dur));
+          this.pause();
+        }
         this.onTime?.(this.t);
-        this.onEnded?.();
-      } else if (this.t >= dur) {
-        this.t = dur;
-        this.pause();
-        this.onTime?.(this.t);
-        this.onEnded?.();
-      } else {
-        this.onTime?.(this.t);
+        if (ended) this.onEnded?.();
       }
     } else if (this.dirty) {
       // после любой перемены ещё ~0.6 с перерисовываем каждый кадр: на видеокарте кадр видео после перемотки

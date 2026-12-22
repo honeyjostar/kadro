@@ -1,4 +1,4 @@
-import { Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react';
+import { ChevronsLeftRight, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { tx } from '../../shared/i18n';
 import { projectDuration } from '../../shared/timeline';
@@ -6,16 +6,30 @@ import type { Project } from '../../shared/types';
 import { PreviewEngine } from '../engine/preview';
 import { api, useStore } from '../store';
 import { fmtTime } from '../util';
+import { RecutStrip } from './RecutStrip';
 import './RecutPlayer.css';
 
+interface PlayerProps {
+  project: Project;
+  original?: Project;
+  changed?: ReadonlySet<string>;
+  from: number;
+  to: number;
+  cue?: { t: number };
+}
+
 /** У сравнения свои плеер и курсор. Просмотр версии не затрагивает проект и историю редактора. */
-export function RecutPlayer({ project, from, to, cue }: { project: Project; from: number; to: number; cue?: { t: number } }) {
+export function RecutPlayer({ project, original, changed, from, to, cue }: PlayerProps) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const before = useRef<HTMLCanvasElement>(null);
+  const reference = useRef<PreviewEngine | null>(null);
   const defs = useRef<SVGDefsElement>(null);
   const engine = useRef<PreviewEngine | null>(null);
   const previousCue = useRef<typeof cue>(undefined);
   const lowEnd = useStore((s) => s.lowEnd);
+  const assets = useStore((s) => s.project.assets);
+  const strip = useMemo(() => ({ ...project, assets }), [project, assets]);
   const { width, height, fps } = project.settings;
   const duration = useMemo(() => projectDuration(project), [project]);
   const start = Math.min(duration, Math.max(0, from));
@@ -26,6 +40,7 @@ export function RecutPlayer({ project, from, to, cue }: { project: Project; from
   const [playing, setPlaying] = useState(false);
   const [repeat, setRepeat] = useState(true);
   const [muted, setMuted] = useState(false);
+  const [split, setSplit] = useState(50);
 
   useLayoutEffect(() => {
     const e = new PreviewEngine(canvas.current!, api.mediaUrl, api.readLut, false, defs.current);
@@ -34,18 +49,33 @@ export function RecutPlayer({ project, from, to, cue }: { project: Project; from
     return () => { engine.current = null; previousCue.current = undefined; e.destroy(); };
   }, []);
 
+  // Оригинал разделяет часы с выбранной версией. При смене A/B/C он продолжает
+  // играть, при выходе из сравнения сразу освобождаем его видеодекодеры.
+  useLayoutEffect(() => {
+    if (!original || !before.current || !engine.current) return;
+    const ref = new PreviewEngine(before.current, api.mediaUrl, api.readLut, false, defs.current, engine.current);
+    reference.current = ref;
+    ref.setAdaptive(true);
+    ref.seek(engine.current.time);
+    ref.setProject(original);
+    return () => { reference.current = null; ref.destroy(); };
+  }, [original]);
+
   useLayoutEffect(() => {
     const el = stage.current!;
     const resize = () => {
       const dpr = lowEnd ? 1 : Math.min(2, window.devicePixelRatio || 1);
       const k = Math.min(el.clientWidth * dpr / width, el.clientHeight * dpr / height, (lowEnd ? 480 : 720) / Math.min(width, height));
-      if (k > 0) engine.current?.setSize(width * k, height * k);
+      if (k > 0) {
+        engine.current?.setSize(width * k, height * k);
+        reference.current?.setSize(width * k, height * k);
+      }
     };
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     resize();
     return () => observer.disconnect();
-  }, [width, height, lowEnd]);
+  }, [width, height, lowEnd, original]);
 
   // Смена версии оставляет тот же кадр на линейке. Смена выделения начинает показ заново.
   useLayoutEffect(() => {
@@ -107,8 +137,17 @@ export function RecutPlayer({ project, from, to, cue }: { project: Project; from
     <div className="recut-player" data-testid="recut-player">
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs ref={defs} /></svg>
       <div className="recut-stage" ref={stage} onClick={toggle}>
-        <canvas ref={canvas} />
+        <div className="recut-picture" style={{ '--ratio': width / height, '--split': split + '%' } as CSSProperties}>
+          <canvas ref={canvas} data-testid="recut-after" />
+          {original && <>
+            <canvas ref={before} data-testid="recut-before" className="recut-before" />
+            {split >= 25 && <span className="recut-label before">{tx('До')}</span>}
+            {split <= 75 && <span className="recut-label after">{tx('После')}</span>}
+            <Divider value={split} change={setSplit} />
+          </>}
+        </div>
       </div>
+      {changed && <RecutStrip project={strip} changed={changed} from={start} to={end} time={time} seek={seek} />}
       <div className="recut-transport">
         <button type="button" onClick={() => seek(start)} title={tx('С начала')} aria-label={tx('С начала')}><SkipBack size={15} /></button>
         <button type="button" data-testid="recut-play" className="recut-play" disabled={end <= start}
@@ -135,4 +174,42 @@ export function RecutPlayer({ project, from, to, cue }: { project: Project; from
       </div>
     </div>
   );
+}
+
+/** Указатель привязан к видимой картинке, включая вертикальное видео в широком окне. */
+function Divider({ value, change }: { value: number; change: (n: number) => void }) {
+  const drag = useRef<{ id: number; x: number; start: number } | null>(null);
+  const clamp = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
+  const hint = tx('Перетащи границу. Двойной щелчок вернёт её в центр.');
+  return <div className="recut-divider" tabIndex={0} role="slider" data-testid="recut-divider"
+    title={hint} aria-label={tx('Граница сравнения')} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}
+    aria-valuetext={tx('Оригинал {0}%, новая версия {1}%', value, 100 - value)}
+    onClick={(e) => e.stopPropagation()}
+    onDoubleClick={(e) => { e.stopPropagation(); change(50); }}
+    onPointerDown={(e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      e.currentTarget.focus({ preventScroll: true });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { id: e.pointerId, x: e.clientX, start: value };
+    }}
+    onLostPointerCapture={() => { drag.current = null; }}
+    onPointerMove={(e) => {
+      const d = drag.current;
+      if (d?.id !== e.pointerId) return;
+      const width = e.currentTarget.parentElement!.getBoundingClientRect().width;
+      if (width > 0) change(clamp(d.start + (e.clientX - d.x) * 100 / width));
+    }}
+    onKeyDown={(e) => {
+      const step = e.shiftKey ? 10 : 1;
+      const pos: Record<string, number> = {
+        ArrowLeft: value - step, ArrowDown: value - step, ArrowRight: value + step, ArrowUp: value + step,
+        Home: 0, End: 100, PageUp: value + 10, PageDown: value - 10, Enter: 50,
+      };
+      if (!(e.key in pos)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      change(clamp(pos[e.key]));
+    }}>
+    <span><ChevronsLeftRight size={18} strokeWidth={2.2} /></span>
+  </div>;
 }

@@ -1,0 +1,40 @@
+.recut-strip {
+  display: flex; align-items: center; gap: 5px;
+  min-width: 0; height: 48px; padding: 0 6px;
+  background: #0d0c12; border-top: 1px solid #ffffff0f;
+}
+.recut-strip button { background: transparent; padding: 0; border: 0; color: #cbc6d7; }
+.recut-strip .recut-hop { display: grid; place-items: center; width: 24px; height: 34px; border-radius: 6px; }
+.recut-strip .recut-hop:disabled { opacity: .35; cursor: default; }
+.recut-strip .recut-hop:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.recut-lane { display: flex; position: relative; flex: 1; min-width: 0; height: 34px; }
+.recut-segment { position: relative; min-width: 0; border-radius: 5px; }
+.recut-segment > span {
+  position: absolute; inset: 0 1px; border-radius: 4px; background: #302d38;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: .58;
+}
+.recut-segment img { flex: 1; width: 0; min-width: 0; height: 100%; object-fit: cover; pointer-events: none; }
+.recut-segment[data-changed=true] > span { opacity: 1; }
+.recut-segment[data-changed=true]::after {
+  content: ''; position: absolute; inset: auto 1px 0; height: 3px; border-radius: 0 0 5px 5px;
+  background: var(--accent); box-shadow: 0 -2px 6px #0005;
+}
+.recut-segment > svg {
+  position: absolute; left: 4px; top: 3px; padding: 2px; width: 15px; height: 15px;
+  border-radius: 4px; color: #ffda78; background: #121016c9;
+}
+.recut-segment:hover > span, .recut-segment[aria-current=true] > span { opacity: 1; }
+.recut-segment:hover, .recut-segment:focus-visible { z-index: 1; outline: 1px solid #faf8ff; }
+.recut-segment[aria-current=true] { outline: 1px solid #fffc; }
+.recut-cursor {
+  z-index: 2; position: absolute; pointer-events: none; top: -3px; bottom: -3px; width: 2px;
+  background: white; box-shadow: 0 0 3px #000a; transform: translateX(-50%);
+}
+.recut-cursor::before {
+  content: ''; position: absolute; left: -3px; top: 0; width: 8px; height: 7px;
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); background: white;
+}
+@container (max-width: 420px) {
+  .recut-strip { height: 42px; gap: 3px; padding-inline: 3px; }
+  .recut-lane, .recut-strip .recut-hop { height: 28px; }
+}
