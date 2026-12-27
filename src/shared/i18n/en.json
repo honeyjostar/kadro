@@ -1,4 +1,10 @@
 {
+ "Оригинальный Kadro": "The original Kadro",
+ "Как отличить": "How to tell",
+ "Открыть GitHub": "Open GitHub",
+ "Создан репозиторий {0}. Здесь выходят обновления Kadro.": "The {0} repository was created. You can find Kadro updates here.",
+ "Создан другой репозиторий с тем же названием. У редакторов разные значки и наборы функций.": "Another repository with the same name was created. The two editors have different icons and features.",
+ "Не удалось открыть браузер. Адрес проекта — {0}": "Could not open your browser. The project is at {0}",
  "Рифлёное стекло": "Fluted glass",
  "Фотолента": "Filmstrip",
  "Световой след": "Light trail",

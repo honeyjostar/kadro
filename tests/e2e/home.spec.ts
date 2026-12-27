@@ -44,8 +44,11 @@ test('телефон доиграл — поворачивается в широ
   await expect(dev).toHaveAttribute('data-mode', 'screen', { timeout: 5000 });
   await expect.poll(() => time('home-reel-wide'), { timeout: 10_000 }).toBeGreaterThan(0.3);
   // корпус повёрнут, горизонтальный ролик стоит ровно и шире, чем выше
-  const box = await win.getByTestId('home-reel-wide').boundingBox();
-  expect(box!.width).toBeGreaterThan(box!.height * 1.5);
+  // Декодер может запустить воспроизведение до завершения CSS-поворота.
+  await expect.poll(async () => {
+    const box = await win.getByTestId('home-reel-wide').boundingBox();
+    return box ? box.width / box.height : 0;
+  }, { timeout: 5000 }).toBeGreaterThan(1.5);
   await seekEnd('home-reel-wide');
   await expect(dev).toHaveAttribute('data-mode', 'phone', { timeout: 5000 });
   await expect.poll(() => time('home-reel'), { timeout: 10_000 }).toBeGreaterThan(0.3);

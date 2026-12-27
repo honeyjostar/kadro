@@ -2,8 +2,8 @@
 // мои проекты (как в CapCut), шаблоны с живыми превью. Открывается при запуске и кнопкой «Главная».
 import { tx, uiLang } from '../../shared/i18n';
 import { txj } from '../txj';
-import { Clapperboard, FileText, Gamepad2, GraduationCap, FolderOpen, Keyboard, Play, Scissors, Send, Settings, ShieldCheck, Sparkles, WandSparkles, X } from 'lucide-react';
-import { TELEGRAM_CHANNEL } from '../../shared/links';
+import { ArrowUpRight, ChevronDown, Clapperboard, FileText, Gamepad2, GraduationCap, FolderOpen, Keyboard, Play, Scissors, Send, Settings, ShieldCheck, Sparkles, WandSparkles, X } from 'lucide-react';
+import { GITHUB_PAGE, TELEGRAM_CHANNEL } from '../../shared/links';
 import { useEffect, useRef, useState } from 'react';
 import { ASPECTS } from '../../shared/defaults';
 import { APP_ICONS, type IconId } from '../../shared/appearance';
@@ -18,6 +18,7 @@ import { fmtDur } from '../util';
 import { Seg, systemThemeLabel, Toggle } from './controls';
 import { ProjectsSection } from './Projects';
 import { HomeReel } from './HomeReel';
+import './HomeOriginal.css';
 
 const FORMATS: { aspect: AspectKey; title: string; where: string }[] = [
   { aspect: '9:16', title: tx('Вертикальное'), where: 'TikTok, Reels, Shorts' },
@@ -75,6 +76,58 @@ function NextCard({ next, onHide }: { next: NextInfo; onHide: () => void }) {
   );
 }
 
+/** Показываем фирменный значок даже при пользовательском оформлении окна.
+ * Даты относятся к созданию репозиториев на GitHub, а не к первым коммитам или релизам. */
+function OriginalBanner() {
+  const [expanded, setExpanded] = useState(false);
+  const repo = GITHUB_PAGE.replace('https://github.com/', '');
+  const openRepository = async () => {
+    if (!await api.openUrl(GITHUB_PAGE).catch(() => false)) {
+      getState().toast(tx('Не удалось открыть браузер. Адрес проекта — {0}', GITHUB_PAGE), 'err');
+    }
+  };
+  return (
+    <aside className="home-original" aria-labelledby="home-original-title" data-testid="home-original">
+      <div className="home-original-row">
+        <div className="home-original-id">
+          <LogoMark icon="black" />
+          <div>
+            <strong id="home-original-title">{tx('Оригинальный Kadro')}</strong>
+            <span>{repo}</span>
+          </div>
+        </div>
+        <svg className="home-original-timeline" viewBox="0 0 220 32" fill="currentColor" aria-hidden="true">
+          <rect y="8" width="57" height="10" rx="3" opacity=".14" />
+          <rect x="60" y="8" width="86" height="10" rx="3" opacity=".32" />
+          <rect x="149" y="8" width="40" height="10" rx="3" opacity=".18" />
+          <rect x="192" y="8" width="28" height="10" rx="3" opacity=".1" />
+          <rect x="28" y="21" width="154" height="6" rx="2" opacity=".14" />
+          <path d="M92 1h8v4l-3.25 3v23h-1.5V8L92 5z" />
+        </svg>
+        <div className="home-original-actions">
+          <button type="button" className="btn ghost" aria-expanded={expanded} aria-controls="home-original-details"
+            data-testid="home-original-toggle" onClick={() => setExpanded(!expanded)}>
+            {tx('Как отличить')}<ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <button type="button" className="btn" title={GITHUB_PAGE} data-testid="home-original-github" onClick={() => void openRepository()}>
+            {tx('Открыть GitHub')}<ArrowUpRight size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <ol id="home-original-details" data-testid="home-original-details" hidden={!expanded}>
+        <li>
+          <time dateTime="2026-10-19">19.10.2026</time>
+          <span>{tx('Создан репозиторий {0}. Здесь выходят обновления Kadro.', repo)}</span>
+        </li>
+        <li>
+          <time dateTime="2026-10-22">22.10.2026</time>
+          <span>{tx('Создан другой репозиторий с тем же названием. У редакторов разные значки и наборы функций.')}</span>
+        </li>
+      </ol>
+    </aside>
+  );
+}
+
 export function Home() {
   const [info, setInfo] = useState<HomeInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,6 +171,7 @@ export function Home() {
       </header>
 
       <main className="home-main">
+        <OriginalBanner />
         <section className="home-hero">
           <div className="home-start">
             <h1>{tx('Что смонтируем сегодня?')}</h1>
