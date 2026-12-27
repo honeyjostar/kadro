@@ -15,7 +15,7 @@ interface PlayerProps {
   changed?: ReadonlySet<string>;
   from: number;
   to: number;
-  cue?: { t: number };
+  cue?: { t: number; play?: boolean };
 }
 
 /** У сравнения свои плеер и курсор. Просмотр версии не затрагивает проект и историю редактора. */
@@ -128,9 +128,15 @@ export function RecutPlayer({ project, original, changed, from, to, cue }: Playe
   }, [start, last]);
   // Клик по строке каждый раз даёт новый объект, даже если на неё нажали повторно.
   useLayoutEffect(() => {
-    if (cue !== previousCue.current && cue && Number.isFinite(cue.t)) seek(cue.t);
+    if (cue !== previousCue.current && cue && Number.isFinite(cue.t)) {
+      seek(cue.t);
+      if (cue.play && engine.current && !engine.current.isPlaying && end > start) {
+        void engine.current.play(Math.max(start, Math.min(last, cue.t)));
+        setPlaying(true);
+      }
+    }
     previousCue.current = cue;
-  }, [cue, seek]);
+  }, [cue, seek, start, end, last]);
   const stamp = (t: number) => fmtTime(t, fps, true).slice(end >= 3600 ? 0 : 3);
   const progress = last > start ? 100 * Math.max(0, Math.min(1, (time - start) / (last - start))) : 0;
   return (

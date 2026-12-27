@@ -1,25 +1,21 @@
 {
-  "id": "2026-12-object",
+  "id": "kadro-1.3-director",
   "ru": {
-    "title": "Выделение объекта, блочный мир и звуки для монтажа",
-    "when": "в декабре",
+    "title": "Kadro 1.3 — четыре инструмента для режиссёрской правки",
     "items": [
-      "«Выделить объект»: навёл мышь — предмет обвёлся, кликнул — подсвети его, затемни всё вокруг или оставь цвет только ему. Kadro ведёт его по всему клипу",
-      "«Блочный мир»: видео собирается из кубиков — вблизи крупнее, вдали мельче, глубину видит нейросеть",
-      "Звуки для монтажа: свисты, удары, щелчки, переходы — бесплатно и без авторских прав",
-      "Авто-монтаж выравнивает не только свет, но и цвет между кусками",
-      "Kadro открывается быстрее на старых ноутбуках"
+      "«Связать сцены» подберёт средний план из твоих видео. Сравни обе склейки перед заменой.",
+      "Открой «Три начала», выбери первую реплику шортса и укажи, какую фразу оставить за пределами первых пяти секунд.",
+      "«Мой стиль» запомнит ритм склеек, цвет и переходы твоих проектов для следующего авто-ролика.",
+      "«Спасатель монтажа» отметит похожие планы, долгие кадры без движения и резкие перепады света или цвета."
     ]
   },
   "en": {
-    "title": "Object selection, block world and sound effects",
-    "when": "in December",
+    "title": "Kadro 1.3 — four new tools to refine your edit",
     "items": [
-      "Select object: hover to outline anything, click — then highlight it, darken everything around it or keep color only on it. Kadro follows it through the whole clip",
-      "Block world: your video rebuilt from cubes — bigger up close, smaller far away, depth seen by a neural network",
-      "Sound effects for editing: whooshes, hits, clicks, transitions — free and copyright-safe",
-      "Auto-edit evens out color between shots, not just light",
-      "Kadro opens faster on old laptops"
+      "Use Bridge shots to find a middle shot in your footage. Preview both cuts before you replace it.",
+      "With Three openings, pick the first line of a short and keep the reveal out of the first five seconds.",
+      "My style remembers the rhythm, color and transitions of your projects for your next auto-edit.",
+      "Edit Rescue flags similar shots, long stretches with little movement and abrupt shifts in brightness or color."
     ]
   }
 }

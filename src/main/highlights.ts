@@ -9,6 +9,7 @@ import path from 'node:path';
 import { cacheDir, ffmpegPath } from './bins';
 import { FfmpegError } from './ffrun';
 import { HL_FINE_H, HL_FINE_W, HL_H, HL_W, frameStat, scoreFrames, type FrameStat, type Highlights } from '../shared/autoEdit';
+import { collectSceneFeatures } from '../shared/sceneMatch';
 
 const cache = new Map<string, Highlights>();
 /** Меняется вместе с оценкой кадров — старые разборы на диске тогда не годятся. */
@@ -36,13 +37,16 @@ export function hlFps(duration: number): number {
   return duration > 600 ? 1 : duration > 120 ? 2 : 4;
 }
 
-export async function highlights(file: string, duration: number, onProgress?: (p: number) => void, signal?: AbortSignal, light = false): Promise<Highlights> {
+export async function highlights(file: string, duration: number, onProgress?: (p: number) => void, signal?: AbortSignal, light = false, bridge = false): Promise<Highlights> {
   let key = file;
   let size = 0;
   try { const s = fs.statSync(file); key = `${file}|${s.size}|${s.mtimeMs}`; size = s.size; } catch { /* нет файла — ffmpeg скажет */ }
   if (light) key += '|light';
+  // Цветной индекс нужен только двум инструментам Director. Большие индексы
+  // оставляем в дисковом кэше, чтобы папка с часовыми видео не занимала память после закрытия.
+  if (bridge) key += '|scene-v1';
   const hit = cache.get(key) ?? fromDisk(key);
-  if (hit) { cache.set(key, hit); onProgress?.(1); return hit; }
+  if (hit) { if (!bridge) cache.set(key, hit); onProgress?.(1); return hit; }
   // большой файл (4K с телефона, экшн-камера) — декодирует видеокарта; не вышло — ещё раз процессором
   const big = size > 300 * 1024 * 1024 || duration > 180;
   // по очереди: видеокарта (большие файлы) → процессор без ненужных кадров → обычный разбор
@@ -50,19 +54,23 @@ export async function highlights(file: string, duration: number, onProgress?: (p
   let hl: Highlights | null = null;
   let err: unknown;
   for (const m of modes) {
-    try { hl = await scan(file, duration, m, onProgress, signal, light); break; } catch (e) { err = e; if (signal?.aborted) throw e; }
+    if (signal?.aborted) throw new Error(tx('Отменено'));
+    try { hl = await scan(file, duration, m, onProgress, signal, light, bridge); break; } catch (e) { err = e; if (signal?.aborted) throw e; }
   }
   if (!hl) throw err;
-  cache.set(key, hl);
+  if (!bridge) cache.set(key, hl);
   toDisk(key, hl);
   return hl;
 }
 
 type ScanMode = 'hw' | 'skip' | 'plain';
-function scan(file: string, duration: number, mode: ScanMode, onProgress?: (p: number) => void, signal?: AbortSignal, light = false): Promise<Highlights> {
+function scan(file: string, duration: number, mode: ScanMode, onProgress?: (p: number) => void, signal?: AbortSignal, light = false, bridge = false): Promise<Highlights> {
   // слабый ПК — кадров вдвое меньше (оценка моментов почти не хуже, разбор вдвое быстрее)
-  const fps = light ? Math.max(1, hlFps(duration) / 2) : hlFps(duration);
-  const size = HL_FINE_W * HL_FINE_H; // кадр 160×90: из него — 80×45 для движения и резкости, сам он — для фокуса
+  const rate = bridge && duration <= 600 ? hlFps(duration) * 2 : hlFps(duration);
+  const fps = light ? Math.max(1, rate / 2) : rate;
+  const pixels = HL_FINE_W * HL_FINE_H;
+  const size = pixels * (bridge ? 3 : 1);
+  const rgb: number[] = [], edges: number[] = [];
   const expected = Math.max(1, Math.ceil(duration * fps));
   return new Promise((resolve, reject) => {
     const proc = spawn(ffmpegPath(), [
@@ -70,7 +78,7 @@ function scan(file: string, duration: number, mode: ScanMode, onProgress?: (p: n
       // кадры, на которые никто не ссылается, не декодируем: при 1–4 кадрах в секунду они не нужны, а это до половины работы
       ...(mode === 'hw' ? ['-hwaccel', 'auto'] : mode === 'skip' ? ['-skip_frame', 'noref'] : []),
       '-i', file, '-map', '0:v:0', '-an', '-sn', '-dn',
-      '-vf', `fps=${fps},scale=${HL_FINE_W}:${HL_FINE_H}:flags=area,format=gray`, '-f', 'rawvideo', 'pipe:1',
+      '-vf', `fps=${fps},scale=${HL_FINE_W}:${HL_FINE_H}:flags=area,format=${bridge ? 'rgb24' : 'gray'}`, '-f', 'rawvideo', 'pipe:1',
     ], { windowsHide: true });
     const stats: FrameStat[] = [];
     let prev: Float32Array | null = null;
@@ -80,14 +88,26 @@ function scan(file: string, duration: number, mode: ScanMode, onProgress?: (p: n
     proc.stdout.on('data', (d: Buffer) => {
       pending = pending.length ? Buffer.concat([pending, d]) : d;
       while (pending.length >= size) {
-        const fine = Buffer.from(pending.subarray(0, size));
+        const fine = pending.subarray(0, pixels);
+        if (bridge) {
+          let red = 0, green = 0, blue = 0;
+          // После чтения тройки пишем яркость в уже обработанную часть буфера.
+          for (let i = 0; i < pixels; i++) {
+            const r = pending[3 * i], g = pending[3 * i + 1], b = pending[3 * i + 2];
+            red += r; green += g; blue += b;
+            fine[i] = (77 * r + 150 * g + 29 * b + 128) >> 8;
+          }
+          rgb.push(Math.round(red / pixels), Math.round(green / pixels), Math.round(blue / pixels));
+        }
         pending = pending.subarray(size);
         const g = new Float32Array(HL_W * HL_H);
         for (let y = 0; y < HL_H; y++) for (let x = 0; x < HL_W; x++) {
           const k = 2 * y * HL_FINE_W + 2 * x;
           g[y * HL_W + x] = (fine[k] + fine[k + 1] + fine[k + HL_FINE_W] + fine[k + HL_FINE_W + 1]) / 4;
         }
-        stats.push(frameStat(g, prev, HL_W, HL_H, fine));
+        const stat = frameStat(g, prev, HL_W, HL_H, fine);
+        if (bridge) collectSceneFeatures(g, stat, edges);
+        stats.push(stat);
         prev = g;
       }
       const p = Math.min(0.99, stats.length / expected);
@@ -103,6 +123,7 @@ function scan(file: string, duration: number, mode: ScanMode, onProgress?: (p: n
       // сбой с ускорением — пробуем следующий способ (иначе разбор оборвался бы на середине); обычный — берём, что успели
       if (code !== 0 && (mode !== 'plain' || !stats.length)) { reject(new FfmpegError(err.trim().split(/\r?\n/).slice(-2).join('\n') || tx('ffmpeg: код {0}', code), err)); return; }
       const hl = scoreFrames(stats, 1 / fps);
+      if (bridge) { hl.rgb = rgb; hl.edges = edges; }
       onProgress?.(1);
       resolve(hl);
     });

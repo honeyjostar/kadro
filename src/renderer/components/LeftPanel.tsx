@@ -46,6 +46,7 @@ import { listMics, recPrefs, type MicInfo } from '../recorder';
 import { BUILTIN_TEMPLATES, TEMPLATE_CATS, templateDuration, type Template, type TemplateCat } from '../../shared/templates';
 import { TemplatePreview } from './Home';
 import { AutoTakes } from './AutoTakes';
+import { RescueButton } from './RescueButton';
 import { isFullLength } from '../../shared/autoEdit';
 import { LibraryView } from './Library';
 import { Objects3DPanel } from './Objects3D';
@@ -182,6 +183,7 @@ function TemplatesPanel() {
           {hasMain && <button className="btn small recut-launch" data-testid="recut-open" disabled={busy} onClick={() => getState().setRecutOpen(true)}>
             <Clapperboard size={15} />{tx('Режиссёрская правка')}<span>1.3</span>
           </button>}
+          {hasMain && <RescueButton busy={busy} />}
           {autoLast && (autoLast.style !== 'velocity' || isFullLength(autoLast.length)) && <AutoTakes busy={busy} />}
         </div>
         <div className="auto-card" data-testid="tpl-workshop-card">

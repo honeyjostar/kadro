@@ -59,33 +59,38 @@ function fits(ws: Word[], o: CueOptions): boolean {
 function splitBalanced(ws: Word[], o: CueOptions): Word[][] {
   if (ws.length <= 1 || fits(ws, o)) return [ws];
   const n = ws.length;
-  const cost = (i: number, j: number): number => { // слова i..j-1
-    const g = ws.slice(i, j);
-    if (!fits(g, o) && g.length > 1) return Infinity;
-    const len = textOf(g).length;
-    return len * len - (/[,;:—–-]$/.test(g[g.length - 1].text) && j < n ? 120 : 0);
-  };
-  for (let k = 2; k <= n; k++) {
-    const dp: number[][] = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(Infinity));
-    const from: number[][] = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(-1));
-    dp[0][0] = 0;
-    for (let g = 1; g <= k; g++) {
-      for (let j = g; j <= n; j++) {
-        for (let i = g - 1; i < j; i++) {
-          if (!Number.isFinite(dp[g - 1][i])) continue;
-          const c = dp[g - 1][i] + cost(i, j);
-          if (c < dp[g][j]) { dp[g][j] = c; from[g][j] = i; }
-        }
+  // Для каждого префикса сначала минимизируем число строк, затем стоимость.
+  // Будущие строки зависят лишь от места разреза. Даже длинная речь без
+  // пунктуации требует O(n × maxWords) операций и O(n) памяти.
+  const rows = new Uint32Array(n + 1);
+  const cost = new Float64Array(n + 1);
+  const from = new Uint32Array(n + 1);
+  const limit = Math.max(1, Math.floor(o.maxWords) || 1);
+  for (let j = 1; j <= n; j++) {
+    const last = ws[j - 1];
+    const bonus = j < n && /[,;:—–-]$/.test(last.text) ? 120 : 0;
+    let len = 0;
+    rows[j] = j + 1;
+    for (let i = j - 1; i >= Math.max(0, j - limit); i--) {
+      len += ws[i].text.length;
+      // Одиночное слово оставляем целым, даже если оно длиннее лимита.
+      if (i < j - 1) {
+        len++; // пробел
+        if (len > o.maxChars) break;
+        if (last.end - ws[i].start > o.maxDuration) continue;
+      }
+      const score = cost[i] + len * len - bonus;
+      // При равенстве, как и раньше, выбираем самое раннее начало строки.
+      if (rows[i] + 1 < rows[j] || (rows[i] + 1 === rows[j] && score <= cost[j])) {
+        rows[j] = rows[i] + 1;
+        cost[j] = score;
+        from[j] = i;
       }
     }
-    if (Number.isFinite(dp[k][n])) {
-      const parts: Word[][] = [];
-      let j = n;
-      for (let g = k; g >= 1; g--) { const i = from[g][j]; parts.unshift(ws.slice(i, j)); j = i; }
-      return parts;
-    }
   }
-  return ws.map((w) => [w]);
+  const parts: Word[][] = [];
+  for (let j = n; j > 0; j = from[j]) parts.push(ws.slice(from[j], j));
+  return parts.reverse();
 }
 
 export function wordsToCues(words: Word[], o: CueOptions = CUE_DEFAULTS): Cue[] {

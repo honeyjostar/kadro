@@ -286,7 +286,11 @@ function similarTake(a: Print, b: Print): boolean {
 }
 
 export const GOAL_REASON = { qa: 'answer', tips: 'steps', emotion: 'emotion' } as const;
-export type MomentPicker = (goal: ShortGoal) => ShortMoment[];
+export interface MomentPicker {
+  (goal: ShortGoal): ShortMoment[];
+  /** Уже оценённые окна с общим финалом, включая исходное. */
+  openings(source: ShortMoment, neighbours: ShortMoment[]): ShortMoment[];
+}
 
 /** Смена цели работает с теми же окнами: заново слушать видео и считать признаки не нужно. */
 export function prepareMoments(words: Word[], o: FindOpts): MomentPicker {
@@ -330,7 +334,7 @@ export function prepareMoments(words: Word[], o: FindOpts): MomentPicker {
   // «Все хорошие» — не хуже половины лучшего и с положительной оценкой.
   const floor = o.count >= ALL_SHORTS && ranked.length ? Math.max(0.2, ranked[0].score * 0.5) : -Infinity;
   const eligible = ranked.filter((m) => m.score >= floor);
-  return (goal) => {
+  const pick = (goal: ShortGoal) => {
     const match = (m: ShortMoment) => goal !== 'auto' && m.reasons.includes(GOAL_REASON[goal]);
     const order = goal === 'auto' ? eligible : [...eligible.filter(match), ...eligible.filter((m) => !match(m))];
     const picked: ShortMoment[] = [];
@@ -348,6 +352,30 @@ export function prepareMoments(words: Word[], o: FindOpts): MomentPicker {
     }
     return picked;
   };
+  // При обычном отборе пересекающиеся окна отбрасываются. Для сравнения
+  // начал, наоборот, нужен ровно тот же финал и та же последовательность слов.
+  const cleanStarts = new Set(ph.filter((p, i) => {
+    const prev = ph[i - 1];
+    if (prev && (!prev.ends || prev.end > p.start || UNFINISHED.test(plain(prev.words.at(-1)!.text)))) return false;
+    return p.ends && !MID_START.test(plain(p.words[0].text)) && !UNFINISHED.test(plain(p.words.at(-1)!.text));
+  }).map((p) => p.start));
+  const openings = (source: ShortMoment, neighbours: ShortMoment[]) => {
+    // Не заимствуем материал предыдущего шортса, даже если его временно сняли с отбора.
+    const after = neighbours.reduce((a, m) => m.end < source.start ? Math.max(a, m.end + 1) : a, -Infinity);
+    const pool = ranked.filter((m) => m.end === source.end && m.start >= after && cleanStarts.has(m.start)
+      && Math.abs(m.start - source.start) <= 15 && m.words.at(-1) === source.words.at(-1));
+    const kind = (m: ShortMoment) => m.reasons.find((r) => ['question', 'hook', 'emotion', 'numbers'].includes(r));
+    const chosen = [source];
+    // Сначала пробуем разные типы вступления. Повтор одного дубля не считаем вариантом.
+    for (const diverse of [true, false]) for (const m of pool) {
+      if (chosen.length >= 3) return chosen;
+      if (diverse && chosen.some((c) => kind(c) === kind(m))) continue;
+      if (chosen.some((c) => Math.abs(c.start - m.start) < 0.8 || plain(c.hook) === plain(m.hook))) continue;
+      chosen.push(m);
+    }
+    return chosen;
+  };
+  return Object.assign(pick, { openings });
 }
 
 /**
@@ -427,28 +455,34 @@ export function tightCuts(words: { text: string; start: number; end: number }[],
 /** Как собрать шортс: плотно (без пауз и «э-э») и с заголовком-крючком сверху — по умолчанию оба. */
 export interface ShortOpts { tight?: boolean; title?: boolean }
 
+/** Одно преобразование времени для защиты развязки, предпросмотра и сборки. */
+export function shortTiming(m: ShortMoment, tight: boolean) {
+  const t0 = Math.max(0, m.start - (m.padding?.[0] ?? PAD));
+  const words = m.words.map((w) => ({ text: w.text, start: Math.max(0, w.start - t0), end: Math.max(0, w.end - t0) }));
+  return { t0, words, cuts: tight ? tightCuts(words) : [] };
+}
+
 /**
  * Вертикальный проект из момента: кусок видео на весь кадр, субтитры «как у блогеров», заголовок-крючок сверху
  * первые 3 секунды, паузы и «э-э» вырезаны. Имя проекта — «Шортс N — крючок».
  */
 export function shortProject(asset: MediaAsset, m: ShortMoment, n: number, style: BlogStyle = BLOG_STYLES[0], opts: ShortOpts = {}): Project {
   const name = tx('Шортс {0} — {1}', n, m.hook.length > 40 ? `${m.hook.slice(0, 40).trim()}…` : m.hook);
-  const t0 = Math.max(0, m.start - (m.padding?.[0] ?? PAD));
+  const { t0, words, cuts } = shortTiming(m, opts.tight !== false);
   const t1 = Math.min(asset.duration || m.end + PAD, m.end + (m.padding?.[1] ?? PAD));
   let p = newProject(name, '9:16');
   p = addAsset(p, asset);
   const r = addToMain(p, asset.id, 0, { in: t0, out: t1 });
   p = updateClip(r.project, r.clipId, { fit: 'cover' });
   // субтитры: слова момента, время — от начала куска
-  const words = m.words.map((w) => ({ text: w.text, start: Math.max(0, w.start - t0), end: Math.max(0, w.end - t0) }));
   p = setCaptions(p, wordsToCues(words), CAPTION_STYLE, 0.6);
   p = applyBlogStyle(p, style, true);
   // заголовок-крючок
-  if (opts.title !== false) {
+  if (opts.title !== false && m.title) {
     const title = addText(p, 0, m.title, { font: 'Montserrat', bold: true, uppercase: true, size: 64, color: '#ffffff', bgColor: '#ff3d7f', bgOpacity: 1, strokeWidth: 0, shadow: false });
     p = updateClip(title.project, title.clipId, { duration: Math.min(3, t1 - t0), y: 0.2, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.2 } } });
   }
   // плотно: паузы и «э-э» — долой (видео, субтитры и заголовок сдвигаются вместе)
-  if (opts.tight !== false) p = cutTimeline(p, tightCuts(words));
+  if (cuts.length) p = cutTimeline(p, cuts);
   return p;
 }

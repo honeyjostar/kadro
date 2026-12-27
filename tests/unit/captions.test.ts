@@ -38,6 +38,26 @@ describe('субтитры', () => {
     expect(wordsToCues(w2).map((c) => c.text)).toEqual(['Привет.', 'Как', 'дела']);
   });
 
+  it('при равных разбиениях сохраняет ранний разрез, а при наличии запятой предпочитает её', () => {
+    const split = (text: string) => wordsToCues(
+      text.split(' ').map((t, i) => ({ text: t, start: i * 0.3, end: i * 0.3 + 0.2 })),
+      { maxChars: 10, maxWords: 3, maxDuration: 1, pauseSplit: 0.4 },
+    ).map((c) => c.text);
+    expect(split('а б в г д')).toEqual(['а б', 'в г д']);
+    expect(split('а б в, г д')).toEqual(['а б в,', 'г д']);
+    expect(split('а, б, в')).toEqual(['а, б, в']);
+    expect(split('а б сверхдлинноеслово в г')).toEqual(['а б', 'сверхдлинноеслово', 'в г']);
+  });
+
+  it('делит длинную непрерывную речь для предпросмотра шортсов без потери слов и времени', () => {
+    const words = Array.from({ length: 320 }, (_, i) => ({ text: 'слово', start: i * 0.27, end: i * 0.27 + 0.24 }));
+    for (const maxWords of [1, 2, 3]) {
+      const cues = wordsToCues(words, { maxChars: 24, maxWords, maxDuration: 2, pauseSplit: 0.4 });
+      expect(cues).toHaveLength(Math.ceil(words.length / maxWords));
+      expect(cues.flatMap((c) => c.words)).toEqual(words);
+    }
+  });
+
   it('заглавные буквы в начале фраз, если модель пишет строчными', () => {
     const w = [{ text: 'привет', start: 0, end: 1 }, { text: 'мир', start: 1, end: 2 }, { text: 'пока', start: 3, end: 4 }];
     expect(capitalizeSegments(w, new Set([0, 2])).map((x) => x.text)).toEqual(['Привет', 'мир', 'Пока']);

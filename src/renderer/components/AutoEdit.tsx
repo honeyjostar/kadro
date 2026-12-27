@@ -12,6 +12,7 @@ import { buildAutoEdit, cancelAutoEdit, loadDemoFiles, type AutoStage } from '..
 import { api, getState, useStore } from '../store';
 import { TELEGRAM_CHANNEL } from '../../shared/links';
 import { Progress } from './controls';
+import { PersonalCard, PersonalSettings, usePersonalStyle } from './PersonalStyle';
 
 /** Длины первых кадров стиля (для полоски ритма на карточке). */
 export function rhythmOf(s: AutoStyleDef): number[] {
@@ -66,7 +67,8 @@ export function AutoEditDialog() {
   const demoBeat = useStore((s) => s.demo?.beat ?? null);
   const [files, setFiles] = useState<string[]>(open?.files ?? []);
   const [music, setMusic] = useState<string | null>(open?.music !== undefined ? open.music : last?.music ?? null);
-  const [style, setStyle] = useState<AutoStyle>(last?.style ?? 'energy');
+  const personal = usePersonalStyle();
+  const [style, setStyle] = useState<AutoStyle | 'personal'>(last?.personal && personal.profile ? 'personal' : last?.style ?? 'energy');
   const [aspect, setAspect] = useState<AspectKey>(open?.fresh ? last?.aspect ?? getState().defaultFormat ?? '9:16' : projAspect);
   const [length, setLengthRaw] = useState<number | 'auto' | 'full' | 'song'>(open?.length ?? last?.length ?? 'auto');
   const lengthTouched = useRef(false);
@@ -113,7 +115,9 @@ export function AutoEditDialog() {
     setNote('');
     setStage({ label: tx('Готовлю'), step: 0, steps: 1 });
     try {
-      const r = await buildAutoEdit({ files, music, style, aspect, length, title, videoSound: music ? sound : 'on', hook,
+      const r = await buildAutoEdit({ files, music, style: style === 'personal' ? 'clean' : style,
+        personal: style === 'personal' ? personal.profile ?? undefined : undefined,
+        aspect, length, title, videoSound: music ? sound : 'on', hook,
         focus, followFaces, peak: canPickPeak && peak }, { fresh: open.fresh, onStage: setStage });
       if (r) getState().setAutoOpen(null);
     } finally {
@@ -201,8 +205,10 @@ export function AutoEditDialog() {
                   <b>{s.label}</b>
                 </button>
               ))}
+              <PersonalCard active={style === 'personal'} busy={busy} profile={personal.profile} choose={() => setStyle('personal')} />
             </div>
-            <p className="hint small auto-style-hint" data-testid="auto-style-hint">{AUTO_STYLES.find((x) => x.id === style)?.hint}</p>
+            {style === 'personal' ? <PersonalSettings data={personal} busy={busy} />
+              : <p className="hint small auto-style-hint" data-testid="auto-style-hint">{AUTO_STYLES.find((x) => x.id === style)?.hint}</p>}
             <div className="section-title">{tx('Формат')}</div>
             <div className="chips">{ASPECTS.map((x) => <button key={x.value} className={aspect === x.value ? 'active' : ''} disabled={busy} title={x.where} onClick={() => setAspect(x.value)} data-testid={`auto-aspect-${x.value.replace(':', '-')}`}>{x.label} <span className="faint">{x.where}</span></button>)}</div>
             <div className="section-title">{tx('Длина')}</div>
@@ -231,7 +237,7 @@ export function AutoEditDialog() {
         {stage && (<div className="auto-progress" data-testid="auto-progress"><span>{stage.label}…</span><Progress value={progress} /></div>)}
         <div className="actions">
           <button className="btn" onClick={close} data-testid="auto-cancel">{busy ? tx('Остановить') : tx('Отмена')}</button>
-          <button className="btn primary" disabled={busy || !files.length} onClick={() => void go()} data-testid="auto-build"><WandSparkles size={15} />{tx('Собрать ролик')}</button>
+          <button className="btn primary" disabled={busy || !files.length || (style === 'personal' && !personal.profile)} onClick={() => void go()} data-testid="auto-build"><WandSparkles size={15} />{tx('Собрать ролик')}</button>
         </div>
       </div>
     </div>

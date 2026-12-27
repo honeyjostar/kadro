@@ -736,6 +736,10 @@ export function Timeline() {
         onClick: () => { getState().select(ids); getState().setRecutOpen(true); },
       },
       {
+        label: tx('Связать сцены'), icon: <Blend size={15} />, testId: 'bridge-open-menu', disabled: track.locked,
+        onClick: () => { getState().select([id]); getState().setRecutOpen(true, true); },
+      },
+      {
         label: pin ? tx('Закрепить при пересборке') : tx('Снять закрепление'),
         icon: pin ? <Pin size={15} /> : <PinOff size={15} />, testId: 'recut-pin-menu', disabled: track.locked,
         hint: ids.length > 1 ? String(ids.length) : undefined, onClick: () => pinRecut(ids, pin),

@@ -9,6 +9,7 @@ import type { Platform } from '../shared/safezones';
 import { projectDuration } from '../shared/timeline';
 import type { AspectKey, MediaAsset, Model3D, Project } from '../shared/types';
 import type { AutoStyle } from '../shared/autoEdit';
+import type { PersonalStyle } from '../shared/personalStyle';
 import type { DirectorOptions } from '../shared/director';
 import { normalizeAppearance, type Appearance } from '../shared/appearance';
 import type { CustomStatus } from '../shared/ipc';
@@ -23,6 +24,7 @@ export interface Job { id: string; label: string; progress: number; stage?: stri
 export interface Toast { id: number; text: string; kind: 'info' | 'ok' | 'err' }
 /** Настройки авто-ролика (что выбрал человек). */
 export interface AutoParams extends DirectorOptions {
+  personal?: PersonalStyle;
   files: string[];                 // видео и фото по порядку
   music: string | null;            // путь к музыке
   style: AutoStyle;
@@ -97,6 +99,7 @@ interface State {
   /** Открыто окно «Авто-ролик». */
   autoOpen: AutoOpen | null;
   recutOpen: boolean;
+  recutBridge?: boolean;
   /** Открыто окно «Ролик по сценарию». */
   scriptOpen: boolean;
   /** «Нарезать в шортсы»; 'game' — сразу режим «Игра» (виджет «Моменты из GTA 6 и других игр»). */
@@ -201,7 +204,7 @@ interface State {
   setLibJump: (p: string | null) => void;
   setModel3dEdit: (e: { init: Model3D; clipId?: string } | null) => void;
   setAutoOpen: (o: AutoOpen | null) => void;
-  setRecutOpen: (open: boolean) => void;
+  setRecutOpen: (open: boolean, bridge?: boolean) => void;
   setScriptOpen: (b: boolean) => void;
   setShortsOpen: (b: boolean | 'game') => void;
   setRetention: (r: import('../shared/retention').RetIssue[] | null) => void;
@@ -426,12 +429,12 @@ export const useStore = create<State>((set, get) => ({
   setLibJump: (p) => set({ libJump: p }),
   setModel3dEdit: (e) => set({ model3dEdit: e }),
   setAutoOpen: (o) => set({ autoOpen: o }),
-  setRecutOpen: (recutOpen) => {
+  setRecutOpen: (recutOpen, recutBridge = false) => {
     if (recutOpen) {
       if (get().recording) { get().toast(tx('Сначала останови запись голоса.')); return; }
       get().setPlaying(false);
     }
-    set({ recutOpen });
+    set({ recutOpen, recutBridge });
   },
   setScriptOpen: (b) => set({ scriptOpen: b }),
   setShortsOpen: (b) => set({ shortsOpen: b }),

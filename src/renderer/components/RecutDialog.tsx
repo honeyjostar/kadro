@@ -1,7 +1,7 @@
-import { ArrowLeft, Check, ChevronRight, Clapperboard, Columns2, Film, Lock, Mountain, Pin, Play, ScanFace, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowLeft, Blend, Check, ChevronRight, Clapperboard, Columns2, Film, Lock, Mountain, Pin, Play, ScanFace, Sparkles, X, Zap } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tx } from '../../shared/i18n';
-import { recutEligible, type RecutVariant } from '../../shared/recut';
+import { bridgeTrio, recutEligible, type RecutVariant } from '../../shared/recut';
 import { mixRecut, withRecutPins } from '../../shared/recutSession';
 import { clipEnd, mainTrack } from '../../shared/timeline';
 import type { MediaAsset, MediaClip } from '../../shared/types';
@@ -17,6 +17,11 @@ const themes = {
   people: { label: tx('Люди'), Icon: ScanFace },
   action: { label: tx('Экшен'), Icon: Zap },
   scenic: { label: tx('Виды'), Icon: Mountain },
+  bridge: { label: tx('Связать сцены'), Icon: Blend },
+};
+const reasons = {
+  color: tx('цвет и свет'), composition: tx('композиция'), motion: tx('движение'),
+  contours: tx('контуры'), different: tx('слабое сходство'),
 };
 const letters = ['0', 'A', 'B', 'C'];
 const stamp = (t: number) => fmtTime(t) + '.' + Math.floor(10 * (t % 1));
@@ -38,6 +43,13 @@ export function RecutDialog() {
     const ids = rows.filter((c) => sel.includes(c.id)).map((c) => c.id);
     return new Set(ids.length ? ids : rows.map((c) => c.id));
   });
+  const [bridge, setBridge] = useState(() => !!getState().recutBridge);
+  const [middle, setMiddle] = useState(() => {
+    if (selected.size === 1) return [...selected][0];
+    const inside = rows.slice(1, -1);
+    return inside.find((row) => selected.has(row.id) && bridgeTrio(original, row.id))?.id
+      ?? inside.find((row) => bridgeTrio(original, row.id))?.id ?? inside[0]?.id ?? '';
+  });
   const [other, setOther] = useState(false);
   const [follow, setFollow] = useState(() => getState().autoLast?.followFaces !== false);
   const [versions, setVersions] = useState<RecutVariant[]>([]);
@@ -46,7 +58,7 @@ export function RecutDialog() {
   const [mix, setMix] = useState<Map<string, number> | null>(null);
   const [stage, setStage] = useState<AutoStage | null>(null);
   const [note, setNote] = useState('');
-  const [cue, setCue] = useState<{ t: number }>();
+  const [cue, setCue] = useState<{ t: number; play?: boolean }>();
   const task = useRef<AbortController | null>(null);
   const anchor = useRef<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,7 +69,8 @@ export function RecutDialog() {
   const videos = useMemo(() => original.assets.filter((a) => a.kind === 'video' && a.hasVideo && !a.missing && !a.loop && !a.derived && !a.adjust), [original]);
   const base = useMemo(() => withRecutPins(original, pins), [original, pins]);
   const eligible = useMemo(() => new Set(mainTrack(base).clips.filter((c) => c.type === 'media' && recutEligible(base, c)).map((c) => c.id)), [base]);
-  const targets = useMemo(() => rows.filter((c) => selected.has(c.id) && eligible.has(c.id)), [rows, eligible, selected]);
+  const trio = useMemo(() => bridge && bridgeTrio(base, middle) || undefined, [base, middle, bridge]);
+  const targets = useMemo(() => bridge ? (trio ? [trio.b] : []) : rows.filter((c) => selected.has(c.id) && eligible.has(c.id)), [rows, eligible, selected, bridge, trio]);
   const canMixSources = videos.length > 1 && targets.some((c) => c.muted || !c.volume || !assets.get(c.assetId)?.hasAudio);
   const audible = targets.some((c) => !c.muted && c.volume > 0 && assets.get(c.assetId)?.hasAudio);
   const comparing = versions.length > 0;
@@ -71,9 +84,10 @@ export function RecutDialog() {
   const showSplit = comparing && split && changed.size > 0;
   const choices = useMemo(() => versions.map((v) => new Set(v.changed)), [versions]);
   const conflicts = index < 0 ? mixed?.conflicts : null;
-  const from = targets[0]?.start ?? 0;
+  const from = trio ? Math.max(trio.a.start, trio.b.start - 1) : targets[0]?.start ?? 0;
   const last = targets.at(-1) ?? rows.at(-1);
-  const to = last ? clipEnd(last) : 0;
+  const to = trio ? Math.min(clipEnd(trio.c), clipEnd(trio.b) + 1) : last ? clipEnd(last) : 0;
+  const match = versions[index - 1]?.match;
   const close = () => { task.current?.abort(); getState().setRecutOpen(false); };
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -98,6 +112,7 @@ export function RecutDialog() {
   };
   const toggle = (i: number, shift: boolean) => {
     const id = rows[i].id;
+    if (bridge) { setMiddle(id); setNote(''); return; }
     const next = new Set(selected);
     if (shift && anchor.current !== null) {
       next.clear();
@@ -116,21 +131,26 @@ export function RecutDialog() {
     setNote('');
     setStage({ step: 0, steps: 1, label: tx('Подбираю планы') });
     const wanted = new Set(targets.map((c) => c.assetId));
-    const otherSources = other && canMixSources;
+    const otherSources = bridge || (other && canMixSources);
     try {
-      const media = await recutMedia(videos.filter((a) => otherSources || wanted.has(a.id)), ctrl.signal, setStage);
+      const media = await recutMedia(videos.filter((a) => otherSources || wanted.has(a.id)), ctrl.signal, setStage, bridge);
       if (ctrl.signal.aborted) return;
       setStage({ step: 1, steps: 1, label: tx('Сравниваю варианты') });
-      const result = await planRecut({ project: base, ids: targets.map((c) => c.id), media, otherSources, followFaces: follow }, ctrl.signal);
+      const result = await planRecut({ project: base, ids: targets.map((c) => c.id), media, bridge, otherSources, followFaces: follow }, ctrl.signal);
       if (ctrl.signal.aborted) return;
       if (!result.length) {
+        if (trio && [trio.a, trio.c].some((c) => !media.find((m) => m.asset.id === c.assetId)?.hl?.edges?.length)) {
+          setNote(tx('Не удалось прочитать соседний план. Проверь исходники.'));
+          return;
+        }
         setNote(media.some((m) => m.hl) ? tx('Нет свободных отрывков нужной длины. Попробуй более короткий план или добавь видео в медиатеку.') : tx('Не удалось проанализировать видео. Проверь доступ к исходникам.'));
         return;
       }
       setVersions(result);
       setIndex(1);
       const first = rows.find((c) => result[0].changed.includes(c.id));
-      if (first) setCue({ t: first.start + Math.min(0.35, (clipEnd(first) - first.start) / 2) });
+      if (trio) setCue({ t: from });
+      else if (first) setCue({ t: first.start + Math.min(0.35, (clipEnd(first) - first.start) / 2) });
       if (media.some((m) => !m.hl)) setNote(tx('Часть файлов не удалось прочитать. Показаны доступные замены.'));
     } catch (e) {
       if (!ctrl.signal.aborted) setNote(tx('Не получилось собрать ролик: {0}', e instanceof Error ? e.message : String(e)));
@@ -160,7 +180,9 @@ export function RecutDialog() {
     close();
   };
   const warning = conflicts?.size ? tx('В выделенных строках повторяется один и тот же отрывок. Выбери другую версию для одной из них.')
-    : note || (originalMain.locked ? tx('Сними замок с основной дорожки.') : !targets.length ? tx('Выбери незакреплённое видео без маски, трекинга и обработки исходника.') : '');
+    : note || (originalMain.locked ? tx('Сними замок с основной дорожки.')
+      : bridge && !trio ? tx('Выбери незакреплённое видео без звука между двумя видео на видимой дорожке. Маски и трекинг защищены.')
+      : !targets.length ? tx('Выбери незакреплённое видео без маски, трекинга и обработки исходника.') : '');
   return (
     <dialog className="rc-dialog" ref={dialog} onCancel={(e) => { e.preventDefault(); close(); }} data-testid="recut-dialog" aria-label={tx('Режиссёрская правка')}>
       <header className="rc-head">
@@ -171,27 +193,32 @@ export function RecutDialog() {
       </header>
       <div className="rc-body">
         <div className="rc-left">
+          {!comparing && <div className="rc-modes" role="group" aria-label={tx('Режим правки')}>
+            <button type="button" className="btn small" disabled={busy} aria-pressed={!bridge} onClick={() => { setBridge(false); setNote(''); }}>{tx('Заменить планы')}</button>
+            <button type="button" className="btn small" disabled={busy} data-testid="bridge-mode" aria-pressed={bridge}
+              onClick={() => { setBridge(true); setNote(''); if (targets.length === 1) setMiddle(targets[0].id); }}><Blend size={14}/>{tx('Связать сцены')}</button>
+          </div>}
           <div className="rc-tools">
-            <b>{comparing ? tx('Собери свою версию') : tx('Какие планы заменить?')}</b>
-            {!comparing && <button className="link" disabled={busy} data-testid="recut-all" onClick={() => {
+            <b>{bridge ? (comparing ? tx('Сравни склейки') : tx('Выбери средний план')) : comparing ? tx('Собери свою версию') : tx('Какие планы заменить?')}</b>
+            {!comparing && !bridge && <button className="link" disabled={busy} data-testid="recut-all" onClick={() => {
               setSelected(targets.length && targets.length === eligible.size ? new Set() : new Set(rows.map((c) => c.id)));
               anchor.current = null; setNote('');
             }}>{targets.length && targets.length === eligible.size ? tx('Снять все') : tx('Все')}</button>}
             {comparing && <button className="link" onClick={back} data-testid="recut-back"><ArrowLeft size={12}/>{tx('К выбору')}</button>}
           </div>
-          <div className="rc-hint">{comparing ? tx('Выбери версию для каждого плана. 0 — оригинал.') : tx('Shift выделяет диапазон. Булавка защищает план от замены.')}</div>
+          <div className="rc-hint">{bridge ? tx('Меняется только средний план. Ищем в видео проекта совпадения по движению, контурам, свету и цвету.') : comparing ? tx('Выбери версию для каждого плана. 0 — оригинал.') : tx('Shift выделяет диапазон. Булавка защищает план от замены.')}</div>
           <div className="rc-rows" ref={list}>
             {rows.map((row, i) => {
               const c = shots[i], a = assets.get(c.assetId);
               const pinned = pins.has(c.id);
               const allowed = eligible.has(c.id);
-              const on = allowed && selected.has(c.id);
+              const on = bridge ? middle === c.id : allowed && selected.has(c.id);
               const img = thumb(a, (c.in + c.out) / 2);
-              const patchable = comparing && choices.some((v) => v.has(c.id));
+              const patchable = !bridge && comparing && choices.some((v) => v.has(c.id));
               const version = index < 0 ? mix?.get(c.id) ?? 0 : changed.has(c.id) ? index : 0;
               return <div key={c.id} className={'rc-row' + ((comparing ? changed.has(c.id) : on) ? ' rc-on' : '') + (conflicts?.has(c.id) ? ' rc-conflict' : '')}>
                 <button className="rc-shot" data-testid="recut-shot" aria-pressed={comparing ? changed.has(c.id) : on}
-                  disabled={busy || (comparing ? !on : !allowed)} title={a?.name}
+                  disabled={busy || (comparing ? !on : !allowed || (bridge && (!i || i === rows.length - 1)))} title={a?.name}
                   onClick={(e) => comparing ? jump(c) : toggle(i, e.shiftKey)}>
                   <span className="rc-cover">{img ? <img src={api.mediaUrl(img)} loading="lazy" alt="" /> : <Film size={16} />}
                     {!comparing && on && <i><Check strokeWidth={3} size={11}/></i>}
@@ -201,7 +228,7 @@ export function RecutDialog() {
                 </button>
                 {patchable ? <select data-testid="recut-pick" aria-label={tx('Версия плана {0}', i + 1)} value={version} onChange={(e) => pick(c, Number(e.target.value))}>
                   <option value={0}>0</option>
-                  {versions.map((v, j) => choices[j].has(c.id) && <option key={v.focus} value={j + 1}>{letters[j + 1]}</option>)}
+                  {versions.map((v, j) => choices[j].has(c.id) && <option key={j} value={j + 1}>{letters[j + 1]}</option>)}
                 </select> : !comparing ? <button className={'icon-btn rc-pin' + (pinned ? ' pinned' : '')} data-testid="recut-pin"
                     disabled={busy || originalMain.locked} aria-pressed={pinned} title={pinned ? tx('Снять закрепление') : tx('Закрепить при пересборке')} onClick={() => togglePin(c.id)}>
                     <Pin size={15} fill={pinned ? 'currentColor' : 'none'} />
@@ -209,14 +236,24 @@ export function RecutDialog() {
               </div>;
             })}
           </div>
-          {!comparing && <div className="rc-options">
+          {trio && <div className="rc-joins">
+            <button type="button" className="btn small" data-testid="bridge-in" disabled={busy}
+              onClick={() => setCue({ t: Math.max(from, trio.b.start - .65), play: true })}>
+              <Play size={13}/>{tx('Склейка 1')}{match && <span>{reasons[match.left]}</span>}
+            </button>
+            <button type="button" className="btn small" data-testid="bridge-out" disabled={busy}
+              onClick={() => setCue({ t: Math.max(trio.b.start, trio.c.start - .65), play: true })}>
+              <Play size={13}/>{tx('Склейка 2')}{match && <span>{reasons[match.right]}</span>}
+            </button>
+          </div>}
+          {!bridge && !comparing && <div className="rc-options">
             {canMixSources && <label><input disabled={busy} data-testid="recut-other" type="checkbox" checked={other} onChange={(e) => { setOther(e.target.checked); setNote(''); }}/>
               {tx('Для немых планов брать и другие видео проекта')}</label>}
             <label><input disabled={busy} data-testid="recut-follow" type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)}/>{tx('Удерживать лицо в кадре при обрезке')}</label>
           </div>}
         </div>
         <div className="rc-view">
-          <div className="rc-view-top"><b>{index < 0 ? tx('Сравнение') : index ? tx('Приоритет — {0}', themes[versions[index - 1].focus].label) : tx('Оригинал')}</b>
+          <div className="rc-view-top"><b>{index < 0 ? tx('Сравнение') : index && bridge ? tx('Связать сцены') : index ? tx('Приоритет — {0}', themes[versions[index - 1].focus].label) : tx('Оригинал')}</b>
             {mix && <button className={'btn small' + (index < 0 ? ' primary' : '')} data-testid="recut-custom" onClick={() => setIndex(-1)}>{tx('Своя версия')}</button>}
             {comparing && <button className="btn small rc-compare" data-testid="recut-compare" disabled={!changed.size}
               title={tx('Слева оригинал, справа выбранная версия. Звук только у выбранной версии.')}
@@ -229,8 +266,9 @@ export function RecutDialog() {
             <button type="button" className="rc-card" aria-pressed={index === 0} onClick={() => setIndex(0)} data-testid="recut-original"><Film size={17} /><span><b>{tx('Оригинал')}</b><small>{tx('До правки')}</small></span><kbd>0</kbd></button>
             {versions.map((v, i) => {
               const { Icon, label } = themes[v.focus];
-              return <button key={v.focus} type="button" className="rc-card" aria-pressed={index === i + 1} data-testid="recut-version" onClick={() => setIndex(i + 1)}>
-                <Icon size={17} /><span><b>{letters[i + 1]} · {label}</b><small>{tx('Замен — {0}', v.changed.length)}</small></span><kbd>{i + 1}</kbd>
+              const replacement = bridge && mainTrack(v.project).clips.find((c): c is MediaClip => c.type === 'media' && c.id === middle);
+              return <button key={i} type="button" className="rc-card" aria-pressed={index === i + 1} data-testid="recut-version" onClick={() => setIndex(i + 1)}>
+                <Icon size={17} /><span><b>{letters[i + 1]} · {replacement ? stamp(replacement.in) : label}</b><small>{replacement ? assets.get(replacement.assetId)?.name : tx('Замен — {0}', v.changed.length)}</small></span><kbd>{i + 1}</kbd>
               </button>;
             })}
           </div>}
@@ -246,7 +284,7 @@ export function RecutDialog() {
         {busy ? <button className="btn" onClick={() => task.current?.abort()}>{tx('Остановить')}</button> : <>
           <button className="btn" onClick={close} data-testid="recut-cancel">{tx('Отмена')}</button>
           {changedPins && !changed.size && <button className="btn" onClick={apply} data-testid="recut-save-pins">{tx('Сохранить закрепления')}</button>}
-          {!comparing ? <button className="btn primary" disabled={!targets.length} data-testid="recut-build" onClick={() => void make()}><Sparkles size={15}/>{tx('Создать варианты')}</button>
+          {!comparing ? <button className="btn primary" disabled={!targets.length} data-testid="recut-build" onClick={() => void make()}><Sparkles size={15}/>{bridge ? tx('Связать сцены') : tx('Создать варианты')}</button>
             : <button className="btn primary" disabled={!changed.size || !!conflicts?.size} data-testid="recut-apply" onClick={apply}><Check size={16}/>{tx('Применить')}</button>}
         </>}
       </footer>

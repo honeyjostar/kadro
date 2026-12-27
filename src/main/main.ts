@@ -502,7 +502,7 @@ async function runAi(job: AiJob): Promise<AiResponse> {
     if (job.kind === 'highlights') {
       const ac = new AbortController();
       aiAborts.set(id, ac);
-      let hl = await highlights(job.path, job.duration, (p) => send(job.smart ? p * 0.7 : p, tx('Смотрю видео')), ac.signal, job.light);
+      let hl = await highlights(job.path, job.duration, (p) => send(job.smart ? p * 0.7 : p, tx('Смотрю видео')), ac.signal, job.light, job.bridge);
       // авто-ролик: ещё и смысл кадров (модель CLIP) — титры, логотипы и чёрный экран не попадут в ролик
       if (job.smart) {
         const { withMeaning } = await import('./ai/clip');

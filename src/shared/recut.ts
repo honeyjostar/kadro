@@ -2,10 +2,15 @@
 import { cutCost, sigSimilarity, windowSig, type AutoMedia, type Highlights } from './autoEdit';
 import { frameAutoClips } from './autoFraming';
 import { directMedia } from './director';
+import { bridgeScore, hasSceneIndex, matchCut, sceneEdge, type MatchReason } from './sceneMatch';
+import { snapFrame } from './timeline';
 import type { MediaAsset, MediaClip, Project, Track } from './types';
 
-export type RecutFocus = 'people' | 'action' | 'scenic';
-export interface RecutVariant { focus: RecutFocus; project: Project; changed: string[] }
+export type RecutFocus = 'people' | 'action' | 'scenic' | 'bridge';
+export interface RecutVariant {
+  focus: RecutFocus; project: Project; changed: string[];
+  match?: { left: MatchReason; right: MatchReason };
+}
 
 /** После ручной правки положения старую автоматическую проводку стирать нельзя.
  * Сравниваем только положение, пользователь может независимо менять зум и цвет. */
@@ -166,6 +171,26 @@ function replace(p: Project, c: MediaClip, pick: Choice, followFaces: boolean): 
   return next;
 }
 
+function currentMedia(assets: Map<string, MediaAsset>, media: AutoMedia[]) {
+  return media.filter(({ asset, hl }) => {
+    const live = assets.get(asset.id);
+    return usable(live) && usable(asset) && asset.path === live.path && live.duration === asset.duration && live.size === asset.size
+      && !!hl?.score.length && hl.step > 0 && Number.isFinite(hl.step);
+  });
+}
+
+function freeSources(assets: Map<string, MediaAsset>, ranges: Map<string, Range[]>, media: AutoMedia[]) {
+  const files = new Map<string, Source>();
+  for (const { asset, hl } of media) {
+    if (!hl || files.has(asset.path)) continue;
+    const free = available(asset.duration, ranges.get(asset.path) ?? [], hl.cuts);
+    const sum = new Float64Array(hl.score.length + 1);
+    for (let i = 0; i < hl.score.length; i++) sum[i + 1] = sum[i] + hl.score[i];
+    files.set(asset.path, { asset: assets.get(asset.id)!, hl, free, sum });
+  }
+  return files;
+}
+
 /** Все варианты строятся от одного оригинала. Плеер может показывать их по очереди
  * без правок проекта, истории, титров, музыки или исходных оценок анализа. */
 export function recutVariants(p: Project, ids: string[], media: AutoMedia[], opts: { otherSources: boolean; followFaces: boolean }): RecutVariant[] {
@@ -177,25 +202,14 @@ export function recutVariants(p: Project, ids: string[], media: AutoMedia[], opt
   const assets = new Map(p.assets.map((a) => [a.id, a]));
   const positions = new Map(main.clips.map((c, i) => [c.id, i]));
   const ranges = occupied(p.tracks, assets);
-  const inputs = media.filter(({ asset, hl }) => {
-    const live = assets.get(asset.id);
-    return usable(live) && usable(asset) && asset.path === live.path && live.duration === asset.duration && live.size === asset.size
-      && !!hl?.score.length && hl.step > 0 && Number.isFinite(hl.step);
-  });
+  const inputs = currentMedia(assets, media);
   // Сначала самые требовательные планы: длинные и со звуком, которым нужен свой файл.
   const flexible = (c: MediaClip) => opts.otherSources && silent(c, assets.get(c.assetId)!);
   shots.sort((a, b) => Number(flexible(a)) - Number(flexible(b)) || (b.out - b.in) - (a.out - a.in));
   const versions: RecutVariant[] = [];
   const previous: Map<string, Choice>[] = [];
   for (const focus of ['people', 'action', 'scenic'] as const) {
-    const files = new Map<string, Source>();
-    for (const { asset, hl } of directMedia(inputs, focus)) {
-      if (!hl || files.has(asset.path)) continue;
-      const free = available(asset.duration, ranges.get(asset.path) ?? [], hl.cuts);
-      const sum = new Float64Array(hl.score.length + 1);
-      for (let i = 0; i < hl.score.length; i++) sum[i + 1] = sum[i] + hl.score[i];
-      files.set(asset.path, { asset: assets.get(asset.id)!, hl, free, sum });
-    }
+    const files = freeSources(assets, ranges, directMedia(inputs, focus));
     const sources = [...files.values()];
     const plan = new Map<string, Choice>();
     for (const c of shots) {
@@ -229,4 +243,74 @@ export function recutVariants(p: Project, ids: string[], media: AutoMedia[], opt
     versions.push({ focus, changed, project: { ...p, tracks, updatedAt: Date.now() } });
   }
   return versions;
+}
+
+/** В режиме «Связать сцены» меняется ровно один немой план. Звук соседей
+ * остаётся нетронутым, даже когда поиск идёт по другим файлам. */
+export function bridgeTrio(p: Project, id: string) {
+  const track = p.tracks.find((t) => t.kind === 'main');
+  if (!track || track.locked || track.hidden) return;
+  const i = track.clips.findIndex((c) => c.id === id);
+  const a = track.clips[i - 1], b = track.clips[i], c = track.clips[i + 1];
+  if (a?.type !== 'media' || b?.type !== 'media' || c?.type !== 'media' || !recutEligible(p, b)) return;
+  const middle = p.assets.find((asset) => asset.id === b.assetId);
+  if (!middle || !silent(b, middle)) return;
+  if (![a, c].every((v) => !v.group && !v.retime && usable(p.assets.find((asset) => asset.id === v.assetId)))) return;
+  return { a, b, c };
+}
+
+type BridgeChoice = Choice & { match: NonNullable<RecutVariant['match']> };
+export function bridgeVariants(p: Project, id: string, media: AutoMedia[]): RecutVariant[] {
+  const trio = bridgeTrio(p, id);
+  if (!trio) return [];
+  const { a, b, c } = trio;
+  const assets = new Map(p.assets.map((asset) => [asset.id, asset]));
+  const inputs = currentMedia(assets, media).filter((m) => m.hl && hasSceneIndex(m.hl));
+  const sources = freeSources(assets, occupied(p.tracks, assets), inputs);
+  const forClip = (clip: MediaClip) => sources.get(assets.get(clip.assetId)!.path)?.hl;
+  const left = forClip(a), right = forClip(c);
+  if (!left || !right) return [];
+  const inFx = a.transitionOut?.duration ?? 0, outFx = b.transitionOut?.duration ?? 0;
+  const entry = sceneEdge(left, a.in, a.out, a.speed, true, inFx);
+  const exit = sceneEdge(right, c.in, c.out, c.speed, false, outFx);
+  const len = b.out - b.in;
+  const picks: BridgeChoice[] = [];
+  for (const src of sources.values()) {
+    const { hl, sum, free } = src;
+    for (let gap = 0; gap < free.length; gap++) {
+      const [lo, hi] = free[gap];
+      const last = Math.min(hi, hl.score.length * hl.step) - len;
+      if (last < lo - 1e-8) continue;
+      const steps = Math.ceil(Math.max(0, last - lo) / hl.step);
+      let prev = -1;
+      for (let i = 0; i <= steps; i++) {
+        const sample = i === steps ? last : lo + i * hl.step;
+        const start = Math.max(lo, Math.min(last, snapFrame(sample, src.asset.fps || p.settings.fps)));
+        if (start === prev) continue;
+        prev = start;
+        const end = start + len;
+        const j = Math.floor(start / hl.step);
+        const k = Math.min(hl.score.length, Math.ceil(end / hl.step));
+        if (k <= j) continue;
+        const quality = (sum[k] - sum[j]) / (k - j);
+        if (quality < 0.13) continue;
+        const l = matchCut(entry, sceneEdge(hl, start, end, b.speed, false, inFx));
+        const r = matchCut(sceneEdge(hl, start, end, b.speed, true, outFx), exit);
+        const score = bridgeScore(l.score, r.score, quality);
+        if (Number.isFinite(score)) picks.push({ src, start, gap, score, match: { left: l.reason, right: r.reason } });
+      }
+    }
+  }
+  picks.sort((x, y) => y.score - x.score);
+  const best: BridgeChoice[] = [];
+  for (const pick of picks) {
+    if (best.some((x) => x.src === pick.src && Math.abs(x.start - pick.start) < len - 1e-8)) continue;
+    best.push(pick);
+    if (best.length === 3) break;
+  }
+  return best.map((pick) => {
+    const next = replace(p, b, pick, false);
+    const tracks = p.tracks.map((t) => t.kind === 'main' ? { ...t, clips: t.clips.map((clip) => clip === b ? next : clip) } : t);
+    return { focus: 'bridge', match: pick.match, changed: [id], project: { ...p, tracks, updatedAt: Date.now() } };
+  });
 }

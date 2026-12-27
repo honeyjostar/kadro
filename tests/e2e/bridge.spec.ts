@@ -1,0 +1,54 @@
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { importAt, launch, project, ROOT, solidVideo, store } from './kadro';
+import type { MediaClip } from '../../src/shared/types';
+
+test('Связать сцены и Спасатель — просмотр, применение и отмена', async () => {
+  test.setTimeout(150_000);
+  const K = await launch();
+  const { win } = K;
+  const ui = (s: string) => win.getByTestId(s);
+  try {
+    await importAt(win, ['city','ocean','sunset','mountains','synth'].map(n => path.join(ROOT,'resources/demo', n + '.mp4')), 'main');
+    const p = await project(win);
+    const clips = (p.tracks[0].clips as MediaClip[]).slice(0,3);
+    clips.forEach((v,i) => {v.in=0; v.out=2; v.start=i*2; v.muted=true; v.recutPinned=i!==1;});
+    p.tracks[0].clips=clips;
+    await store(win,'replace',p,null);
+    await win.locator('[data-clip="' + clips[1].id + '"]').click({button:'right'});
+    await ui('bridge-open-menu').click();
+    await expect(ui('bridge-mode')).toHaveAttribute('aria-pressed','true');
+    await ui('recut-build').click();
+    await expect(ui('recut-version').first()).toBeVisible({timeout:60_000});
+    await ui('bridge-out').click();
+    await expect(ui('recut-play')).toHaveAttribute('aria-pressed','true');
+    expect(Number(await ui('recut-scrub').inputValue())).toBeGreaterThan(3);
+    await ui('recut-play').click();
+    await ui('bridge-in').click();
+    expect(Number(await ui('recut-scrub').inputValue())).toBeLessThan(3);
+    await ui('recut-original').click();
+    await expect(ui('recut-apply')).toBeDisabled();
+    await ui('recut-version').first().click();
+    await ui('recut-apply').click();
+    const next = (await project(win)).tracks[0].clips as MediaClip[];
+    expect(next[0]).toEqual(clips[0]);
+    expect(next[2]).toEqual(clips[2]);
+    expect(next[1]).not.toEqual(clips[1]);
+    expect(next[1].out - next[1].in).toBeCloseTo(2);
+    await store(win,'undo');
+    expect((await project(win)).tracks[0].clips).toEqual(clips);
+    await importAt(win,[solidVideo('director-still.mp4','0x8c652a',6)],'main',6);
+    await ui('tab-templates').click();
+    const before = (await project(win)).tracks;
+    await ui('rescue-open').click();
+    await ui('rescue-still').first().click({timeout:60_000});
+    await ui('rescue-preview').click();
+    await expect(ui('recut-before')).toBeVisible();
+    expect((await project(win)).tracks).toEqual(before);
+    await ui('rescue-apply').click();
+    expect((await project(win)).tracks).not.toEqual(before);
+    await store(win,'undo');
+    expect((await project(win)).tracks).toEqual(before);
+    expect(K.errors).toEqual([]);
+  } finally {await K.app.close();}
+});

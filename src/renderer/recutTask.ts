@@ -15,10 +15,10 @@ export async function planRecut(request: RecutRequest, signal: AbortSignal): Pro
       worker.postMessage(request);
     });
     const base = request.project;
-    return result.map(({ focus, changes }) => {
+    return result.map(({ focus, changes, match }) => {
       const byId = new Map(changes.map((c) => [c.id, c]));
       const tracks = base.tracks.map((t) => t.kind === 'main' ? { ...t, clips: t.clips.map((c) => byId.get(c.id) ?? c) } : t);
-      return { focus, changed: [...byId.keys()], project: { ...base, tracks } };
+      return { focus, match, changed: [...byId.keys()], project: { ...base, tracks } };
     });
   } finally {
     worker.terminate();

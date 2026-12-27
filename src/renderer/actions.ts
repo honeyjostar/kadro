@@ -1780,18 +1780,28 @@ async function scanAutoSource(a: MediaAsset, jobId: string, stopped: () => boole
 }
 
 /** После открытия сохранённого проекта поднимаем прежние оценки из кэша через обычное задание ИИ. */
-export async function recutMedia(assets: MediaAsset[], signal: AbortSignal, stage: (s: AutoStage) => void): Promise<AutoMedia[]> {
-  const todo = [...new Map(assets.filter(needsAutoScan).map((a) => [a.path, a])).values()];
+export async function recutMedia(assets: MediaAsset[], signal: AbortSignal, stage: (s: AutoStage) => void, bridge = false): Promise<AutoMedia[]> {
+  const memo = bridge ? new Map<string, Highlights | null>() : hlMemo;
+  const todo = [...new Map((bridge ? assets : assets.filter(needsAutoScan)).map((a) => [a.path, a])).values()];
   for (const [step, asset] of todo.entries()) {
     if (signal.aborted) return [];
     const jobId = `rc_${uidShort()}`;
     const stop = () => { void api.cancelAi(jobId); };
     signal.addEventListener('abort', stop, { once: true });
     stage({ label: asset.name, step, steps: todo.length, jobId });
-    try { await scanAutoSource(asset, jobId, () => signal.aborted); }
+    try {
+      if (bridge) {
+        const path = asset.proxy === 'ready' && asset.previewPath ? asset.previewPath : asset.path;
+        const r = await runJob(tx('Сравниваю сцены'), {
+          kind: 'highlights', bridge: true, path, jobId, duration: asset.duration, light: getState().lowEnd,
+        });
+        if (signal.aborted) return [];
+        memo.set(asset.path, r.ok && r.output?.kind === 'highlights' ? r.output.hl : null);
+      } else await scanAutoSource(asset, jobId, () => signal.aborted);
+    }
     finally { signal.removeEventListener('abort', stop); }
   }
-  return assets.map((asset) => ({ asset, hl: hlMemo.get(asset.path) ?? null }));
+  return assets.map((asset) => ({ asset, hl: memo.get(asset.path) ?? null }));
 }
 let autoCancel: (() => void) | null = null;
 let autoStopped = false;
@@ -1931,7 +1941,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
         media: media.map((a) => ({ asset: live(a), hl: hlMemo.get(a.path) ?? null })),
         music: music ? { ...live(music), beats: music.beats, bpm: music.bpm, shape: music.shape } : null,
         style: params.style, aspect: params.aspect, length: params.length, title: params.title, videoSound: params.videoSound, seed, hook: params.hook,
-        focus: params.focus, followFaces: params.followFaces, peak: params.peak,
+        focus: params.focus, followFaces: params.followFaces, peak: params.peak, personal: params.personal,
       });
       summary = r.summary;
       for (const c of mainTrack(r.project).clips) {

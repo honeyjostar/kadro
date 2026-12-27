@@ -2,10 +2,11 @@
 // с таймкодами → выбранные — отдельными вертикальными проектами с субтитрами «как у блогеров» и крючком сверху.
 import { tx, uiLang } from '../../shared/i18n';
 import { txj } from '../txj';
-import { Check, Film, FolderOpen, Gamepad2, MessageSquareText, Scissors, X } from 'lucide-react';
+import { Check, Film, FolderOpen, Gamepad2, LockKeyhole, MessageSquareText, Scissors, Split, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BLOG_STYLES } from '../../shared/blogCaptions';
 import { ALL_SHORTS, GOAL_REASON, SHORT_LENS, whyOf, type MomentPicker, type ShortGoal, type ShortLen, type ShortMoment } from '../../shared/shorts';
+import { openingPlan, type OpeningChoice } from '../../shared/shortOpenings';
 import { parseTimecode } from '../../shared/subtitles';
 import type { MediaAsset } from '../../shared/types';
 import { cancelJob, createGameShorts, createShorts, findGameShortMoments, findShortMoments, openRecent, shortsAsset, type ShortsStage } from '../actions';
@@ -14,6 +15,7 @@ import { api, getState, useStore } from '../store';
 import { readTaste, rememberChoice, resetTaste } from '../shortsTaste';
 import { fmtDur, fmtTime, plural } from '../util';
 import { Progress, Toggle } from './controls';
+import { ShortOpenings } from './ShortOpenings';
 import './ShortsDialog.css';
 
 type Phase = 'setup' | 'pick' | 'done';
@@ -64,6 +66,21 @@ export function ShortsDialog() {
   const [moments, setMoments] = useState<ShortMoment[]>([]);
   const pickMoments = useRef<MomentPicker | null>(null);
   const [goal, setGoal] = useState<ShortGoal>('auto');
+  const [editing, setEditing] = useState<ShortMoment | null>(null);
+  const [starts, setStarts] = useState<Map<ShortMoment, OpeningChoice>>(new Map());
+  const openButton = useRef<HTMLButtonElement | null>(null);
+  // Карточка, расшифровка и сохранённый проект используют один и тот же вариант.
+  // После смены цели проверяем, что выбранное начало не занял соседний шортс.
+  const arranged = useMemo(() => moments.map((m) => {
+    const saved = starts.get(m);
+    if (!saved || !pickMoments.current) return { moment: m };
+    const plan = openingPlan(pickMoments.current, m, moments, tight, saved);
+    return { moment: plan.current.moment, letter: plan.current.letter, reveal: plan.reveal };
+  }), [moments, starts, tight]);
+  const closeOpenings = () => {
+    setEditing(null);
+    requestAnimationFrame(() => openButton.current?.focus({ preventScroll: true }));
+  };
   // При смене цели ранг и даже набор моментов меняются. Запоминаем снятые галки по самим фрагментам.
   const [excluded, setExcluded] = useState<Set<ShortMoment>>(new Set());
   const chosen = new Set(moments.flatMap((m, i) => excluded.has(m) ? [] : [i]));
@@ -74,6 +91,7 @@ export function ShortsDialog() {
   const job = useStore((s) => (stage?.jobId ? s.jobs[stage.jobId] : undefined));
   const busy = !!stage;
   const close = () => {
+    if (editing) { closeOpenings(); return; }
     if (busy) { stopped.current = true; if (stage?.jobId) cancelJob(stage.jobId); return; }
     getState().setShortsOpen(false);
   };
@@ -101,6 +119,7 @@ export function ShortsDialog() {
         : await findShortMoments(src, { len, count, model, topic: topic.trim() || undefined, ...range, onAnalyzed: (pick) => { pickMoments.current = pick; } }, setStage);
       if (ms && ms.length && !stopped.current) {
         setGoal('auto');
+        setStarts(new Map());
         setMoments(ms);
         setExcluded(new Set());
         setPhase('pick');
@@ -111,8 +130,9 @@ export function ShortsDialog() {
     if (!src) return;
     stopped.current = false;
     // учимся на выборе: что оставил, что снял (игры — по экшену, у них признаков речи нет)
-    if (!game) setTaste(rememberChoice(moments, chosen));
-    const list = moments.filter((_, i) => chosen.has(i)).sort((a, b) => a.start - b.start);
+    const results = arranged.map((o) => o.moment);
+    if (!game) setTaste(rememberChoice(results, chosen));
+    const list = results.filter((_, i) => chosen.has(i)).sort((a, b) => a.start - b.start);
     setStage({ label: tx('Собираю шортсы'), step: 0, steps: list.length });
     try {
       const out = game ? await createGameShorts(src, list, layout, setStage) : await createShorts(src, list, BLOG_STYLES.find((b) => b.id === style) ?? BLOG_STYLES[0], reframe, setStage, { tight, title: withTitle });
@@ -134,7 +154,18 @@ export function ShortsDialog() {
 
   return (
     <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
-      <div className="modal auto-modal shorts-modal" role="dialog" aria-label={tx('Нарезать в шортсы')} data-testid="shorts-dialog">
+      {editing && src && pickMoments.current && (
+        <ShortOpenings source={editing} moments={moments} pick={pickMoments.current} asset={src}
+          selected={starts.get(editing)} style={BLOG_STYLES.find((b) => b.id === style) ?? BLOG_STYLES[0]}
+          tight={tight} title={withTitle} reframe={reframe} cancel={closeOpenings}
+          apply={(choice) => {
+            const next = new Map(starts);
+            if (choice) next.set(editing, choice); else next.delete(editing);
+            setStarts(next);
+            closeOpenings();
+          }} />
+      )}
+      <div hidden={!!editing} className="modal auto-modal shorts-modal" role="dialog" aria-label={tx('Нарезать в шортсы')} data-testid="shorts-dialog">
         <div className="modal-head">
           <h3><Scissors size={17} />{tx('Нарезать в шортсы')}</h3>
           <button className="icon-btn" onClick={close} title={busy ? tx('Остановить') : tx('Закрыть')}><X size={17} /></button>
@@ -245,9 +276,9 @@ export function ShortsDialog() {
               </div>
             )}
             <div key={goal} className="shorts-list" data-testid="shorts-list">
-              {moments.map((m, i) => (
-                <div key={`${m.start}-${m.end}`} className={`shorts-item ${chosen.has(i) ? 'on' : ''}`} data-testid="shorts-item">
-                  <input id={`shorts-check-${i}`} type="checkbox" checked={chosen.has(i)} disabled={busy} onChange={(e) => mark([m], e.target.checked)} />
+              {arranged.map(({ moment: m, letter, reveal }, i) => (
+                <div key={`${moments[i].start}-${m.end}`} className={`shorts-item ${chosen.has(i) ? 'on' : ''}`} data-testid="shorts-item">
+                  <input id={`shorts-check-${i}`} type="checkbox" checked={chosen.has(i)} disabled={busy} onChange={(e) => mark([moments[i]], e.target.checked)} />
                   <label className="shorts-rank" htmlFor={`shorts-check-${i}`}>{i + 1}</label>
                   <div className="shorts-body">
                     <label className="shorts-body" htmlFor={`shorts-check-${i}`}>
@@ -260,6 +291,11 @@ export function ShortsDialog() {
                       {m.words.map((w) => w.text).join(' ')}
                     </details>}
                   </div>
+                  {!game && <button type="button" className="btn small shorts-openings-btn" data-testid="shorts-compare"
+                    disabled={busy} onClick={(e) => { openButton.current = e.currentTarget; setEditing(moments[i]); }}>
+                    {reveal !== undefined ? <LockKeyhole size={13} /> : <Split size={13} />}
+                    {letter ? tx('Начало {0}', letter) : tx('Три начала')}
+                  </button>}
                 </div>
               ))}
             </div>

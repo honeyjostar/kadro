@@ -5,6 +5,7 @@ import { tx } from './i18n';
 import type { Meaning } from './meaning';
 import { directMedia, musicSection, shotBonus, type DirectorOptions, type ShotRole } from './director';
 import { frameAutoClips } from './autoFraming';
+import { personalCut, type PersonalStyle } from './personalStyle';
 import { ASPECTS, DEFAULT_COLOR, DEFAULT_TRANSFORM, TEXT_PRESETS, newMediaClip, newTextClip, newTrack } from './defaults';
 import { layoutMain, mainTrack } from './timeline';
 import type {
@@ -39,6 +40,9 @@ export interface Highlights {
   speech?: number[];
   /** Средняя яркость кадра 0…255 — чтобы выровнять свет между кусками. */
   lum?: number[];
+  /** Только для сопоставления сцен. Средний цвет RGB и вектор движения с картой контуров на каждом шаге. */
+  rgb?: number[];
+  edges?: number[];
 }
 /** Шаг громкости для склеек в паузах речи, сек. */
 export const SPEECH_STEP = 0.1;
@@ -602,6 +606,7 @@ export const autoStyle = (id: AutoStyle): AutoStyleDef => AUTO_STYLES.find((s) =
 // ---------- сборка ----------
 export interface AutoMedia { asset: MediaAsset; hl?: Highlights | null }
 export interface AutoInput extends DirectorOptions {
+  personal?: PersonalStyle;
   media: AutoMedia[];             // видео и фото по порядку
   music?: MediaAsset | null;      // если у неё есть beats — склейки на её долях
   style: AutoStyle;
@@ -627,6 +632,23 @@ export interface AutoSummary {
   dupes?: number;                 // «Весь материал»: сколько дублей (одно и то же снято дважды) выброшено
   hook?: boolean;                 // начинается с «тизера» — лучшего момента
   light?: number;                 // в скольких кусках выровнен свет (снято темнее или светлее остальных)
+}
+
+/** Свой ритм подстраивается под сетку новой музыки. Зум и оформление текста берём
+ * из «Чистого», без случайных вспышек и эффектов других стилей. */
+function styleFor(inp: AutoInput): AutoStyleDef {
+  const profile = inp.personal;
+  if (!profile) return autoStyle(inp.style);
+  const cut = personalCut(profile);
+  return {
+    ...autoStyle('clean'),
+    cut, first: 0, pattern: profile.seconds.map((d) => d / cut), dyn: 0,
+    bpm: clamp(Math.round(cut * 2) * 60 / cut, 80, 160),
+    color: profile.color,
+    trEvery: profile.frequency && profile.transitions.length ? Math.max(1, Math.round(1 / profile.frequency)) : 0,
+    trDur: () => profile.duration,
+    trans: profile.transitions,
+  };
 }
 
 /** Предсказуемые «случайные» числа: один seed — один и тот же ролик, другой — другой вариант. */
@@ -725,7 +747,7 @@ export function weaveOwners(counts: number[], n: number, quality: number[] = [])
 export function autoEdit(base: Project, inp: AutoInput): { project: Project; summary: AutoSummary } {
   // длинный ролик (весь материал, от 2 минут) — фильм: все файлы по порядку, их лучшие куски, звук видео
   if (inp.length === 'full' || (typeof inp.length === 'number' && inp.length >= FULL_FROM)) return fullEdit(base, inp);
-  const st = autoStyle(inp.style);
+  const st = styleFor(inp);
   const rand = rng(inp.seed);
   const media = directMedia(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image'), inp.focus);
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
@@ -756,7 +778,7 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
   const inBurst = (at: number) => !!st.burst && dropIdx.some((d) => at >= d && at < d + 8);
   /** Длина кадра j в долях, если он начинается с доли at: ритм стиля, громкость музыки, всплеск после дропа. */
   const kAt = (j: number, at = 0) => {
-    let k = k0 * st.pattern[j % st.pattern.length];
+    let k = (inp.personal ? st.cut / beat : k0) * st.pattern[j % st.pattern.length];
     if (j === 0) k = Math.max(k, k0 * st.first);
     if (shape && st.dyn) k *= Math.pow(2, st.dyn * (0.5 - energyAt(grid[Math.min(at, maxIdx)])) * 2);
     if (inBurst(at)) k = Math.min(k, Math.max(1, k0 / 2));
@@ -1245,7 +1267,7 @@ export function fullBudgets(good: number[], quality: number[], lens: number[], i
  * на долях музыки (музыка идёт по кругу), звук видео остаётся, переходы — между файлами, внутри файла — резкие.
  */
 export function fullEdit(base: Project, inp: AutoInput): { project: Project; summary: AutoSummary } {
-  const st = autoStyle(inp.style);
+  const st = styleFor(inp);
   const rand = rng(inp.seed);
   const media = directMedia(shootingOrder(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image')), inp.focus);
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
@@ -1269,7 +1291,8 @@ export function fullEdit(base: Project, inp: AutoInput): { project: Project; sum
     if (!budget[i]) return [];
     if (!vid[i]) return [budget[i]];
     const k = Math.max(1, Math.round(budget[i] / shot));
-    const raw = Array.from({ length: k }, () => 0.75 + rand() * 0.5);
+    const raw = Array.from({ length: k }, (_, j) => inp.personal
+      ? clamp(st.pattern[j % st.pattern.length], 0.65, 1.5) : 0.75 + rand() * 0.5);
     const s = raw.reduce((a, b) => a + b, 0);
     return raw.map((x) => r3((x / s) * budget[i]));
   });

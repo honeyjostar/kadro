@@ -1,0 +1,21 @@
+.personal-card .sw {
+  background: linear-gradient(110deg, #302141, #934675 55%, #ef956b);
+  color: #fff;
+}
+.personal-card .sw > svg { position: absolute; top: 5px; left: 9px; }
+.personal-card .sw .rhythm { left: 36px; bottom: 12px; }
+.personal-settings {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.personal-settings .personal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.personal-settings .personal-actions:empty { display: none; }
