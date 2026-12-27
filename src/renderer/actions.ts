@@ -2483,8 +2483,11 @@ export function setObjectFx(clipId: string, patch: Partial<ObjectFx>): void {
   const c = findClip(getState().project, clipId)?.clip;
   if (c?.type !== 'media') return;
   const next: ObjectFx = { ...(c.objFx ?? {}), ...patch };
-  for (const k of Object.keys(next) as (keyof ObjectFx)[]) if (next[k] === undefined || next[k] === false || next[k] === 0) delete next[k];
-  getState().commit((p) => updateClip(p, clipId, { objFx: objFxWanted(next) ? next : undefined }), `objfx-${Object.keys(patch).join('-')}`);
+  for (const k of Object.keys(next) as (keyof ObjectFx)[]) {
+    const neutral = k === 'brightness' || k === 'saturation' ? 1 : 0;
+    if (next[k] === undefined || next[k] === false || next[k] === neutral) delete next[k];
+  }
+  getState().commit((p) => updateClip(p, clipId, { objFx: objFxWanted(next) ? next : undefined }), `objfx-${clipId}-${Object.keys(patch).join('-')}`);
 }
 
 /** Убрать выделение объекта с клипа. */

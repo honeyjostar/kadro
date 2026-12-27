@@ -7,6 +7,7 @@ import { hasAnim, kfExpr, maxScale, valueAt } from './anim';
 import { animFades, animMaxScale, animMoves, clipAnimAt, clipAnimExpr } from './clipAnim';
 import { applyH, focal, hasPerspective, hasTilt, homography, pinQuad, quadSize, tiltExpr } from './perspective';
 import { effectiveColor, ffmpegColorFilter } from './color';
+import { ffmpegDespill } from './despill';
 import { GRADE_N, gradeActive, gradeTable, haldImage, type CubeLut } from './grade';
 import { BLUR_SIGMA_1080, orientedSize, placeOnCanvas, unitScale, stretchedSize } from './geometry';
 import { beatTimes, clipDuration, mainTrack, projectDuration, trackSilent } from './timeline';
@@ -170,7 +171,7 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
     const o2 = stretchedSize(o0.w, o0.h, c.stretch); // растянутая по ширине или высоте картинка — до вписывания в кадр
     let cur = src;
     let parts: string[] = ['format=rgba'];
-    const flush = () => { const l = L('vc'); chains.push(`[${cur}]${parts.join(',')}[${l}]`); cur = l; parts = []; };
+    const flush = () => { if (!parts.length) return; const l = L('vc'); chains.push(`[${cur}]${parts.join(',')}[${l}]`); cur = l; parts = []; };
     // 0) 3D-фото: сдвиг точек по глубине в рабочем размере (дальше — как обычно)
     const p3 = c.photo3d ? o.photo3dMaps?.[c.id] : undefined;
     if (p3) {
@@ -189,9 +190,22 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       cur = out;
     }
     // 1) хромакей — по исходным цветам
+    let sourceAlpha: string | undefined;
     if (c.chroma) {
+      // chromakey заменяет альфу. Для вырезанных объектов и прозрачных файлов
+      // сохраняем исходный силуэт отдельно, затем умножаем на результат кисти.
+      if (videoSource(c)?.alpha || asset.alpha || asset.kind === 'image') {
+        const rgb = L('key'), original = L('key');
+        sourceAlpha = L('key');
+        if (parts.length) flush();
+        chains.push(`[${cur}]split=2[${rgb}][${original}]`);
+        chains.push(`[${original}]alphaextract[${sourceAlpha}]`);
+        cur = rgb;
+      }
       const hex = c.chroma.color.replace('#', '0x');
       parts.push('format=yuva444p', `chromakey=color=${hex}:similarity=${fmt(Math.max(0.01, c.chroma.similarity))}:blend=${fmt(Math.max(0, c.chroma.smoothness))}`, 'format=rgba');
+      const spill = ffmpegDespill(c.chroma);
+      if (spill) parts.push(spill);
     }
     // 2) цвет
     const col = ffmpegColorFilter(effectiveColor(c.color));
@@ -253,6 +267,18 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       chains.push(`[${al}][${e}]blend=all_mode=multiply:shortest=1[${al2}]`);
       chains.push(`[${al2}][${r}]blend=all_mode=lighten:shortest=1[${al3}]`);
       chains.push(`[${a}][${al3}]alphamerge[${out}]`);
+      cur = out;
+    };
+
+    const restoreSourceAlpha = (w: number, h: number) => {
+      if (!sourceAlpha) return;
+      if (parts.length) flush();
+      const [rgb, copy, alpha, scaled, mixed, out] = Array.from({ length: 6 }, () => L('ka'));
+      chains.push(`[${cur}]split=2[${rgb}][${copy}]`);
+      chains.push(`[${copy}]alphaextract[${alpha}]`);
+      chains.push(`[${sourceAlpha}]scale=${w}:${h}:flags=lanczos,setsar=1[${scaled}]`);
+      chains.push(`[${alpha}][${scaled}]blend=all_mode=multiply[${mixed}]`);
+      chains.push(`[${rgb}][${mixed}]alphamerge[${out}]`);
       cur = out;
     };
 
@@ -429,8 +455,16 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
             cur = out;
             break;
           }
-          case 'pixelate': { const b = pixelBlock(w, a); parts.push(`pixelize=width=${b}:height=${b}:mode=avg`); break; }
-          case 'blur': { const sg = blurSigma(w, a); if (sg > 0.1) parts.push(`gblur=sigma=${fmt(sg)}`); break; }
+          case 'pixelate': {
+            const b = pixelBlock(w, a);
+            parts.push(`pixelize=width=${b}:height=${b}:mode=avg${e.params?.preserveAlpha ? ':planes=7' : ''}`);
+            break;
+          }
+          case 'blur': {
+            const sg = blurSigma(w, a);
+            if (sg > 0.1) parts.push(`gblur=sigma=${fmt(sg)}${e.params?.preserveAlpha ? ':planes=7' : ''}`);
+            break;
+          }
           case 'invert': { const ex = `'val+(255-2*val)*${fmt(a)}'`; parts.push(`lutrgb=r=${ex}:g=${ex}:b=${ex}`); break; }
           case 'rainbow': {
             const name = `colorchannelmixer@hue${labelN++}`;
@@ -495,6 +529,7 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       const sh = Math.max(1, Math.round(pl.h));
       parts.push(`scale=${sw}:${sh}:flags=lanczos`); // lanczos — чётче при увеличении и растяжении
       applyPaint(sw, sh);
+      restoreSourceAlpha(sw, sh);
       applyBlur(sw, sh);
       applyGrade();
       applyEffects(sw, sh);
@@ -554,6 +589,7 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
     const [x3, y3] = corner(PW, PH);
     parts.push(`scale=${wm}:${hm}:flags=lanczos`);
     applyPaint(wm, hm);
+    restoreSourceAlpha(wm, hm);
     applyBlur(wm, hm);
     applyGrade();
     applyEffects(wm, hm);

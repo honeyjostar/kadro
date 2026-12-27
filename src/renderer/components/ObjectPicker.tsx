@@ -3,11 +3,11 @@
 // кнопка — убрать лишнее, колёсико — часть или целиком. Дальше — что с ним сделать: подсветить, затемнить всё
 // вокруг, оставить цвет только ему, размыть фон, спрятать за него текст или вынести отдельным клипом.
 import { tx } from '../../shared/i18n';
-import { Droplets, Layers, Moon, Palette, Sparkles, Type, X } from 'lucide-react';
+import { Droplets, Grid2X2, Layers, Moon, Palette, Sparkles, Type, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeClipsAt, sourceTimeAt } from '../../shared/timeline';
 import { MASK_N, maskContour, smoothMask, type ObjPoint } from '../../shared/segment';
-import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT } from '../../shared/objectFx';
+import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, OBJ_HIDE_DEFAULT } from '../../shared/objectFx';
 import type { MediaClip, ObjectFx, Project } from '../../shared/types';
 import { cutObjectToLayer, objectBlocked, segFrameAt, segMaskAt, selectObject } from '../actions';
 import { getState, useStore } from '../store';
@@ -262,6 +262,7 @@ export function ObjectPicker({ dispW, dispH }: { dispW: number; dispH: number })
           <button className="btn" disabled={running} onClick={() => void act({ dim: DIM_DEFAULT })} data-testid="obj-dim" title={tx('Всё вокруг объекта темнее — как луч прожектора')}><Moon size={14} />{tx('Затемнить')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ mono: true })} data-testid="obj-mono" title={tx('Всё вокруг — чёрно-белое, цвет только у объекта')}><Palette size={14} />{tx('Цвет только ему')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ blur: OBJ_BLUR_DEFAULT })} data-testid="obj-blur" title={tx('Фон за объектом размыт')}><Droplets size={14} />{tx('Размыть фон')}</button>
+          <button className="btn" disabled={running} onClick={() => void act({ pixelate: OBJ_HIDE_DEFAULT, objectBlur: undefined })} data-testid="obj-hide" title={tx('Проверь весь ролик вручную, особенно края и переходы. Маска может пропустить детали или целые кадры.')}><Grid2X2 size={14} />{tx('Скрыть объект')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ front: true })} data-testid="obj-front" title={tx('Надписи — за объектом, субтитры — всё равно сверху')}><Type size={14} />{tx('Текст за ним')}</button>
           <button className="btn" disabled={running} onClick={() => void act('layer')} data-testid="obj-layer" title={tx('Объект — отдельным клипом на дорожке выше: двигать, увеличивать, добавлять эффекты')}><Layers size={14} />{tx('Отдельно')}</button>
           <button className="icon-btn" disabled={running} onClick={() => setPick(null)} title={tx('Снять выбор (Esc)')} data-testid="obj-clear"><X size={14} /></button>

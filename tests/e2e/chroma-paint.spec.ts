@@ -20,6 +20,11 @@ let gid = '';
 
 const chroma = async () => ((await project(win)).tracks.flatMap((t) => t.clips).find((c) => c.id === gid) as any).chroma;
 
+const brushPixel = (x: number, y: number) => win.getByTestId('chroma-paint-canvas').evaluate((el, [u, v]) => {
+  const c = el as HTMLCanvasElement;
+  return Array.from(c.getContext('2d')!.getImageData(Math.round(c.width * u), Math.round(c.height * v), 1, 1).data);
+}, [x, y]);
+
 /** Провести кистью по кадру в окне: точки — доли ширины и высоты кадра. */
 async function stroke(pts: [number, number][]): Promise<void> {
   const box = (await win.getByTestId('chroma-paint-canvas').boundingBox())!;
@@ -59,11 +64,16 @@ test('кисть: стёртое прозрачно, возвращённое в
   const dlg = win.getByTestId('chroma-paint-dialog');
   await expect(dlg).toBeVisible();
   await expect(dlg.locator('.cpaint-wait')).toHaveCount(0);
+  await dlg.locator('button[data-value=alpha]').click();
+  await expect.poll(() => brushPixel(0.41, 0.5)).toEqual([255, 255, 255, 255]);
+  await expect.poll(() => brushPixel(0.15, 0.15)).toEqual([0, 0, 0, 255]);
   // стереть левую часть красного квадрата
   await stroke([[0.37, 0.5], [0.45, 0.5]]);
+  await expect.poll(() => brushPixel(0.41, 0.5)).toEqual([0, 0, 0, 255]);
   // вернуть кусок зелёного фона слева сверху
   await dlg.locator('.seg button[data-value=restore]').click();
   await stroke([[0.1, 0.15], [0.2, 0.15]]);
+  await expect.poll(() => brushPixel(0.15, 0.15)).toEqual([255, 255, 255, 255]);
   // «Где кисть» показывает карту
   await dlg.locator('.seg button[data-value=map]').click();
   await win.getByTestId('chroma-paint-done').click();
@@ -83,6 +93,34 @@ test('кисть: стёртое прозрачно, возвращённое в
   // кисть — на весь клип: в другой момент то же самое
   await seekAndSettle(win, 2.5);
   expect(near(await previewPixel(win, 0.41, 0.5), BLUE, 40)).toBe(true);
+});
+
+test('проверка края меняет только подложку, «Готово» без штрихов не перезаписывает кисть', async () => {
+  const before = await chroma();
+  const history = () => win.evaluate(() => (window as any).__kadro.useStore.getState().past.length);
+  const length = await history();
+  await win.getByTestId('chroma-paint').click();
+  const dlg = win.getByTestId('chroma-paint-dialog');
+  await expect(dlg.locator('.cpaint-stage')).toHaveAttribute('data-bg', 'grid');
+  await expect(dlg.locator('.cpaint-wait')).toHaveCount(0);
+  for (const [bg, color] of [['white', 'rgb(255, 255, 255)'], ['black', 'rgb(0, 0, 0)'], ['magenta', 'rgb(255, 0, 255)']]) {
+    const swatch = dlg.getByTestId('chroma-paint-bg-' + bg);
+    await swatch.click();
+    await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+    await expect(dlg.locator('.cpaint-stage')).toHaveCSS('background-color', color);
+    await expect.poll(async () => (await brushPixel(0.41, 0.5))[3]).toBe(0);
+    await expect.poll(async () => near(await brushPixel(0.6, 0.5), [...RED, 255], 40)).toBe(true);
+  }
+  await dlg.locator('button[data-value=alpha]').click();
+  await expect.poll(() => brushPixel(0.41, 0.5)).toEqual([0, 0, 0, 255]);
+  await expect.poll(() => brushPixel(0.15, 0.15)).toEqual([255, 255, 255, 255]);
+  await dlg.locator('button[data-value=result]').click();
+  await expect(dlg.locator('.cpaint-stage')).toHaveAttribute('data-bg', 'magenta');
+  await expect.poll(async () => (await brushPixel(0.41, 0.5))[3]).toBe(0);
+  await dlg.getByTestId('chroma-paint-done').click();
+  await expect(dlg).toHaveCount(0);
+  expect(await chroma()).toEqual(before);
+  expect(await history()).toBe(length);
 });
 
 test('экспорт совпадает с плеером', async () => {

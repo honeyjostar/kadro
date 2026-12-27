@@ -24,7 +24,9 @@ import { logoBox, progressBox } from '../../shared/logo';
 import { expandPerson, neonPulse, projectBeats } from '../../shared/person';
 import { expandObject } from '../../shared/objectFx';
 import { expandSfx } from '../../shared/sfx';
-import { clipDuration, clipEnd, projectDuration, trackSilent } from '../../shared/timeline';
+import { clipDuration, clipEnd, trackSilent } from '../../shared/timeline';
+import { PreviewIndex, type PreviewItem } from '../../shared/previewIndex';
+import { sampleScreen } from '../../shared/screenSample';
 import { applyGlEffects, drawAnyTransition, glEffectsOf } from './glDraw';
 import type { BlendMode, Mask, MediaAsset, MediaClip, Project, Track } from '../../shared/types';
 
@@ -61,6 +63,8 @@ export class PreviewEngine {
   private master: GainNode | null = null;
   private muted = false;
   private project: Project | null = null;
+  private index!: PreviewIndex;
+  private nearby: PreviewItem[] = [];
   private raf = 0;
   private playing = false;
   private playRequest = 0;
@@ -117,10 +121,9 @@ export class PreviewEngine {
         setTimeout(fin, 500);
       }));
     }
-    const visible = this.visibleClips(this.t);
+    const visible = this.visibleClips(this.index.frame(this.t, EPS), true);
     const t0 = performance.now();
-    // карты кисти хромакея у видимых клипов — до кадра
-    for (const t of this.project.tracks) for (const c of t.clips) if (c.type === 'media' && c.chroma?.paint && visible.includes(c.id)) this.paintFor(c.chroma.paint.path);
+    // Перед экспортом ждём в том числе карту кисти видимого клипа.
     while ((visible.some((id) => this.framePending(id)) || this.paintsPending()) && performance.now() - t0 < timeout) {
       await new Promise((r) => setTimeout(r, 5));
       this.syncPlayback(this.t);
@@ -130,16 +133,13 @@ export class PreviewEngine {
     this.render(this.t);
   }
 
-  private visibleClips(t: number): string[] {
-    const p = this.project!;
+  private visibleClips(items: PreviewItem[], preload = false): string[] {
     const out: string[] = [];
-    for (const track of p.tracks) {
-      if (track.hidden || track.kind === 'audio' || track.kind === 'text') continue;
-      for (const c of track.clips) {
-        if (c.type !== 'media' || t < c.start - EPS || t >= clipEnd(c) - EPS) continue;
-        const a = p.assets.find((x) => x.id === c.assetId);
-        if (a && !a.missing && a.kind !== 'audio' && !a.adjust) out.push(c.id);
-      }
+    for (const { track, clip: c, asset: a } of items) {
+      if (c.type !== 'media' || track.kind === 'text' || !a || a.missing || a.kind === 'audio' || a.adjust) continue;
+      out.push(c.id);
+      if (preload && c.chroma?.paint) this.paintFor(c.chroma.paint.path);
+      if (preload && c.photo3d && a.kind === 'image') this.paintFor(c.photo3d.depth);
     }
     return out;
   }
@@ -182,6 +182,7 @@ export class PreviewEngine {
   setProject(p: Project): void {
     // человек отдельным слоем (портрет, неон, текст за человеком) — клип раскладывается на фон и вырезанного человека
     this.project = expandSfx(expandObject(expandPerson(p))); // и звуки на стыках — своей дорожкой
+    this.index = new PreviewIndex(this.project);
     this.beats = projectBeats(p);
     this.duckIv = null; // где говорят — пересчитается при первом звуке
     this.ensureLogo(p);
@@ -210,7 +211,7 @@ export class PreviewEngine {
     const request = ++this.playRequest;
     if (from !== undefined) this.seek(from);
     this.syncElements();
-    const dur = projectDuration(this.project);
+    const dur = this.index.duration;
     if (this.t >= dur - 0.02 && this.rate > 0) this.seek(0);
     this.ensureAudio();
     if (this.ac?.state === 'suspended') await this.ac.resume().catch(() => undefined);
@@ -435,26 +436,25 @@ export class PreviewEngine {
     if (!p) return want;
     const t = this.t;
     const ahead = this.playing ? PreviewEngine.AHEAD_PLAY : PreviewEngine.AHEAD_PAUSE;
-    for (const track of p.tracks) {
-      for (const c of track.clips) {
-        if (c.type !== 'media') continue;
-        if (c.start > t + ahead || clipEnd(c) < t - PreviewEngine.BEHIND) continue;
-        const a = p.assets.find((x) => x.id === c.assetId);
-        if (!a || a.adjust) continue; // корректирующему слою грузить нечего
-        if (a.kind === 'image') { want.set(`${c.id}:v`, { kind: 'image', path: a.previewPath || a.path, offset: 0 }); continue; }
-        if (a.kind === 'audio') {
-          if (this.offline || this.clock) continue;
-          const as = audioSource(c);
-          want.set(`${c.id}:a`, { kind: 'audio', path: as ? as.path : a.previewPath || a.path, offset: as ? as.offset : 0 });
-          continue;
-        }
-        const vs = videoSource(c);
-        want.set(`${c.id}:v`, { kind: 'video', path: vs ? vs.path : a.previewPath || a.path, offset: vs ? vs.offset : 0 });
-        if (this.offline || this.clock || c.person?.layer) continue; // вырезанный человек — без звука (звук у самого клипа)
+    const reverse = this.playing && this.rate < 0;
+    this.nearby = reverse ? this.index.range(t - ahead, t + PreviewEngine.BEHIND)
+      : this.index.range(t - PreviewEngine.BEHIND, t + ahead);
+    for (const { clip: c, asset: a } of this.nearby) {
+      if (c.type !== 'media') continue;
+      if (!a || a.adjust) continue; // корректирующему слою грузить нечего
+      if (a.kind === 'image') { want.set(`${c.id}:v`, { kind: 'image', path: a.previewPath || a.path, offset: 0 }); continue; }
+      if (a.kind === 'audio') {
+        if (this.offline || this.clock) continue;
         const as = audioSource(c);
-        if (as) want.set(`${c.id}:a`, { kind: 'audio', path: as.path, offset: as.offset });
-        else if (vs && a.hasAudio) want.set(`${c.id}:a`, { kind: 'audio', path: a.previewPath || a.path, offset: 0 });
+        want.set(`${c.id}:a`, { kind: 'audio', path: as ? as.path : a.previewPath || a.path, offset: as ? as.offset : 0 });
+        continue;
       }
+      const vs = videoSource(c);
+      want.set(`${c.id}:v`, { kind: 'video', path: vs ? vs.path : a.previewPath || a.path, offset: vs ? vs.offset : 0 });
+      if (this.offline || this.clock || c.person?.layer) continue; // вырезанный человек — без звука (звук у самого клипа)
+      const as = audioSource(c);
+      if (as) want.set(`${c.id}:a`, { kind: 'audio', path: as.path, offset: as.offset });
+      else if (vs && a.hasAudio) want.set(`${c.id}:a`, { kind: 'audio', path: a.previewPath || a.path, offset: 0 });
     }
     return want;
   }
@@ -467,6 +467,25 @@ export class PreviewEngine {
   private syncElements(): void {
     this.lastSync = performance.now();
     const want = this.wanted();
+    // У длинного монтажа не удерживаем полноразмерные холсты всех просмотренных клипов.
+    if (this.canvases.size || this.paints.size) {
+      const keep = new Set(this.nearby.map(item => item.clip.id));
+      for (const [key, canvas] of this.canvases) {
+        const id = key.slice(0, key.lastIndexOf(':'));
+        if (key === 'p3:depth' || keep.has(id)) continue;
+        canvas.width = canvas.height = 0;
+        this.canvases.delete(key);
+        this.maskKeys.delete(id);
+      }
+      if (this.paints.size) {
+        const paths = new Set<string>();
+        for (const { clip } of this.nearby) if (clip.type === 'media') {
+          if (clip.chroma?.paint) paths.add(clip.chroma.paint.path);
+          if (clip.photo3d) paths.add(clip.photo3d.depth);
+        }
+        for (const path of this.paints.keys()) if (!paths.has(path)) this.paints.delete(path);
+      }
+    }
     for (const [key, e] of this.media) {
       const w = want.get(key);
       if (!w) {
@@ -546,7 +565,7 @@ export class PreviewEngine {
       if (this.adapt && this.lastFrameAt && this.adapt.feed(now - this.lastFrameAt, now)) this.applySize();
       this.lastFrameAt = now;
       if (!this.clock) {
-        const dur = projectDuration(p);
+        const dur = this.index.duration;
         this.t = this.tStart + (this.rate * (now - this.wallStart)) / 1000;
         const ended = (this.rate < 0 && this.t <= 0) || this.t >= dur;
         if (ended) {
@@ -576,7 +595,7 @@ export class PreviewEngine {
   duckAt(c: MediaClip, track: Track, t: number): number {
     const d = duckNow();
     if (!d.on || !this.project) return 1;
-    if (!isMusic(track, c, this.project.assets.find((a) => a.id === c.assetId))) return 1;
+    if (!isMusic(track, c, this.index.assets.get(c.assetId))) return 1;
     this.duckIv ??= speechIntervals(this.project);
     return duckGain(this.duckIv, t, d.level);
   }
@@ -594,58 +613,54 @@ export class PreviewEngine {
   }
 
   private syncPlayback(t: number): void {
-    const p = this.project!;
     const forward = this.playing && this.rate > 0;
-    for (const track of p.tracks) {
-      track.clips.forEach((c, i) => {
-        if (c.type !== 'media') return;
-        const prev = track.kind === 'main' && i > 0 ? track.clips[i - 1] : undefined;
-        const prevTr = prev && prev.type === 'media' ? prev.transitionOut?.duration ?? 0 : 0;
-        const ve = this.media.get(`${c.id}:v`);
-        const ae = this.media.get(`${c.id}:a`);
-        const asset = p.assets.find((x) => x.id === c.assetId);
-        const loopDur = asset?.loop && asset.duration > 0 ? asset.duration : 0; // GIF: время по кругу
-        const wrap = (s: number) => (loopDur ? ((s % loopDur) + loopDur) % loopDur : s);
-        for (const e of [ve, ae]) {
-          if (!e || e.kind === 'image') continue;
-          const m = e.el as HTMLMediaElement;
-          const start = c.start;
-          const end = clipEnd(c);
-          const active = t >= start - EPS && t < end - EPS;
-          const desired = wrap(c.in + (t - start) * c.speed - e.offset);
-          if (loopDur && !m.loop) m.loop = true;
-          const separateAudio = e === ve && !!ae;
-          if (e.gain && this.ac) e.gain.gain.setTargetAtTime(this.gainFor(c, track, prevTr, t, separateAudio), this.ac.currentTime, 0.01);
-          if (forward && active) {
-            const rate = c.speed * this.rate;
-            if (Math.abs(m.playbackRate - rate) > 0.001 && m.paused) m.playbackRate = rate;
-            if (m.paused) {
-              if (Math.abs(m.currentTime - desired) > 0.04) m.currentTime = Math.max(0, desired);
-              m.playbackRate = rate;
-              void m.play().catch(() => undefined);
-            } else {
-              let drift = m.currentTime - desired;
-              if (loopDur) drift -= Math.round(drift / loopDur) * loopDur; // переход через конец круга — не рассинхрон
-              if (Math.abs(drift) > 0.2) {
-                m.currentTime = Math.max(0, desired);
-              } else {
-                // мягкая подстройка скорости вместо рывков
-                const k = Math.max(-0.08, Math.min(0.08, drift * 0.6));
-                m.playbackRate = rate * (1 - k);
-              }
-            }
-          } else if (forward && t < start && start - t < 1.5 * this.rate) {
-            if (!m.paused) m.pause();
-            const pre = wrap(c.in - e.offset);
-            if (Math.abs(m.currentTime - pre) > 0.04) m.currentTime = Math.max(0, pre);
+    for (const { track, clip: c, index: i, asset } of this.nearby) {
+      if (c.type !== 'media') continue;
+      const prev = track.kind === 'main' && i > 0 ? track.clips[i - 1] : undefined;
+      const prevTr = prev && prev.type === 'media' ? prev.transitionOut?.duration ?? 0 : 0;
+      const ve = this.media.get(`${c.id}:v`);
+      const ae = this.media.get(`${c.id}:a`);
+      const loopDur = asset?.loop && asset.duration > 0 ? asset.duration : 0; // GIF: время по кругу
+      const wrap = (s: number) => (loopDur ? ((s % loopDur) + loopDur) % loopDur : s);
+      for (const e of [ve, ae]) {
+        if (!e || e.kind === 'image') continue;
+        const m = e.el as HTMLMediaElement;
+        const start = c.start;
+        const end = clipEnd(c);
+        const active = t >= start - EPS && t < end - EPS;
+        const desired = wrap(c.in + (t - start) * c.speed - e.offset);
+        if (loopDur && !m.loop) m.loop = true;
+        const separateAudio = e === ve && !!ae;
+        if (e.gain && this.ac) e.gain.gain.setTargetAtTime(this.gainFor(c, track, prevTr, t, separateAudio), this.ac.currentTime, 0.01);
+        if (forward && active) {
+          const rate = c.speed * this.rate;
+          if (Math.abs(m.playbackRate - rate) > 0.001 && m.paused) m.playbackRate = rate;
+          if (m.paused) {
+            if (Math.abs(m.currentTime - desired) > 0.04) m.currentTime = Math.max(0, desired);
+            m.playbackRate = rate;
+            void m.play().catch(() => undefined);
           } else {
-            if (!m.paused) m.pause();
-            // назад (J): кадр за кадром перемоткой; пока прошлая перемотка не закончилась — новую не начинаем
-            const back = this.playing && this.rate < 0;
-            if ((!this.playing || back) && active && e === ve && !(back && m.seeking) && Math.abs(m.currentTime - desired) > 1 / 90) m.currentTime = Math.max(0, desired);
+            let drift = m.currentTime - desired;
+            if (loopDur) drift -= Math.round(drift / loopDur) * loopDur; // переход через конец круга — не рассинхрон
+            if (Math.abs(drift) > 0.2) {
+              m.currentTime = Math.max(0, desired);
+            } else {
+              // мягкая подстройка скорости вместо рывков
+              const k = Math.max(-0.08, Math.min(0.08, drift * 0.6));
+              m.playbackRate = rate * (1 - k);
+            }
           }
+        } else if (forward && t < start && start - t < 1.5 * this.rate) {
+          if (!m.paused) m.pause();
+          const pre = wrap(c.in - e.offset);
+          if (Math.abs(m.currentTime - pre) > 0.04) m.currentTime = Math.max(0, pre);
+        } else {
+          if (!m.paused) m.pause();
+          // назад (J): кадр за кадром перемоткой; пока прошлая перемотка не закончилась — новую не начинаем
+          const back = this.playing && this.rate < 0;
+          if ((!this.playing || back) && active && e === ve && !(back && m.seeking) && Math.abs(m.currentTime - desired) > 1 / 90) m.currentTime = Math.max(0, desired);
         }
-      });
+      }
     }
   }
 
@@ -660,6 +675,22 @@ export class PreviewEngine {
     const v = e.el as HTMLVideoElement;
     if (v.readyState < 2 || !v.videoWidth) return null;
     return { el: v, w: v.videoWidth, h: v.videoHeight };
+  }
+
+  /** Только по нажатию. Берём исходник до хромакея, эффектов и наложений. */
+  sampleScreenColor(clipId: string) {
+    if (!this.project || !this.index.frame(this.t, EPS).some(x => x.clip.id === clipId)) return null;
+    const src = this.source(clipId);
+    if (!src || (src.el instanceof HTMLVideoElement && src.el.seeking)) return null;
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 36;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    try {
+      ctx.drawImage(src.el, 0, 0, cv.width, cv.height);
+      return sampleScreen(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+    } catch { return null; }
   }
 
   private drawLayer(c2d: CanvasRenderingContext2D, c: MediaClip, asset: MediaAsset, isMain: boolean, t: number): void {
@@ -974,7 +1005,8 @@ export class PreviewEngine {
     if (!W || !H) return true;
     // В быстрой нарезке следующий клип может начаться до готовности предыдущего.
     // Таймаут старого декодера не должен заставлять рисовать ещё пустой новый.
-    const waiting = this.drewOnce ? this.visibleClips(t).find((id) => this.framePending(id)) : undefined;
+    const visible = this.index.frame(t, EPS);
+    const waiting = this.drewOnce ? this.visibleClips(visible).find((id) => this.framePending(id)) : undefined;
     if (waiting) {
       const now = performance.now();
       if (waiting !== this.waitingFor) { this.waitingFor = waiting; this.holdSince = now; }
@@ -984,55 +1016,41 @@ export class PreviewEngine {
     ctx.save();
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    const assetOf = (c: MediaClip) => p.assets.find((a) => a.id === c.assetId);
-    const main = p.tracks.find((tr) => tr.kind === 'main');
-    if (main && !main.hidden) {
-      const act: number[] = [];
-      main.clips.forEach((c, i) => { if (t >= c.start - EPS && t < clipEnd(c) - EPS) act.push(i); });
-      if (act.length >= 2) {
-        const A = main.clips[act[0]] as MediaClip;
-        const B = main.clips[act[1]] as MediaClip;
-        const tr = A.transitionOut;
-        const aA = assetOf(A);
-        const aB = assetOf(B);
-        const ca = this.layerA.getContext('2d')!;
-        const cb = this.layerB.getContext('2d')!;
-        if (aA) this.drawLayer(ca, A, aA, true, t);
-        if (aB) this.drawLayer(cb, B, aB, true, t);
-        if (tr) drawAnyTransition(ctx, tr.type, (t - B.start) / tr.duration, this.layerA, this.layerB, W, H, this.scratch, tr.params);
-        else ctx.drawImage(this.layerB, 0, 0);
-      } else if (act.length === 1) {
-        const c = main.clips[act[0]] as MediaClip;
-        const a = assetOf(c);
-        if (a?.adjust) this.drawAdjust(ctx, c, t);
-        else if (a) this.drawLayer(ctx, c, a, true, t);
-      }
+    const act = visible.filter(x => x.track.kind === 'main');
+    if (act.length >= 2) {
+      const A = act[0].clip as MediaClip;
+      const B = act[1].clip as MediaClip;
+      const tr = A.transitionOut;
+      const aA = act[0].asset;
+      const aB = act[1].asset;
+      const ca = this.layerA.getContext('2d')!;
+      const cb = this.layerB.getContext('2d')!;
+      if (aA) this.drawLayer(ca, A, aA, true, t);
+      if (aB) this.drawLayer(cb, B, aB, true, t);
+      if (tr) drawAnyTransition(ctx, tr.type, (t - B.start) / tr.duration, this.layerA, this.layerB, W, H, this.scratch, tr.params);
+      else ctx.drawImage(this.layerB, 0, 0);
+    } else if (act.length === 1) {
+      const c = act[0].clip as MediaClip;
+      const a = act[0].asset;
+      if (a?.adjust) this.drawAdjust(ctx, c, t);
+      else if (a) this.drawLayer(ctx, c, a, true, t);
     }
-    for (const track of p.tracks) {
-      if (track.hidden || track.kind === 'main' || track.kind === 'audio') continue;
-      for (const c of track.clips) {
-        if (t < c.start - EPS || t >= clipEnd(c) - EPS) continue;
-        if (c.type === 'text') drawText(ctx, c, W, H, t - c.start);
-        else {
-          const a = assetOf(c);
-          if (a?.adjust) this.drawAdjust(ctx, c, t);
-          else if (a && a.kind !== 'audio') this.drawLayer(ctx, c, a, false, t);
-        }
-      }
+    for (const { track, clip: c, asset: a } of visible) {
+      if (track.kind === 'main') continue;
+      if (c.type === 'text') drawText(ctx, c, W, H, t - c.start);
+      else if (a?.adjust) this.drawAdjust(ctx, c, t);
+      else if (a && a.kind !== 'audio') this.drawLayer(ctx, c, a, false, t);
     }
-    // частицы (снег, конфетти…) — поверх всего, как отдельный слой в экспорте
-    for (const track of p.tracks) {
-      if (track.hidden || track.kind === 'audio' || track.kind === 'text') continue;
-      for (const c of track.clips) {
-        if (c.type !== 'media' || t < c.start - EPS || t >= clipEnd(c) - EPS) continue;
-        const pe = particleEffects(c.effects);
-        if (pe.length) drawParticles(ctx, pe, t - c.start, W, H);
-      }
+    // Частицы рисуются поверх всех слоёв.
+    for (const { track, clip: c } of visible) {
+      if (track.kind === 'text' || c.type !== 'media') continue;
+      const pe = particleEffects(c.effects);
+      if (pe.length) drawParticles(ctx, pe, t - c.start, W, H);
     }
     // полоска прогресса
     const bar = p.settings.progress;
     if (bar) {
-      const b = progressBox(W, H, bar, t, projectDuration(p));
+      const b = progressBox(W, H, bar, t, this.index.duration);
       ctx.fillStyle = bar.color;
       ctx.fillRect(b.x, b.y, b.w, b.h);
     }

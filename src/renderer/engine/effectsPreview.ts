@@ -280,7 +280,10 @@ export function applyPixelEffects(layer: HTMLCanvasElement, c: MediaClip, local:
         sc.imageSmoothingQuality = 'high';
         sc.clearRect(0, 0, sw, sh);
         sc.drawImage(layer, 0, 0, w, h, 0, 0, w / b, h / b);
-        lc.globalCompositeOperation = 'copy';
+        // На вырезанном объекте окрашиваем только исходный силуэт, без квадратов за его краями.
+        lc.globalCompositeOperation = e.params?.preserveAlpha ? 'source-atop' : 'copy';
+        // Полупрозрачные пиксели мозаики не должны подмешивать исходные детали.
+        if (e.params?.preserveAlpha) { lc.fillStyle = '#777'; lc.fillRect(0, 0, w, h); }
         lc.imageSmoothingEnabled = false;
         lc.drawImage(s, 0, 0, w / b, h / b, 0, 0, w, h);
         lc.imageSmoothingEnabled = true;
@@ -291,7 +294,8 @@ export function applyPixelEffects(layer: HTMLCanvasElement, c: MediaClip, local:
         if (sg < 0.1) break;
         // края продлеваем, как FFmpeg (иначе в превью края темнеют)
         const bl = blurInto(layer, sg, 'blur');
-        lc.globalCompositeOperation = 'copy';
+        lc.globalCompositeOperation = e.params?.preserveAlpha ? 'source-atop' : 'copy';
+        if (e.params?.preserveAlpha) { lc.fillStyle = '#777'; lc.fillRect(0, 0, w, h); }
         lc.drawImage(bl, 0, 0);
         break;
       }

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data: blob:; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Kadro · Примерка переходов</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--hi:#ff4a86;--muted:#a8a6b8;--edge:#303039;--panel:#1b1a21;--btn:#292731;--text:#faf9ff}
+body{margin:0;color:var(--text);background:#101015;font:14px/1.45 'Segoe UI Variable','Segoe UI',system-ui,sans-serif}
+main,header{width:calc(100% - 68px);max-width:1180px;margin:auto}
+button,input,select{font:inherit;color:inherit;accent-color:var(--hi)}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:var(--btn);border:1px solid transparent;border-radius:9px;padding:8px 12px;font-weight:550;transition:background .15s,color .15s,border .15s}
+button:hover,select:hover{background:#393741}
+button:active{transform:translateY(1px)}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff85ae;outline-offset:3px}
+svg{display:block;flex-shrink:0}
+header,.row,.intro,.tool,.heading,.sources,.thumbnails,.attributes,.aspects{display:flex;align-items:center}
+header{height:78px;justify-content:space-between}
+.row{gap:10px}
+.brand{font-size:23px;font-weight:800;letter-spacing:-.9px;display:inline-flex;align-items:center;gap:9px}
+.brand svg{height:33px;width:33px}
+.brand rect:first-of-type{fill:#ff367b}
+header .caption{color:var(--muted);padding-left:19px;border-left:1px solid #3a3845;margin-left:10px;font-size:15px}
+.soft{background:none;color:#cac9d6;padding:7px 8px;font-size:13px;font-weight:500;gap:7px}
+.soft:hover{background:#ffffff0b;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;padding-bottom:24px}
+.left{min-width:0}
+.intro,.heading,.attributes{justify-content:space-between;gap:8px}
+.intro{height:38px;margin-bottom:14px}
+.aspects{background:#201f27;border-radius:9px;padding:3px;gap:2px}
+.aspects button{font:600 12px 'Segoe UI',sans-serif;color:#b3b0c1;min-width:48px;padding:5px 10px;border-radius:6px;background:none}
+.aspects button[aria-pressed=true]{color:white;background:#3e3b48}
+.aspects button:hover{color:white}
+#compare{background:transparent;border:1px solid var(--edge);font-size:13px;min-height:34px;padding:5px 9px 5px 11px}
+#compare:hover{border-color:#686471}
+#compare[aria-pressed=true]{color:#ff92b5;border-color:#ac4366;background:#361a2a}
+kbd{font:500 11px/1 'Segoe UI',sans-serif;border:1px solid #ffffff29;background:#ffffff0c;min-width:19px;height:20px;display:inline-grid;place-items:center;border-radius:5px;color:#dedce7;padding:0 4px}
+.stage{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:16/9;max-height:54vh;min-height:240px;background:#07070a;position:relative;overflow:hidden;border-radius:14px 14px 0 0;cursor:pointer;user-select:none;container-type:size}
+#display{display:block;aspect-ratio:var(--ar,1.777);width:min(100cqw,calc(100cqh * var(--ar,1.777)));height:auto}
+#busy{position:absolute;background:#111119d6;color:#e3e1ee;padding:10px 14px;border-radius:8px;max-width:80%;text-align:center}
+.tool{gap:13px;background:var(--panel);border:1px solid #26252c;border-top:none;padding:12px 15px;border-radius:0 0 14px 14px}
+#play{width:33px;height:33px;border-radius:50%;background:#fbfaff;color:#100f18;padding:0;flex-shrink:0}
+#play svg{fill:currentColor;width:15px}
+#play:hover{background:#ffbed6}
+#rate{min-width:50px;padding:5px 7px;font-size:12px}
+.time{font-size:12px;color:#d1cedb;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;display:block;margin:0;height:20px;cursor:pointer;border:none;background:transparent;width:100%;min-width:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--hi) var(--fill),#44404c var(--fill));border-radius:8px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:white;border-radius:10px;margin-top:-4.5px;box-shadow:0 2px 6px #0006}
+input[type=range]::-moz-range-progress{background:var(--hi)}
+input[type=range]::-moz-range-track{background:#44404c}
+.track{flex:1;position:relative;min-width:0;display:flex;align-items:center;height:28px}
+.track:before{content:'';position:absolute;inset:2px var(--gap,34%);border-radius:4px;background:#ff448626;box-shadow:inset 0 0 0 1px #ff5b9229}
+.track:after{content:'';position:absolute;top:2px;bottom:2px;left:50%;width:1px;background:#ff82ad99;pointer-events:none}
+#scrub{height:100%;position:relative;z-index:1}
+#scrub::-webkit-slider-runnable-track{height:3px}
+#scrub::-webkit-slider-thumb{margin-top:-5px}
+#loop{color:#ff83ac;padding:7px}
+#loop[aria-pressed=false]{color:#9894a4}
+.thumbnails{gap:12px;margin-top:16px}
+.tile{flex:1;min-width:0;display:flex;flex-direction:column;gap:0;align-items:stretch;background:var(--panel);overflow:hidden;border-radius:12px;padding:0;border:1px solid var(--edge);text-align:left}
+.tile:hover{border-color:#716c7e}
+.tile[aria-pressed=true]{border-color:var(--hi);background:#351e2c;box-shadow:0 0 0 1px var(--hi)}
+.tile .snapshot{position:relative;display:grid;place-items:center;overflow:hidden;background:#100e16}
+.tile canvas{width:100%;height:clamp(72px,11vh,116px);display:block;object-fit:cover}
+.tile kbd{position:absolute;top:8px;left:8px;background:#11111acf;color:white}
+.tile .check{position:absolute;right:9px;top:9px;background:var(--hi);border-radius:50%;display:none;padding:3px}
+.tile .check svg{width:13px;height:13px;stroke-width:3}
+.tile[aria-pressed=true] .check{display:block}
+.tile strong{padding:10px 13px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+aside{border-radius:16px;border:1px solid #2c2a35;background:var(--panel);align-self:start;min-width:0}
+section{padding:19px 21px}
+section+section{border-top:1px solid var(--edge)}
+.heading h2,h1{margin:0;line-height:1.26;letter-spacing:-.4px}
+h1{font-size:21px}
+.heading h2{font-size:16px}
+.sources{position:relative;flex-direction:column;gap:8px;margin:12px 0 0}
+.file{width:100%;padding:7px 10px 7px 7px;background:#25242d;text-align:left;justify-content:flex-start;gap:11px}
+.file canvas{width:58px;aspect-ratio:1.58;border-radius:6px;display:block;background:#12101a}
+.file span{flex:1;overflow:hidden}
+.file b,.file small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.file small{font-size:11px;color:var(--muted);font-weight:450}
+.file b{font-weight:550;font-size:13px}
+.file svg{margin-left:auto;color:#c4c0d0}
+.file.hot{border-color:var(--hi)}
+#swap{padding:5px;position:absolute;left:23px;top:50%;transform:translateY(-50%);background:#383642;border:2px solid var(--panel);border-radius:50%}
+#swap svg{width:14px;height:14px}
+#swap:hover{background:var(--hi)}
+#examples{font-size:12px;color:#d6d3e2;padding:4px 0 4px 7px}
+#examples svg{width:14px}
+p{margin:0;color:var(--muted);font-size:13px}
+#desc{margin:6px 0 16px;min-height:38px;line-height:1.48}
+.param{display:block;margin-top:12px;font-size:13px;color:#e2dfea}
+.param .attributes{margin-bottom:3px}
+output{font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:#f8edf7}
+#params{border-top:1px solid var(--edge);margin-top:14px;padding-top:4px}
+.colors{display:flex;gap:10px;align-items:center;padding-top:4px}
+.colors button,.colors input{height:23px;width:23px;cursor:pointer;border-radius:50%;padding:0;border:1px solid #ffffff33}
+.colors button[aria-pressed=true]{outline:1.5px solid white;outline-offset:2px}
+.colors input[type=color]{height:26px;width:40px;border-radius:6px;margin-left:auto;padding:0 3px}
+#save,.primary{width:100%;min-height:43px;background:#ef306e;font-size:14px;letter-spacing:.1px;font-weight:650;margin-top:20px}
+#save:hover,.primary:hover{background:#ff4a86}
+#helptext{margin-top:10px;font-size:12px;line-height:1.5}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);border-radius:10px;background:#f9f8ff;color:#141318;padding:14px 18px;font-size:14px;box-shadow:0 4px 22px #0008;z-index:5;max-width:92vw;width:max-content}
+dialog{background:var(--panel);border:1px solid #3b3945;color:var(--text);max-width:460px;width:91vw;border-radius:18px;padding:24px}
+dialog::backdrop{background:#08080dbb;backdrop-filter:blur(4px)}
+li{margin:13px 0;color:#e2deed}
+ol{padding-left:20px;margin-block:16px 21px}
+li::marker{font-weight:bold;color:#ff85ac}
+@media(min-width:1050px) and (max-height:800px){header{height:60px}.stage{max-height:49vh}.tile canvas{height:10vh}section{padding-block:14px}#params,.param{margin-top:9px}#save{margin-top:12px}}
+@media(max-width:1000px){main{gap:16px;grid-template-columns:minmax(0,1fr) 296px}main,header{width:calc(100% - 36px)}section{padding:15px}.tile strong{font-size:12px;padding:9px}.thumbnails{gap:8px}.tool{gap:8px;padding:10px}.stage{min-height:0}}
+@media(max-width:790px){main{grid-template-columns:1fr}header{height:62px}header .caption{font-size:13px;padding-left:9px;margin-left:2px}.brand{font-size:20px}.brand svg{width:28px}#how span{display:none}.stage{max-height:50vh}.tile canvas{height:clamp(55px,13vw,105px)}aside{display:grid;grid-template-columns:1fr 1.15fr}aside section+section{border-top:none;border-left:1px solid var(--edge)}section{min-width:0}}
+@media(max-width:570px){main,header{width:calc(100% - 24px)}aside{display:block}aside section+section{border-top:1px solid var(--edge);border-left:none}.aspects button{padding:5px 6px;min-width:37px}.tile strong{font-size:11px;padding:8px 4px;text-align:center;white-space:normal;display:grid;place-items:center;min-height:48px}.thumbnails{gap:6px;margin-top:9px}.time.end,.intro kbd{display:none}.tool{gap:6px}#rate{min-width:40px}#loop{padding:3px}#compare{font-size:12px}.intro{margin-bottom:8px}.tile .check,.tile kbd{top:5px}.param{margin-top:18px}.param .attributes{margin-bottom:7px}}
+</style></head>
+<body>
+<header>
+<div class="row"><span class="brand">@@LOGO Kadro</span><span class="caption">Примерка переходов</span></div>
+<button class="soft" id="how" aria-label="Как установить">@@ICON:CircleHelp <span>Как установить</span></button>
+</header>
+<main>
+<div class="left">
+<div class="intro">
+<div class="aspects" aria-label="Формат кадра"><button>16:9</button><button>9:16</button><button>1:1</button></div>
+<button id="compare" aria-pressed="false" title="Обычная склейка или выбранный переход">@@ICON:SplitSquareHorizontal Без эффекта <kbd>0</kbd></button>
+</div>
+<div class="stage" id="stage"><canvas id="display" aria-label="Просмотр стыка двух клипов"></canvas><div id="busy">Готовлю видео…</div></div>
+<div class="tool">
+<button id="play" aria-label="Просмотр" disabled>@@ICON:Play</button>
+<span id="clock" class="time">0,00</span><div class="track"><input id="scrub" aria-label="Позиция в ролике" type="range" min="0" max="3" step="0.001" value="1.5"></div><span class="time end">3,00 с</span>
+<button id="loop" class="soft" aria-pressed="true" title="Повторять" aria-label="Повторять">@@ICON:Repeat2</button>
+<button id="rate" title="Скорость просмотра">1×</button></div>
+<div class="thumbnails" id="tiles"></div>
+</div>
+<aside>
+<section>
+<div class="heading"><h2>Два клипа</h2><button class="soft" id="examples" title="Загрузить следующую пару из примеров">@@ICON:RefreshCw Другая пара</button></div>
+<div class="sources">
+<button class="file" id="clipA" title="Заменить первый клип"><canvas width="174" height="110"></canvas><span><small>Конец первого</small><b>Клип A</b></span>@@ICON:FolderOpen</button>
+<button class="file" id="clipB" title="Заменить второй клип"><canvas width="174" height="110"></canvas><span><small>Начало второго</small><b>Клип B</b></span>@@ICON:FolderOpen</button>
+<button id="swap" aria-label="Поменять клипы местами" title="Поменять местами">@@ICON:ArrowDownUp</button>
+</div>
+<input type="file" hidden id="source" accept="image/*,video/*">
+</section>
+<section>
+<div class="heading"><h1 id="name">Переход</h1><button class="soft" id="reset" title="Сбросить настройки перехода" aria-label="Сбросить настройки перехода">@@ICON:RotateCcw</button></div>
+<p id="desc"></p>
+<label class="param"><span class="attributes">Длительность <output id="seconds"></output></span><input id="duration" type="range" min="0.2" max="1.6" step="0.05" value="0.9"></label>
+<div id="params"></div>
+<button id="save">@@ICON:Download Сохранить переход .glsl</button>
+<p id="helptext">Перетащи файл в Kadro. Длительность задай на стыке в редакторе.</p>
+</section>
+</aside>
+</main>
+<div id="toast" hidden role="status"></div>
+<dialog id="guide">
+<div class="heading"><h1>Как попробовать в Kadro</h1><button class="soft" id="close" aria-label="Закрыть">@@ICON:X</button></div>
+<ol>
+<li>Выбери два клипа или фото. Можно нажать на имя файла или перетащить его на карточку. Всё работает локально, без звука.</li>
+<li>Сравни три перехода клавишами <b>1–3</b>. <b>0</b> показывает обычную склейку. Пробел запускает или останавливает просмотр.</li>
+<li>Настрой эффект и нажми <b>«Сохранить переход .glsl»</b>. В файле сохранится оформление, исходные клипы останутся на компьютере.</li>
+<li>Перетащи файл .glsl в Kadro. Выбери стык на основной дорожке и открой <b>«Переходы → Плагины»</b>. Выбери переход и поставь ту же длительность.</li>
+</ol>
+<p>Здесь показаны последние секунды первого клипа и начало второго с заполнением кадра по центру. Формат и скорость относятся только к просмотру.</p>
+<button class="primary" id="ok">Понятно</button>
+</dialog><script id="kit" type="application/json">@@DATA</script><script>@@SCRIPT</script></body></html>

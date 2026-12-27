@@ -1,0 +1,20 @@
+.cpaint-tools > .field, .cpaint-tools .hint { margin: 0; }
+.cpaint-check { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.cpaint-check .hint { min-height: 2.9em; }
+.cpaint-swatches { display: flex; align-items: center; gap: 8px; }
+.cpaint-swatches b { margin-right: auto; font-size: 12px; color: var(--strong); }
+.cpaint-swatches button {
+  display: grid; place-items: center; padding: 0; width: 25px; height: 25px; border-radius: 6px;
+  border: 1px solid #8888; color: white; cursor: pointer;
+}
+.cpaint-swatches button:hover { border-color: var(--strong); }
+.cpaint-swatches button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cpaint-swatches button:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.cpaint-swatches [data-bg=grid] { background: repeating-conic-gradient(#76737e 0 25%, #36343d 0 50%) 0 0 / 10px 10px; }
+.cpaint-modal [data-bg=white] { background: #fff; color: #14121a; }
+.cpaint-modal [data-bg=black] { background: #000; }
+.cpaint-modal [data-bg=magenta] { background: #ff00ff; color: #14121a; }
+@media (max-height: 680px) {
+  .cpaint-modal .cpaint-tools { gap: 6px; }
+  .cpaint-modal .cpaint-check { padding-top: 6px; gap: 6px; }
+}

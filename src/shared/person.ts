@@ -25,12 +25,12 @@ const isCaptionTrack = (t: Track) => t.kind === 'text' && t.clips.length > 0 && 
  * но под субтитрами. Без таких клипов возвращает тот же проект.
  */
 export function expandPerson(p: Project): Project {
-  if (!p.tracks.some((t) => t.clips.some((c) => c.type === 'media' && personActive(c)))) return p;
+  if (!p.tracks.some((t) => !t.hidden && t.clips.some((c) => c.type === 'media' && personActive(c)))) return p;
   const d: Project = structuredClone(p);
   const above = new Map<number, Track[]>(); // индекс дорожки → дорожки с людьми сразу над ней
   const front: Track[] = [];
   d.tracks.forEach((t, ti) => {
-    if (t.kind === 'audio' || t.kind === 'text') return;
+    if (t.hidden || t.kind === 'audio' || t.kind === 'text') return;
     for (const c of t.clips) {
       if (c.type !== 'media' || !personActive(c)) continue;
       const f = c.person!;

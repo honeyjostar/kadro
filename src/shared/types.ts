@@ -123,6 +123,7 @@ export interface ChromaKey {
   color: string;      // #rrggbb
   similarity: number; // 0.01..0.5
   smoothness: number; // 0..0.3 (мягкость края)
+  spill?: number; // 0..1, подавление зелёной или синей каймы. По умолчанию выключено.
   paint?: ChromaPaint; // дочистка кистью: ластик и «вернуть»
 }
 /**
@@ -162,6 +163,13 @@ export interface PersonFx {
  * как человек у PersonFx, только вырезает его нейросеть выделения по клику, а не удаление фона.
  */
 export interface ObjectFx {
+  /** Коррекция только вырезанного объекта. Нейтральное значение обоих множителей — 1. */
+  brightness?: number;
+  saturation?: number;
+  /** Мозаика внутри выделения, 0..1. */
+  pixelate?: number;
+  /** Размытие внутри выделения, 0..1. */
+  objectBlur?: number;
   /** подсветка: светящийся контур вокруг объекта; pulse — вспыхивает под бит */
   glow?: { color: string; width: number; pulse: boolean };
   /** всё вокруг объекта темнее, 0…1 */

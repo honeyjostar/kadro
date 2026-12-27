@@ -1,6 +1,7 @@
 // Собственные переходы Kadro (шейдеры GLSL в формате gl-transitions). Идут в тот же каталог, что и 123 перехода
 // gl-transitions: плеер и экспорт рисуют их одинаково. Названия — в GL_RU (glsl.ts).
 import type { GlTransitionJson } from './glsl';
+import { KADRO_KIT } from './transitionKit';
 
 /** «Огонь»: кадр прогорает снизу вверх — обугленная кромка, раскалённый край, языки пламени, искры, дрожание от жара. */
 const FIRE = `// Author: Kadro
@@ -153,4 +154,5 @@ export const KADRO_TRANSITIONS: GlTransitionJson[] = [
     paramsTypes: { columns: 'float', spread: 'float' },
     glsl: BLOCKS,
   },
+  ...KADRO_KIT,
 ];

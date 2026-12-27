@@ -15,7 +15,8 @@ import { gradePixel } from '../../shared/grade';
 import { DEFAULT_COLOR, FONT_CATS, FONTS, HIGHLIGHTS, type FontCat, TEXT_ANIMS, TEXT_PRESETS, TRANSITION_CATS, TRANSITIONS, type TransitionCat, VOICE_FX } from '../../shared/defaults';
 import { GL_TRANSITION_CATS } from '../../shared/gl/glsl';
 import { applyGlEffects, drawAnyTransition } from '../engine/glDraw';
-import { glEffects, glTransitions, useGlCatalog } from '../glRegistry';
+import { glDef, glEffects, glTransitions, useGlCatalog } from '../glRegistry';
+import { TransitionParams } from './TransitionParams';
 import { retimeWords } from '../../shared/captions';
 import { applyBlogStyle, BLOG_STYLES, CAP_GROUPS, captionLook, restyleCaptions, type BlogStyle } from '../../shared/blogCaptions';
 import { togglePreview, usePreview } from '../audioPreview';
@@ -26,18 +27,18 @@ import { CLONE_OFFSET, CLONE_OFFSETS } from '../../shared/clone';
 import { MEMES, type MemeId } from '../../shared/memes';
 import { MASCOT_STICKERS, STICKER_GROUPS, STICKER_MOTIONS } from '../../shared/stickers';
 import {
-  addText, animAllCaptions, clipDuration, clipEnd, findClip, mainTrack, projectDuration, removeAsset, setTransition, styleAllCaptions, updateClip,
+  addText, animAllCaptions, clipDuration, clipEnd, edit, findClip, mainTrack, projectDuration, removeAsset, setTransition, styleAllCaptions, updateClip,
 } from '../../shared/timeline';
 import { EFFECT_CATS, EFFECTS, fxGeometry, particleEffects, type EffectCat } from '../../shared/effects';
 import { drawParticles } from '../../shared/particles';
 import { applyPixelEffects } from '../engine/effectsPreview';
-import type { EffectType, MediaAsset, MediaClip, ObjectFx, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, TransitionType, WordHighlight } from '../../shared/types';
+import type { EffectType, MediaAsset, MediaClip, ObjectFx, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, Track, Transition, TransitionType, WordHighlight } from '../../shared/types';
 import {
   addAssetToTimeline, autoReframe, disableDenoise, disableRemoveBg, disableStab, enhanceVoice, importPaths, makeCaptions, pickAndImport, removeBackground, removePauses, translateCaptions,
   setVoiceEffect, stabilizeClip, retouchClip, blockWorldClip, disableBlockWorld, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
   loadDemoFiles, tryTemplate, autoVariant, importAudio, findOnTimeline, importSubtitles, exportSubtitles, dubProject, setPersonFx, addSubscribe, cloneSelf, applyMeme, addSticker, addTextTheme, openFriends, addLogoSpin,
   enhanceClip, disableEnhance, addAdjustmentLayer, beatPunch, setObjectFx, clearObject, cutObjectToLayer } from '../actions';
-import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, objectReady } from '../../shared/objectFx';
+import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, OBJ_HIDE_DEFAULT, objectReady } from '../../shared/objectFx';
 import { aiAllowed, enhanceTarget } from '../../shared/enhance';
 import { useMenu, type MenuEntry } from './Menu';
 import { sampleCanvas, useSamplesReady } from '../sampleFrames';
@@ -764,6 +765,15 @@ function ObjectCard({ clip, busy }: { clip: MediaClip | null; busy: boolean }) {
   const f = clip?.objFx ?? {};
   const ready = !!clip && objectReady(clip);
   const set = (patch: Partial<ObjectFx>) => { if (clip) setObjectFx(clip.id, patch); };
+  const hideMode = f.pixelate ? 'pixelate' : 'objectBlur';
+  const hideAmount = f[hideMode];
+  const setHide = (mode: 'pixelate' | 'objectBlur', amount: number) => set({
+    pixelate: mode === 'pixelate' ? amount : undefined,
+    objectBlur: mode === 'objectBlur' ? amount : undefined,
+  });
+  const changePct = (v: number) => `${v > 1 ? '+' : ''}${Math.round((v - 1) * 100)}%`;
+  const brightness = f.brightness ?? 1;
+  const saturation = f.saturation ?? 1;
   const open = () => { if (clip) { getState().select([clip.id]); if (getState().playhead < clip.start || getState().playhead >= clip.start + clipDuration(clip)) getState().setPlayhead(clip.start + 0.01); } getState().setObjTool(true); };
   return (
     <div className={`ai-card obj-card ${!clip ? 'off' : ''}`} data-testid="obj-card">
@@ -774,6 +784,29 @@ function ObjectCard({ clip, busy }: { clip: MediaClip | null; busy: boolean }) {
       ) : <>
         {!ready && <p className="hint small">{busy ? tx('Веду объект по клипу…') : tx('Клип изменился — объект нужно выделить заново.')}</p>}
         {ready && (clip.object.found ?? 1) < 0.6 && <p className="hint small" data-testid="obj-partly">{tx('Объект виден не весь клип: Kadro не нашёл его на части кадров.')}</p>}
+        <Toggle label={tx('Скрыть объект')} hint={tx('Эффект действует только внутри выделения.')} on={!!hideAmount} testId="objfx-hide"
+          onChange={(v) => v ? setHide('pixelate', OBJ_HIDE_DEFAULT) : set({ pixelate: undefined, objectBlur: undefined })} />
+        {!!hideAmount && <>
+          <Seg<'pixelate' | 'objectBlur'> testId="objfx-hide-mode" value={hideMode}
+            options={[{ value: 'pixelate', label: tx('Мозаика') }, { value: 'objectBlur', label: tx('Размытие') }]}
+            onChange={(mode) => setHide(mode, hideAmount)} />
+          <Slider label={tx('Сила')} min={0.05} max={1} step={0.05} value={hideAmount} format={(v) => `${Math.round(v * 100)}%`}
+            onChange={(v) => setHide(hideMode, v)} onReset={() => setHide(hideMode, OBJ_HIDE_DEFAULT)} testId="objfx-hide-amount" />
+          <p role="status" className="hint small" data-testid="objfx-hide-warning">{tx('Проверь весь ролик вручную, особенно края и переходы. Маска может пропустить детали или целые кадры.')}</p>
+        </>}
+        <div className="section-title">{tx('Цвет объекта')}</div>
+        <div className="chips">
+          <button type="button" className={brightness === 1.2 ? 'active' : ''} aria-pressed={brightness === 1.2} data-testid="objfx-brighter"
+            onClick={() => set({ brightness: brightness === 1.2 ? undefined : 1.2 })}>{tx('Светлее')}</button>
+          <button type="button" className={saturation === 1.35 ? 'active' : ''} aria-pressed={saturation === 1.35} data-testid="objfx-vivid"
+            onClick={() => set({ saturation: saturation === 1.35 ? undefined : 1.35 })}>{tx('Сочнее')}</button>
+          <button type="button" disabled={brightness === 1 && saturation === 1} title={tx('Сбросить цвет объекта')} data-testid="objfx-color-reset"
+            onClick={() => set({ brightness: undefined, saturation: undefined })}>{tx('Сбросить')}</button>
+        </div>
+        <Slider label={tx('Яркость')} min={0.3} max={1.7} value={brightness} format={changePct} testId="objfx-brightness"
+          onChange={(v) => set({ brightness: v === 1 ? undefined : v })} onReset={() => set({ brightness: undefined })} />
+        <Slider label={tx('Насыщенность')} min={0} max={2} value={saturation} format={changePct} testId="objfx-saturation"
+          onChange={(v) => set({ saturation: v === 1 ? undefined : v })} onReset={() => set({ saturation: undefined })} />
         <Toggle label={tx('Подсветить')} hint={tx('Светящийся контур вокруг объекта')} on={!!f.glow} testId="objfx-glow"
           onChange={(v) => set({ glow: v ? { ...GLOW_DEFAULT } : undefined })} />
         {f.glow && <>
@@ -1256,7 +1289,7 @@ function sampleFrames(): [HTMLCanvasElement, HTMLCanvasElement] {
 }
 
 /** Миниатюра перехода: в покое — середина перехода, при наведении — перехода целиком по кругу. */
-function TransitionThumb({ type }: { type: TransitionType | null }) {
+function TransitionThumb({ type, params }: { type: TransitionType | null; params?: Transition['params'] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState(false);
   const ready = useSamplesReady();
@@ -1269,7 +1302,7 @@ function TransitionThumb({ type }: { type: TransitionType | null }) {
     const [a, b] = sampleFrames();
     const draw = (p: number) => {
       if (!type) { ctx.drawImage(p < 0.5 ? a : b, 0, 0); return; }
-      drawAnyTransition(ctx, type, p, a, b, THUMB_W, THUMB_H, scratch);
+      drawAnyTransition(ctx, type, p, a, b, THUMB_W, THUMB_H, scratch, params);
     };
     if (!hover) { draw(type === 'circlecrop' || type === 'rectcrop' ? 0.15 : 0.45); return; }
     let raf = 0;
@@ -1281,18 +1314,35 @@ function TransitionThumb({ type }: { type: TransitionType | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [type, hover, ready]);
+  }, [type, params, hover, ready]);
   return <canvas ref={ref} width={THUMB_W} height={THUMB_H} className="swatch tr-thumb" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} />;
 }
+
+// layoutMain располагает концы клипов по времени. При воспроизведении обновляем панель
+// только при смене ближайшего стыка, а не все миниатюры на каждом кадре.
+function nearestJoint(main: Track, time: number): string | null {
+  const clips = main.clips;
+  if (clips.length < 2) return null;
+  let lo = 0, hi = clips.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (clipEnd(clips[mid]) < time) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && time - clipEnd(clips[lo - 1]) <= clipEnd(clips[lo]) - time) lo--;
+  return clips[lo].id;
+}
+
+const featuredTransitions = new Set<TransitionType>(['gl:KadroGlass', 'gl:KadroFilm', 'gl:KadroTrail']);
 
 function TransitionsPanel() {
   const project = useStore((s) => s.project);
   const junction = useStore((s) => s.junction);
   const selection = useStore((s) => s.selection);
-  const playhead = useStore((s) => s.playhead);
   const commit = useStore((s) => s.commit);
   const [cat, setCat] = useState<string>('all');
-  useGlCatalog();
+  const catalog = useGlCatalog();
+  const panel = useRef<HTMLDivElement>(null);
   const main = mainTrack(project);
   // кому ставим переход: выбранный стык, выделенный клип основной дорожки (переход в конце клипа)
   // или — если ничего не выбрано — стык, ближайший к розовой линии времени
@@ -1301,28 +1351,36 @@ function TransitionsPanel() {
     const i = main.clips.findIndex((c) => c.id === selection[0]);
     if (i >= 0 && i < main.clips.length - 1) targetId = selection[0];
   }
-  let auto = false;
-  if (!targetId && main.clips.length > 1) {
-    let best = Infinity;
-    for (const c of main.clips.slice(0, -1)) {
-      const d = Math.abs(clipEnd(c) - playhead);
-      if (d < best) { best = d; targetId = c.id; }
-    }
-    auto = true;
-  }
+  const fixed = !!targetId;
+  const nearest = useStore((s) => fixed ? null : nearestJoint(mainTrack(s.project), s.playhead));
+  const auto = !!nearest;
+  targetId ??= nearest;
   const target = targetId ? (findClip(project, targetId)?.clip as MediaClip | undefined) : undefined;
+  const editable = !!target && !main.locked;
   const cur = target?.transitionOut;
   const [dur, setDur] = useState(0.5);
   const durNow = cur?.duration ?? dur;
   const apply = (type: TransitionType | null) => {
     if (!targetId) { getState().toast(tx('Переход ставится между двумя клипами — добавь на основную дорожку ещё одно видео или фото')); return; }
-    commit((p) => setTransition(p, targetId!, type ? { type, duration: durNow } : null));
+    if (main.locked) return;
+    if (type !== (cur?.type ?? null)) commit((p) => setTransition(p, targetId!, type ? { type, duration: durNow } : null));
+    if (panel.current && glDef(type)?.params.some((p) => p.color || p.min !== undefined)) panel.current.scrollTop = 0;
     if (type) noteUsed('tr', type);
     if (type && auto) getState().toast(tx('Переход поставлен на ближайший к курсору стык'), 'ok');
   };
+  // Одно копирование проекта и один пересчёт длительностей на всю дорожку.
+  const forAllJoints = (change: (clip: MediaClip) => void) => {
+    commit((p) => edit(p, (d) => {
+      const clips = mainTrack(d).clips;
+      for (let i = 0; i < clips.length - 1; i++) {
+        const c = clips[i];
+        if (c.type === 'media') change(c);
+      }
+    }));
+  };
   const applyAll = () => {
-    if (!cur) return;
-    commit((p) => main.clips.slice(0, -1).reduce((acc, c) => setTransition(acc, c.id, { ...cur }), p));
+    if (!cur || !editable) return;
+    forAllJoints((c) => { c.transitionOut = structuredClone(cur); });
     getState().toast(tx('Переход поставлен на все стыки'), 'ok');
   };
   const joints = Math.max(0, main.clips.length - 1);
@@ -1332,24 +1390,34 @@ function TransitionsPanel() {
   };
   const soundAll = () => {
     const id = target?.cutSound;
-    if (!id) return;
-    commit((p) => main.clips.slice(0, -1).reduce((acc, c) => updateClip(acc, c.id, { cutSound: id }), p));
+    if (!id || !editable) return;
+    forAllJoints((c) => { c.cutSound = id; });
     getState().toast(tx('Звук стоит на всех стыках: {0}', joints), 'ok');
   };
   // встроенные + 123 шейдера gl-transitions + плагины пользователя
-  const shaders = glTransitions().map((d) => ({ type: d.id as TransitionType, label: d.name, cat: d.source ? 'plugins' : d.cat, hint: d.author ? tx('{0} — автор {1}', d.name, d.author) : d.name }));
-  const all: { type: TransitionType; label: string; cat: string; hint?: string }[] = [...TRANSITIONS, ...shaders];
+  const shaders = useMemo(() => glTransitions().map((d) => ({ type: d.id as TransitionType, label: d.name, cat: d.source ? 'plugins' : d.cat, hint: d.author ? tx('{0} — автор {1}', d.name, d.author) : d.name })), [catalog]);
+  const all = useMemo<{ type: TransitionType; label: string; cat: string; hint?: string }[]>(() => [
+    ...shaders.filter((s) => featuredTransitions.has(s.type)), ...TRANSITIONS, ...shaders.filter((s) => !featuredTransitions.has(s.type)),
+  ], [shaders]);
   const list = useFavView('tr', cat, all, (t) => t.type, (t) => cat === 'all' || t.cat === cat);
   const glCats = GL_TRANSITION_CATS.filter((c) => shaders.some((x) => x.cat === c.id));
   const hasPlugins = shaders.some((x) => x.cat === 'plugins');
+  const duration = <Slider label={tx('Длительность')} min={0.1} max={2} step={0.05} value={durNow} format={(v) => tx('{0} с', v.toFixed(2))}
+    onChange={(v) => { setDur(v); if (cur && targetId) commit((p) => setTransition(p, targetId!, { ...cur, duration: v }), `trdur-${targetId}`); }} />;
   return (
     <>
       <div className="panel-head">{txj('Переходы · {0}', all.length)}</div>
-      <div className="panel-body">
+      <div className="panel-body" ref={panel}>
         <p className="hint">
-          {joints === 0 ? tx('Переходы ставятся между двумя клипами на основной дорожке. Добавь хотя бы два.') :
+          {main.locked ? tx('Сними замок с основной дорожки, чтобы менять переходы и звук на стыках.') :
+            joints === 0 ? tx('Переходы ставятся между двумя клипами на основной дорожке. Добавь хотя бы два.') :
             auto ? tx('Нажми на переход — он встанет на стык рядом с курсором. Наведи мышь, чтобы посмотреть.') : tx('Выбран стык. Нажми на переход, чтобы поставить его. Наведи мышь, чтобы посмотреть.')}
         </p>
+        {editable && cur && <>
+          <TransitionParams clip={target} preview={<TransitionThumb type={cur.type} params={cur.params} />} />
+          {duration}
+          <button className="btn block" data-testid="tr-all" disabled={joints < 2} onClick={applyAll}>{tx('Поставить на все стыки')}</button>
+        </>}
         <div className="chips" style={{ margin: '10px 0 8px' }}>
           <button className={cat === 'all' ? 'active' : ''} onClick={() => setCat('all')}>{tx('Все')}</button>
           <FavChips kind="tr" cat={cat} setCat={setCat} />
@@ -1358,34 +1426,32 @@ function TransitionsPanel() {
           {hasPlugins && <button className={cat === 'plugins' ? 'active' : ''} onClick={() => setCat('plugins')} data-testid="trcat-plugins">{tx('Плагины')}</button>}
         </div>
         <div className="tile-grid">
-          <button className={`tile ${target && !cur ? 'active' : ''}`} onClick={() => apply(null)} disabled={!target}>
+          <button className={`tile ${target && !cur ? 'active' : ''}`} onClick={() => apply(null)} disabled={!editable}>
             <TransitionThumb type={null} />
             <span className="label">{tx('Без перехода')}</span>
           </button>
           {list.map((t) => (
-            <button key={t.type} className={`tile ${cur?.type === t.type ? 'active' : ''}`} onClick={() => apply(t.type)} disabled={!target} data-testid={`tr-${t.type}`} title={t.hint}
-              draggable onDragStart={lookDrag('tr', t.type, t.label)}>
-              <TransitionThumb type={t.type} />
+            <button key={t.type} className={`tile ${cur?.type === t.type ? 'active' : ''}`} onClick={() => apply(t.type)} disabled={!editable} data-testid={`tr-${t.type}`} title={t.hint}
+              draggable={!main.locked} onDragStart={lookDrag('tr', t.type, t.label)}>
+              <TransitionThumb type={t.type} params={cur?.type === t.type ? cur.params : undefined} />
               <span className="label">{t.label}</span>
               <FavStar kind="tr" id={t.type} />
             </button>
           ))}
         </div>
-        <Slider label={tx('Длительность')} min={0.1} max={2} step={0.05} value={durNow} format={(v) => tx('{0} с', v.toFixed(2))}
-          onChange={(v) => { setDur(v); if (cur && targetId) commit((p) => setTransition(p, targetId!, { ...cur, duration: v }), `trdur-${targetId}`); }} />
-        <button className="btn block" disabled={!cur || joints < 2} onClick={applyAll}>{tx('Поставить на все стыки')}</button>
+        {!cur && !main.locked && duration}
 
         <div className="section-title">{tx('Звук на стыке')}</div>
         <div className="chips" data-testid="sfx-chips">
-          <button className={target && !target.cutSound ? 'active' : ''} disabled={!target} onClick={() => setSound(null)} data-testid="sfx-none">{tx('Нет')}</button>
+          <button className={target && !target.cutSound ? 'active' : ''} disabled={!editable} onClick={() => setSound(null)} data-testid="sfx-none">{tx('Нет')}</button>
           {SFX_IDS.map((id) => (
-            <button key={id} className={target?.cutSound === id ? 'active' : ''} disabled={!target} onClick={() => { setSound(id); playSfx(id); }} data-testid={`sfx-${id}`}>
+            <button key={id} className={target?.cutSound === id ? 'active' : ''} disabled={!editable} onClick={() => { setSound(id); playSfx(id); }} data-testid={`sfx-${id}`}>
               <Volume2 size={12} />{SFX[id].label}
             </button>
           ))}
         </div>
         <p className="hint small">{tx('Свуш — на быстрых переходах, щелчок — на резких склейках, «бум» — на главном моменте.')}</p>
-        <button className="btn block" disabled={!target?.cutSound || joints < 2} onClick={soundAll} data-testid="sfx-all">{tx('Звук на все стыки')}</button>
+        <button className="btn block" disabled={!editable || !target.cutSound || joints < 2} onClick={soundAll} data-testid="sfx-all">{tx('Звук на все стыки')}</button>
         <FavHint />
       </div>
     </>

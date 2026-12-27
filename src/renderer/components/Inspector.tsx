@@ -6,6 +6,9 @@ import { autoSwitchCameras, syncByAudio, timelapseClip } from '../actions';
 import { alignToBeats, boomerang, extractAudio, findBeats, freezeFrame, rebuildGroup, retimeClip, speakText, ungroupSelection, userCurve, userSpeed, copyClipAttrs, openPasteAttrs } from '../actions';
 import { RAMP_MAX, RAMP_MIN, RAMP_PRESETS, RampMap, normalizeRamp, rampSpeedAt } from '../../shared/retime';
 import { DEFAULT_MASK } from '../../shared/mask';
+import { spillChannel } from '../../shared/despill';
+import { applyChromaBatch, chromaTargets, type ChromaScope } from '../../shared/chromaBatch';
+import type { PreviewEngine } from '../engine/preview';
 import { EFFECTS } from '../../shared/effects';
 import { CLIP_ANIMS, CLIP_ANIM_DEFAULT_DUR } from '../../shared/clipAnim';
 import { pinFromTransform } from '../../shared/perspective';
@@ -82,6 +85,7 @@ function ProjectInspector({ multi }: { multi: number }) {
             <button className="btn block" onClick={() => void autoSwitchCameras()} data-testid="multicam-switch">{tx('Переключать камеры по голосу')}</button>
           </div>
         )}
+        {multi > 1 && <ChromaSeries />}
         {multi <= 1 && <p className="hint inspector-tip">{tx('Нажми на клип на таймлайне — здесь появятся его настройки: размер, цвет, эффекты, скорость, звук и анимация.')}</p>}
         <div className="section-title" style={{ marginTop: 4 }}>{tx('Формат кадра')}</div>
         <div className="aspect-grid">
@@ -685,6 +689,41 @@ export const MASKS: { shape: Mask['shape'] | 'none'; label: string }[] = [
   { shape: 'circle', label: tx('Круг') }, { shape: 'rect', label: tx('Прямоугольник') },
 ];
 
+function ScreenPresets({ apply, detect }: { apply: (key: ChromaKey) => void; detect?: () => void }) {
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, margin: '8px 0' }}>
+      {detect && <button className="btn small" data-testid="chroma-auto" onClick={detect} title={tx('Определить цвет по краям текущего кадра')}>{tx('Авто')}</button>}
+      {(['green', 'blue'] as const).map(channel => (
+        <button key={channel} className="btn small" data-testid={`chroma-${channel}`}
+          onClick={() => apply({ ...DEFAULT_CHROMA, color: channel === 'green' ? '#00ff00' : '#0000ff', spill: 0.45 })}>
+          <span style={{ borderRadius: '50%', width: 9, height: 9, background: channel === 'green' ? '#3ee880' : '#598dff' }} />
+          {channel === 'green' ? tx('Зелёный') : tx('Синий')}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ChromaSeries({ source }: { source?: MediaClip }) {
+  const project = useStore(s => s.project);
+  const selection = useStore(s => s.selection);
+  const scope: ChromaScope = source ? { source } : { selection };
+  const count = chromaTargets(project, scope).length;
+  if (!count) return null;
+  const apply = (key: ChromaKey) => {
+    getState().commit(p => applyChromaBatch(p, scope, key));
+    getState().toast(tx('Хромакей применён. Отменить — Ctrl+Z'), 'ok');
+  };
+  return (
+    <div className={source ? 'chroma-series' : 'ai-card'}>
+      {source?.chroma
+        ? <button className="btn small block" data-testid="chroma-series" onClick={() => apply(source.chroma!)}>{tx('На другие части исходника ({0})', count)}</button>
+        : <><h4>{tx('Хромакей для выделенных ({0})', count)}</h4><ScreenPresets apply={apply} /></>}
+      <p className="hint small">{tx('Рисунок кисти останется своим у каждого клипа.')}</p>
+    </div>
+  );
+}
+
 function MaskTab({ clip }: { clip: MediaClip }) {
   const commit = useStore((s) => s.commit);
   const m = clip.mask;
@@ -692,6 +731,12 @@ function MaskTab({ clip }: { clip: MediaClip }) {
   const setM = (patch: Partial<Mask>, key: string) => up({ mask: { ...(m ?? DEFAULT_MASK), ...patch } }, key);
   const ch = clip.chroma;
   const setC = (patch: Partial<ChromaKey>, key: string) => up({ chroma: { ...(ch ?? DEFAULT_CHROMA), ...patch } }, key);
+  const detect = () => {
+    const engine = (window as unknown as { __kadroEngine?: PreviewEngine }).__kadroEngine;
+    const sample = engine?.sampleScreenColor(clip.id);
+    if (sample) setC(sample, 'chauto');
+    else getState().toast(tx('Открой кадр с однотонным зелёным или синим фоном либо выбери цвет пипеткой.'));
+  };
   const pick = async () => {
     const ED = (window as unknown as { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } }).EyeDropper;
     if (!ED) { getState().toast(tx('Пипетка недоступна — выбери цвет вручную')); return; }
@@ -724,6 +769,7 @@ function MaskTab({ clip }: { clip: MediaClip }) {
       )}
       <div className="section-title">{tx('Хромакей — убрать цвет фона')}</div>
       <Toggle label={tx('Убрать цвет')} hint={tx('Зелёный или синий фон за человеком')} on={!!ch} onChange={(v) => up({ chroma: v ? { ...DEFAULT_CHROMA } : undefined }, 'chon')} testId="chroma-toggle" />
+      <ScreenPresets apply={key => setC(key, 'chpreset')} detect={detect} />
       {ch && (
         <>
           <div className="field-row" style={{ margin: '10px 0' }}>
@@ -735,6 +781,11 @@ function MaskTab({ clip }: { clip: MediaClip }) {
           </div>
           <Slider label={tx('Сила')} min={0.01} max={0.5} step={0.005} value={ch.similarity} format={pct} onChange={(v) => setC({ similarity: v }, 'chs')} testId="chroma-sim" />
           <Slider label={tx('Мягкость края')} min={0} max={0.3} step={0.005} value={ch.smoothness} format={pct} onChange={(v) => setC({ smoothness: v }, 'chb')} />
+          {spillChannel(ch.color) && <>
+            <Slider label={tx('Подавление каймы')} min={0} max={1} step={0.01} value={ch.spill ?? 0} format={pct}
+              onChange={spill => setC({ spill }, 'chspill')} onReset={() => setC({ spill: 0 }, 'chspill')} testId="chroma-spill" />
+            {!!ch.spill && <p className="hint small">{tx('Может приглушить похожий цвет одежды.')}</p>}
+          </>}
           <div className="custom-row chroma-paint-row">
             <button className="btn small" onClick={() => getState().setChromaPaintClip(clip.id)} data-testid="chroma-paint"
               title={tx('Дочистить кистью: стереть то, что хромакей оставил, или вернуть то, что он съел')}>
@@ -742,6 +793,7 @@ function MaskTab({ clip }: { clip: MediaClip }) {
             {ch.paint && <button className="btn ghost small" onClick={() => setC({ paint: undefined }, 'chp')} data-testid="chroma-paint-off">{tx('Убрать кисть')}</button>}
           </div>
           {ch.paint && <p className="hint small" data-testid="chroma-paint-on">{tx('Фон дочищен кистью — действует на весь клип.')}</p>}
+          <ChromaSeries source={clip} />
         </>
       )}
     </>

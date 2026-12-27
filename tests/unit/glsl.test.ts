@@ -146,6 +146,15 @@ describe('экспорт шейдеров: куски и граф', async () => 
 });
 
 describe('свои переходы Kadro', () => {
+  it('три перехода из набора доступны по постоянным идентификаторам и читают настройки GLSL', () => {
+    const defs = builtinTransitions(KADRO_TRANSITIONS);
+    const kit = ['KadroGlass', 'KadroFilm', 'KadroTrail'].map(name => defs.find(d => d.id === 'gl:' + name)!);
+    expect(kit.map(d => d.name)).toEqual(['Рифлёное стекло', 'Фотолента', 'Световой след']);
+    expect(kit.map(d => d.params.map(p => p.value))).toEqual([
+      [13, 0.72, 0.65], [0.23, -0.46, 0.48], [0.72, 0.74, [1, 0.32, 0.075]],
+    ]);
+    expect(kit[2].params[2]).toMatchObject({ color: true, label: 'Цвет следа' });
+  });
   it('«Огонь»: русское название, раздел, тело transition(uv), параметры с подписями и цвет пламени', () => {
     const [fire] = builtinTransitions(KADRO_TRANSITIONS);
     expect(fire.id).toBe('gl:KadroFire');
