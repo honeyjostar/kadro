@@ -81,18 +81,19 @@ KADRO_MAKE_PREVIEWS=1 xvfb-run -a npx playwright test previews   # демо-ро
 
 ## Картинки для README
 
-Гифка, снимки экрана и обложка тоже снимаются с самой программы:
+Для записи демонстрации автомонтажа и снимков редактора запусти тест `readme`.
 
 ```bash
 npm run build
 KADRO_README=/tmp/readme xvfb-run -a npx playwright test readme   # кадры гифки (tour/) и снимки *.png
-cd /tmp/readme/tour && ffmpeg -f concat -safe 0 -i list.txt \
-  -vf "fps=12,scale=960:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" demo.gif
-node scripts/make-banner.mjs docs/screenshots/editor.png          # docs/brand/banner.png и social-preview.png
+(cd /tmp/readme/tour && ffmpeg -f concat -safe 0 -i list.txt \
+  -vf "fps=12,scale=960:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" demo.gif)
 ```
 
 В `tour/frames.json` — время каждого кадра и отметки начала и конца сборки авто-ролика: этот отрезок в гифке
 удобно ускорить (в `docs/demo.gif` — в 5 раз).
+
+Чтобы обновить обложки, кнопки загрузки и примеры эффектов в `docs/brand/`, запусти `node scripts/make-banner.mjs` из корня проекта. Скрипт использует `scripts/banner.html`, `docs/brand/powder.png`, логотип и кадры из `site/assets/`. Если Chromium установлен в другом месте, укажи путь к исполняемому файлу в переменной `CHROMIUM`.
 
 ## Установщик для Windows
 
@@ -146,9 +147,9 @@ FFmpeg — сборка BtbN с библиотеками: `resources/bin/ffmpeg`
 
 ## Выпуск новой версии
 
-1. Поменяй `version` в `package.json`, опиши изменения в `docs/RELEASE_NOTES.md` и обнови номер версии и размеры в прямых ссылках на скачивание (начало `README.md` и раздел «Установка», начало `docs/RELEASE_NOTES.md`).
+1. Поменяй `version` в `package.json` и опиши изменения в `docs/RELEASE_NOTES.md`. Обнови ссылки на загрузки, номер версии и размеры файлов в `README.md`, `README.en.md` и `docs/RELEASE_NOTES.md`.
 2. Закоммить и отправь в `master`: `git commit -am "Версия 0.4.0" && git push`.
-3. GitHub Actions (`.github/workflows/release.yml`) увидит новую версию, прогонит тесты, соберёт установщик и zip на своих серверах и сам создаст релиз `v0.4.0` (15–20 минут). Обычные коммиты без смены версии релиз не трогают.
+3. GitHub Actions (`.github/workflows/release.yml`) увидит новую версию, прогонит тесты, соберёт установщик и zip на своих серверах и сам создаст релиз `v0.4.0` (15–20 минут). Если релиз уже есть, процесс обновит его описание из `docs/RELEASE_NOTES.md`. Для правок только в оформлении можно добавить `[skip ci]` в сообщение коммита, чтобы пропустить запуск.
 
 Можно и вручную: опубликовать релиз в интерфейсе GitHub или отправить тег `vX.Y.Z` — файлы приложатся к нему.
 

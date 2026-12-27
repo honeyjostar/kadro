@@ -1,50 +1,126 @@
 <!doctype html>
-<!-- Обложка для README и превью ссылки на GitHub. Рисуется скриптом scripts/make-banner.mjs (Chromium → PNG). -->
+<!-- Исходник обложек GitHub и ссылок для скачивания. См. scripts/make-banner.mjs. -->
 <html lang="ru">
-<head>
 <meta charset="utf-8">
+<title>Kadro</title>
 <style>
-  @font-face { font-family: 'Unbounded'; font-weight: 700; src: url('../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-700-normal.woff2') format('woff2'); unicode-range: U+0400-04FF; }
   @font-face { font-family: 'Unbounded'; font-weight: 700; src: url('../node_modules/@fontsource/unbounded/files/unbounded-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2014; }
-  @font-face { font-family: 'Onest'; font-weight: 400; src: url('../node_modules/@fontsource/onest/files/onest-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0400-04FF; }
-  @font-face { font-family: 'Onest'; font-weight: 400; src: url('../node_modules/@fontsource/onest/files/onest-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2014; }
-  @font-face { font-family: 'Onest'; font-weight: 600; src: url('../node_modules/@fontsource/onest/files/onest-cyrillic-600-normal.woff2') format('woff2'); unicode-range: U+0400-04FF; }
   @font-face { font-family: 'Onest'; font-weight: 600; src: url('../node_modules/@fontsource/onest/files/onest-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2014; }
-  :root { --bg: #15131a; --text: #ece8f2; --muted: #a39cb1; --accent: #ff3d7f; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body { width: 1280px; height: 640px; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Onest', sans-serif; position: relative; }
-  .glow { position: absolute; inset: 0; background:
-    radial-gradient(640px 420px at 88% 8%, rgba(255, 61, 127, 0.16), transparent 70%),
-    radial-gradient(520px 360px at 6% 100%, rgba(120, 92, 255, 0.10), transparent 70%); }
-  .left { position: absolute; left: 58px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
-  .brand { display: flex; align-items: center; gap: 22px; }
-  .icon { width: 84px; height: 84px; border-radius: 20px; background: #000; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 18px 40px -12px rgba(0, 0, 0, 0.9); display: grid; place-items: center; }
-  .icon svg { width: 84px; height: 84px; }
-  .word { font: 700 74px/1 'Unbounded', sans-serif; letter-spacing: -0.04em; }
-  h1 { font: 600 38px/1.12 'Onest', sans-serif; margin: 40px 0 0; letter-spacing: -0.01em; }
-  .sub { font-size: 19px; line-height: 1.5; color: var(--muted); margin: 18px 0 0; max-width: 31em; }
-  .foot { position: absolute; left: 58px; bottom: 44px; font-size: 17px; color: var(--muted); }
-  .foot b { color: var(--text); font-weight: 600; }
-  .shot { position: absolute; left: 560px; top: 78px; width: 800px; border-radius: 14px; overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 40px 90px -20px rgba(0, 0, 0, 0.85); }
-  .shot img { display: block; width: 100%; }
-  .playhead { position: absolute; left: 520px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-  .playhead::before { content: ''; position: absolute; top: 24px; left: -10px; border: 11.5px solid transparent; border-top: 14px solid var(--accent); border-bottom: 0; }
+* { box-sizing: border-box }
+body { margin: 0; color: white; font: 600 26px/1.1 Onest, sans-serif; --accent: #ff4384; }
+main { width: 1280px; height: 600px; position: relative; overflow: hidden; background: #070b16 }
+main.social { height: 640px }
+main.social .header { top: 87px }
+main.social .timeline { bottom: 58px }
+main:before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 533px;
+  background: linear-gradient(0deg,#070b16 0%,transparent 23%),
+              linear-gradient(90deg,rgba(6,10,21,.78),rgba(6,10,21,.55) 40%,transparent 62%),
+              url(../docs/brand/powder.png) center top / 100% auto no-repeat;
+}
+.header { position: absolute; inset: 69px auto auto 66px }
+.brand { display: flex; align-items: center; gap: 20px; font: 700 102px/1.1 Unbounded; letter-spacing: -.045em }
+.brand img { width: 100px; height: 100px; background: #000; border-radius: 24px; box-shadow: 0 0 0 2px #ffffff42; }
+h1 { margin: 36px 0 22px; font-size: 51px; line-height: 1.04; letter-spacing: -.045em; font-weight: 600 }
+.by { font: 600 22px Onest; color: #cacbde; letter-spacing: .01em }
+.by b { color: #ff71a2; font-weight: inherit }
+.timeline { position: absolute; bottom: 38px; left: 64px; right: 64px; height: 112px }
+.ticks { height: 20px; background: repeating-linear-gradient(to right,#ffffff66 0 1px, transparent 1px 72px) top left / 100% 11px no-repeat,
+        repeating-linear-gradient(to right,#ffffff44 0 1px,transparent 1px 12px) top left / 100% 5px no-repeat; }
+.film { display: flex; gap: 6px; height: 58px; }
+.clip { display: flex; position: relative; border-radius: 6px; overflow: hidden; }
+.clip i { display: block; flex: 1; background: var(--img) var(--pos) / cover; }
+.clip:nth-child(3) { border: 3px solid white; box-shadow: 0 0 24px #ffffff27 }
+.clip:nth-child(3):before, .clip:nth-child(3):after {
+  content: ""; width: 8px; background: white; z-index: 1;
+}
+.clip:nth-child(3) i { background-size: 245% }
+#sound { display: block; margin-top: 6px; background: #11383b; border-radius: 5px; width: 100%; }
+.cursor { position: absolute; bottom:-9px; top:-7px; left:64%; width:3px; background:var(--accent); box-shadow: 0 0 10px #481632; }
+.cursor:before { content:""; position:absolute; top:-6px; left:-9px; width:21px; height:20px; background:var(--accent); clip-path:polygon(0 0,100% 0,100% 54%,50% 100%,0 54%) }
+#actions { display: flex; gap: 16px; }
+.link { font-size: 26px; letter-spacing: -.02em; background: #191925; color: #fff; border: 1px solid #444459;
+        width: 360px; height: 84px; border-radius: 16px; display:flex; align-items:center; justify-content:center; gap: 16px }
+.link:first-child { background: #ff5189; color: #120916; border-color: #ff5189 }
+.link svg { width: 32px; height: 32px; stroke: currentColor; fill:none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#styles { width:1280px; display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+figure { margin:0; border-radius:12px; overflow:hidden; background:#171723 }
+figure img { width:100%; display:block; aspect-ratio:9/15; object-fit:cover; object-position: center top }
+figcaption { padding:17px 0 18px; font-size:23px; text-align:center; letter-spacing:-.02em }
+#shorts {
+  width: 1280px; height: 498px; padding: 38px; display: flex; align-items: center;
+  background: radial-gradient(ellipse at 75% 100%, #873059, transparent 53%),
+              radial-gradient(ellipse at 32% 5%, #303657, transparent 58%), #100f1a;
+}
+#shorts img { width: 228px; border-radius: 22px; border: 2px solid #ffffff3b; box-shadow: 0 10px 24px #0005; }
+#shorts img:first-child { width: 780px; border-radius: 12px; }
+#shorts img:nth-child(2) { z-index: 1; margin: 0 0 0 -12px; transform: rotate(-5deg); }
+#shorts img:nth-child(3) { margin: 0 0 0 -26px; transform: rotate(5deg); }
 </style>
-</head>
-<body>
-  <div class="glow"></div>
-  <div class="shot"><img src="SHOT" alt=""></div>
-  <div class="playhead"></div>
-  <div class="left">
-    <div class="brand">
-      <div class="icon"><svg viewBox="0 0 64 64"><rect x="12" y="12" width="40" height="4.5" rx="2.25" fill="#fff"/><rect x="12" y="47.5" width="40" height="4.5" rx="2.25" fill="#fff"/><path d="M26 23.5v17l16-8.5z" fill="#fff"/></svg></div>
-      <div class="word">Kadro</div>
-    </div>
-    <h1>Бесплатный видеоредактор с ИИ</h1>
-    <p class="sub">Авто-ролик под музыку, 181 переход, автосубтитры на видеокарте, удаление фона, 3D — всё работает на твоём компьютере. Без подписки и водяных знаков.</p>
+<main>
+  <div class="header">
+    <div class="brand"><img src="../docs/brand/logo.svg" alt="">Kadro</div>
+    <h1>Видеомонтаж с ИИ<br>на твоём компьютере</h1>
+    <div class="by"><b>honeyjostar/kadro</b>　/　<span>с 19.10.2026</span></div>
   </div>
-  <div class="foot">Открытый исходный код, автор <b>yaposspall</b></div>
-</body>
+  <div class="timeline">
+    <div class="ticks"></div>
+    <div class="film"></div>
+    <canvas id="sound" width="1152" height="28"></canvas>
+    <div class="cursor"></div>
+  </div>
+</main>
+<section id="actions">
+  <div class="link" id="windows"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Windows 10 / 11</div>
+  <div class="link" id="portable"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Portable · ZIP</div>
+  <div class="link" id="linux"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Linux · AppImage</div>
+</section>
+<section id="styles"></section>
+<section id="shorts">
+  <img src="../site/assets/shots/captions.webp" alt="">
+  <img src="../site/assets/demo/caps/hormozi.jpg" alt="">
+  <img src="../site/assets/demo/caps/boxword.jpg" alt="">
+</section>
+<script>
+const params = new URLSearchParams(location.search);
+const en = params.get('lang') === 'en';
+if (en) {
+  document.documentElement.lang = 'en';
+  document.querySelector('h1').innerHTML = 'AI video editing<br>on your computer';
+  document.querySelector('.by span').textContent = 'since Oct 19, 2026';
+}
+if (params.has('social')) document.querySelector('main').className = 'social';
+// Монтажная линейка обложки. Все фрагменты кроме обложки взяты из демо Kadro.
+for (const [file, count, position] of [
+  ['../site/assets/tpl/winter.jpg', 3, 42], ['../site/assets/tpl/trip.jpg', 2, 45],
+  ['../docs/brand/powder.png', 5, 65], ['../site/assets/demo/tr/gl-Cube.jpg', 2, 50],
+  ['../site/assets/demo/filt/golden.webp', 2, 18],
+]) {
+  const block = document.createElement('div');
+  block.className = 'clip';
+  block.style.flex = count;
+  block.style.setProperty('--img', 'url(' + file + ')');
+  for (let i=0; i<count; i++) {
+    const frame = document.createElement('i');
+    frame.style.setProperty('--pos', file.endsWith('png') ? (45+i*12)+'% 38%' : '50% '+(position+i*9)+'%');
+    block.append(frame);
+  }
+  document.querySelector('.film').append(block);
+}
+// Декоративная форма волны, одинаковая при каждой сборке.
+const ctx = document.querySelector('canvas').getContext('2d');
+ctx.fillStyle = '#50dac5';
+for (let i = 0; i < 384; i++) {
+  const h = Math.round(2+10*Math.abs(Math.sin(i*.17)*Math.cos(i*.021)*Math.sin(i*2.35))+2*Math.cos(i*.83));
+  ctx.fillRect(3*i, 14-h, 2, 2*h);
+}
+for (const [file, ru, label] of [
+  ['none','Исходник','Original'], ['cinema','Кинематограф','Cinematic'], ['tealorange','Бирюза и оранж','Teal & orange'],
+  ['golden','Золотой час','Golden hour'], ['moody','Мрачный','Moody'], ['film','Плёнка','Film'],
+]) {
+  const card = document.createElement('figure');
+  card.innerHTML = '<img src="../site/assets/demo/filt/'+file+'.webp"><figcaption>'+(en?label:ru)+'</figcaption>';
+  document.querySelector('#styles').append(card);
+}
+</script>
 </html>

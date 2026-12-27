@@ -1,137 +1,119 @@
 <p align="center">
-  <img src="docs/brand/banner.png" alt="Kadro — a free video editor with AI" width="100%">
+  <img src="docs/brand/banner.en.png" width="100%" alt="Kadro — AI video editing on your computer. The original honeyjostar/kadro project since October 19, 2026.">
 </p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/latest"><img src="https://img.shields.io/github/v/release/honeyjostar/kadro?label=version&color=ff3d7f" alt="Version"></a>
-  <a href="https://github.com/honeyjostar/kadro/releases"><img src="https://img.shields.io/github/downloads/honeyjostar/kadro/total?label=downloads&color=15131a" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-15131a" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20.deb-15131a" alt="Linux: AppImage and .deb">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-15131a" alt="GPL-3.0 license"></a>
-  <a href="https://t.me/kadroOffical"><img src="https://img.shields.io/badge/Telegram-Kadro_channel-26a5e4?logo=telegram&logoColor=white" alt="Kadro channel on Telegram"></a>
+  <strong>Free video editor for Windows and Linux. Export up to 4K without a watermark.</strong><br>
+  Cut footage to a beat, turn a podcast into shorts or edit an interview from its transcript.
 </p>
 
-<h1 align="center">Kadro</h1>
+<p align="center">
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><img src="docs/brand/windows.png" width="32%" alt="Download the Kadro 1.2.0 installer for Windows 10 and 11"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip"><img src="docs/brand/portable.png" width="32%" alt="Download the Windows portable ZIP"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage"><img src="docs/brand/linux.png" width="32%" alt="Download the Linux AppImage"></a>
+</p>
 
-<p align="center"><b>A free video editor for Windows and Linux with AI features that run right on your computer.</b><br>
-Editing for TikTok, Reels, Shorts and YouTube: blogger-style captions, cutting long videos into shorts, dubbing with translation, meme buttons, clone yourself, Auto Video to the beat, Script to Video, 183 transitions, 58 effects, 47 filters, shader plugins,
-animated text, 3D objects, perspective, auto captions and offline caption translation, background removal, clean voice, 19 templates.
-Export up to 4K with no watermark, no subscription and no sign-up.</p>
+<p align="center">
+  <a href="https://github.com/honeyjostar/kadro/releases/latest"><strong>All downloads · 1.2.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://kadro-editor.github.io/">Website</a> &nbsp;·&nbsp;
+  <a href="docs/GUIDE.md">Guide (RU)</a> &nbsp;·&nbsp;
+  <a href="https://t.me/kadroOffical">Telegram</a> &nbsp;·&nbsp;
+  <a href="README.md">Русский</a>
+</p>
 
-<p align="center"><b><a href="https://github.com/honeyjostar/kadro/releases/latest">⬇ Download Kadro for Windows</a></b> — the installer is <code>Kadro-Setup-X.Y.Z.exe</code> under <b>Assets</b>. Linux: <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage">AppImage</a> or <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb">.deb</a>.<br>
-<a href="https://kadro-editor.github.io/en/">Website</a> · <a href="README.md">Русский</a> · <a href="https://t.me/kadroOffical">Telegram channel</a> · <a href="docs/BUILD.md">Building from source</a> (in Russian)</p>
+<p align="center">
+  <img src="docs/brand/logo.svg" width="24" height="24" alt="Black Kadro icon"> <strong>The original Kadro</strong> · <a href="https://github.com/honeyjostar/kadro">honeyjostar/kadro</a> · by <a href="https://github.com/honeyjostar">yaposspall</a>
+</p>
 
-> [!IMPORTANT]
-> The app is the installer on the Releases page. The green **Code → Download ZIP** button gets the source code for developers —
-> there is no app in it.
+<details>
+<summary>How to recognize this project</summary>
 
-The interface is available in **English and Russian**: Kadro picks the language of your Windows on first run, and you can switch it any time
-in **Settings → Language**. The detailed guide ([docs/GUIDE.md](docs/GUIDE.md)) and plugin docs are in Russian for now; this page covers the essentials.
+On **October 19, 2026**, [honeyjostar/kadro](https://github.com/honeyjostar/kadro) appeared on GitHub. [Kadro 0.3.0](https://github.com/honeyjostar/kadro/releases/tag/v0.3.0) came out the same day. Look for the white play symbol between two horizontal lines on a black square.
 
-## Everything runs on your computer
+On **October 22, 2026**, another repository appeared under the same name. The projects have different authors, icons and features. To get this editor, check for **github.com/honeyjostar/kadro** and open [Releases](https://github.com/honeyjostar/kadro/releases).
 
-Kadro is a regular desktop app, not a website. Your videos are never uploaded anywhere: editing, export and all AI tools run on your
-CPU and graphics card. The internet is needed only once — to download a speech recognition model, a voice or a translation model the first
-time you use it, and to check for updates (you can turn that off).
+</details>
 
-## What it can do
+## Cut a folder of clips to a beat
 
-**New: for creators**
-- **Blogger-style captions** — Hormozi, MrBeast, One word, Label, Neon, Karaoke: 1–3 words or a line, key words and numbers in color, emoji by meaning, pop-in words.
-- **Cut into shorts** — a stream, podcast or vlog: Kadro listens to the speech, finds the most gripping moments and turns each into a vertical video — the frame follows the person, creator-style captions, a hook title.
-- **Dubbing with translation** — Russian ⇄ English: recognizes the speech, translates it and voices it with another voice on the same timing, offline.
-- **Swipe check** — Kadro watches the video like TikTok does and marks where viewers will leave (a quiet start, a long static shot, pauses, quiet sound); most come with a one-click fix.
-- **Select object** — hover over the video to outline anything, click, then highlight it, darken everything around it, keep color only on it or move it to its own clip; Kadro follows it through the whole clip.
-- **Person as a separate layer** — text behind the person, a neon outline that flashes to the beat, and portrait mode with a blurred background.
-- **Clone yourself** — you, twice in the frame: Kadro takes you from another moment of the video (or a second take) and puts you on top with the background removed.
-- **Meme buttons** — dramatic zoom, to be continued…, bass boost, slow-mo with a boom; each with its own sound composed for Kadro.
-- **Studio voice** in one click and **music quieter under voice in all projects**.
-- Stickers (moving emoji), boomerang, color like another clip, sounds on cuts (whoosh, click, boom), an animated Subscribe button, a progress bar, your own logo in the corner.
-- For beginners — **your first video in 3 steps**: Kadro shows what to click, from an empty project to a finished video.
+Open **Auto Video**, select your footage and add a track. Kadro picks shots, varies their length with the music and places cuts on strong beats.
 
-**Auto Video and Script to Video**
-- Choose videos, photos and music — Kadro finds the best parts (in focus, bright, steady, with motion — no freeze frames, shake or whip pans) and cuts them on the strong beats: it finds the downbeat, phrase starts and the **drop**; clips from different files are interleaved, flashes are rare and well placed; 10 styles including **Velocity**, Beat flash, 3D zoom and Text on the beat; “Another take”.
-- **Repeat an edit from a video** (like CapCut templates): pick a video you like — Kadro finds its cuts, flashes and zooms, takes its music and puts your footage into the same slots.
-- Paste a script — Kadro splits it into scenes, voices them (6 offline voices), picks shots from your footage and adds captions that match the text.
+[![Auto Video in Kadro, from selecting footage to editing the timeline](docs/demo.gif)](docs/GUIDE.md#авто-ролик)
 
-**Editing**
-- Magnetic main track, overlays (picture in picture), text, music — as many tracks as you need; split, trim, reorder, multi-select.
-- **Markers** (key M) with names and colors; they become YouTube chapters and chapters inside the exported MP4.
-- Frame formats 9:16, 16:9, 1:1, 4:5, 3:4, 4:3, 21:9; resolution 720p–4K, 24–60 fps; opens almost any video, photo and audio file.
-- **Collect project into a folder** with media, fonts and plugins — on another computer everything is found and installed by itself; **shortcuts window** (F1).
-- Groups, keyframes, masks, chroma key with an **eraser and restore brush**, blend modes, perspective tilt and corner pinning, 3D objects (GLB, GLTF, OBJ, STL, FBX) — rotate them with the mouse, on the X/Y/Z axes, move, zoom, animate from one angle to another.
-- Speed 0.25×–4× with pitch kept, speed curves, smooth slow motion with generated frames, reverse, freeze frame.
+**Want a different cut?** Generate another version using the same footage. Every clip stays editable on the timeline, so you can swap scenes, trim a shot or change a transition by hand.
 
-**Transitions, effects, color**
-- 183 transitions, including Kadro's own Fire and Blocks shaders and 123 shaders from [gl-transitions](https://gl-transitions.com); 58 effects; 47 filters; curves, HSL, your own LUTs.
-- **Plugin catalog** with live previews and one-click install; your own GLSL transitions and effects — drop a `.glsl` file into the window.
+[Auto Video](docs/GUIDE.md#авто-ролик) · [Match a reference edit](docs/GUIDE.md#повторить-монтаж-по-ролику) · [Script to Video](docs/GUIDE.md#ролик-по-сценарию)
 
-**Text, captions, sound, AI**
-- 122 fonts plus **your own fonts** (drop `.ttf` / `.otf` into the window) and all Windows fonts; 13 text animations, karaoke word highlight.
-- **Preview a track** before putting it on the timeline.
-- Auto captions (Russian, English and 23 more languages), **offline caption translation** (Russian ⇄ English built in; to English, Russian, Ukrainian, German, Spanish,
-  French, Italian, Chinese, Arabic — others via English), replacing the original or as two lines.
-- **Subtitle files**: load `.srt` and `.vtt` (encoding detected automatically, including Windows-1251) and save captions to `.srt`.
-- **Speech recognition on the graphics card** (NVIDIA, AMD, Intel via DirectML) or the processor — Auto compares both on your recording and picks the faster one.
-- Background removal without a green screen, clean voice, remove pauses, stabilization, auto reframe, face retouch, text-to-speech.
-- Voice recording, voice effects, beat detection and snapping cuts to the beat.
+## Turn a conversation into shorts
 
-**Publishing**
-- Safe zones for TikTok, Reels and Shorts in the player and a pre-publish check.
-- MP4 (H.264), **GIF**, **MP3** (audio only) and **Telegram video sticker** (WebM 512 px, up to 3 s, transparent background) export, save the player frame as PNG (Shift+E); GPU encoding on NVIDIA (NVENC), AMD (AMF) and Intel (Quick Sync); Settings → Computer shows your GPU and why it doesn't encode, if it doesn't; autosaved drafts, `.kadro` projects.
-- **Auto-update** and **Report a bug** (a ready GitHub issue with version and log — you see everything before sending).
+Start with a podcast, interview or stream. Kadro finds self-contained excerpts, crops them vertically and keeps the speaker in frame. Pick a caption style and check where each excerpt ends.
 
-## System requirements
+[![The captions panel and two styles applied to the same words](docs/brand/shorts.png)](docs/GUIDE.md#нарезка-в-шортсы)
 
-- Windows 10 or 11, 64-bit — or Linux x86-64: Ubuntu 22.04+, Debian 12+, Mint 21+, Fedora 34+ and others with glibc 2.32+
-- 8 GB RAM (16 GB is better for 4K and background removal)
-- About 1 GB of disk space plus optional AI models (speech recognition up to 0.5 GB, translation ~165 MB per direction)
-- A graphics card is optional; NVIDIA (driver 570+), AMD and Intel speed up export
+**Transcript editing** lets you cut a bad take by selecting its words. **Studio Voice** reduces noise, and the music can automatically dip under speech. Translate and dub the result for a second language.
 
-## Install
+[Shorts](docs/GUIDE.md#нарезка-в-шортсы) · [Captions](docs/GUIDE.md#текст-и-субтитры) · [Voice and audio](docs/GUIDE.md#звук-и-голос)
 
-1. Download `Kadro-Setup-X.Y.Z.exe` from [Releases](https://github.com/honeyjostar/kadro/releases/latest).
-2. Run it. If Windows shows “Windows protected your PC”, click **More info → Run anyway** (the installer has no paid code signature).
-3. Kadro installs into `%LOCALAPPDATA%\Programs\Kadro` (no administrator rights needed) and adds shortcuts to the desktop and the Start menu.
+## One frame, five looks
 
-The portable version is the `Kadro-X.Y.Z-portable.zip` file: unpack it anywhere and run `Kadro.exe`. The installed version updates itself.
+Compare the source frame with five Kadro filters. Pick the closest match, adjust the strength and carry that look over to the next shot.
 
-**Linux:** [Kadro-x86_64.AppImage](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) for any distro (`chmod +x` and run; it adds itself to the app menu and updates itself; if it complains about FUSE, run it with `--appimage-extract-and-run`), or [Kadro-amd64.deb](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) for Ubuntu, Debian and Mint (`sudo apt install ./Kadro-amd64.deb`).
+[![Original, Cinematic, Teal and orange, Golden hour, Moody and Film](docs/brand/styles.en.png)](https://kadro-editor.github.io/#try)
 
-## Quick start
+[Try filters, transitions and captions on the website →](https://kadro-editor.github.io/#try)
 
-1. Drop videos and photos into the window (or **Add files**).
-2. Split with **S**, delete with **Delete**, drag clips to reorder.
-3. On the left — text, captions, effects, transitions, filters, AI, templates, 3D. On the right — settings of the selected clip.
-4. **Export** (Ctrl+E) — choose the quality and the folder.
+<details>
+<summary><strong>More editing tools and screenshots</strong></summary>
 
-| Key | Action |
-|---|---|
-| Space | play / pause |
-| J / K / L | back / pause / forward; press again — faster (2×, 4×, 8×) |
-| Shift+E | save the frame as an image (PNG) |
-| S or Ctrl+B | split at playhead |
-| Delete | delete selected |
-| Ctrl+D | duplicate clip |
-| Ctrl / Shift + click, Ctrl+A | select several clips / all |
-| Ctrl+Z / Ctrl+Y | undo / redo |
-| Ctrl+G / Ctrl+Shift+G | group / ungroup |
-| Ctrl+Shift+C / Ctrl+Shift+V | copy / paste clip settings |
-| ← → | by frame (with Shift — by second) |
-| Home / End | to the start / end |
-| M | marker at playhead |
-| Shift+M / Ctrl+Shift+M | next / previous marker |
-| Ctrl+wheel, + / − | timeline zoom |
-| Ctrl+S / Ctrl+E | save project / export |
+| Goal | Tools |
+| --- | --- |
+| Record a tutorial | [Screen and webcam recording](docs/GUIDE.md#запись-экрана-и-веб-камеры), microphone and silence removal |
+| Change a background | [Chroma key and feathered masks](docs/GUIDE.md#положение-анимация-маски), AI background removal |
+| Add motion | [Keyframes](docs/GUIDE.md#положение-анимация-маски), [speed ramps](docs/GUIDE.md#скорость-реверс-стоп-кадр) and [3D objects](docs/GUIDE.md#3d-объекты) |
+| Create a look | Curves, HSL, custom LUTs, [shaders and plugins](docs/GUIDE.md#шейдеры-и-плагины) |
+| Prepare a post | [Preflight checks](docs/GUIDE.md#проверка-охватов), [export](docs/GUIDE.md#экспорт) to MP4, GIF, MP3 or a video sticker |
+| Start from your phone | Send a video and a voice command to [your Telegram bot](docs/GUIDE.md#монтаж-с-телефона-telegram) and let the computer do the edit |
+
+| Timeline | Perspective | Light theme |
+| --- | --- | --- |
+| [![Timeline](docs/screenshots/editor.png)](docs/screenshots/editor.png) | [![Four-point perspective](docs/screenshots/perspective.png)](docs/screenshots/perspective.png) | [![Light theme](docs/screenshots/light.png)](docs/screenshots/light.png) |
+
+[Full guide and keyboard shortcuts in Russian](docs/GUIDE.md)
+
+</details>
+
+## Project milestones
+
+| Date | Release | Highlights |
+| --- | --- | --- |
+| Dec 1, 2026 | [1.2](https://github.com/honeyjostar/kadro/releases/tag/v1.2.0) | Linux support, voice commands from your phone and improved shot selection for music edits |
+| Nov 17, 2026 | [1.1](https://github.com/honeyjostar/kadro/releases/tag/v1.1.0) | Transcript editing, screen recording and a mode for less powerful computers |
+| Nov 10, 2026 | [1.0](https://github.com/honeyjostar/kadro/releases/tag/v1.0.0) | Shorts, creator caption styles and translated dubbing |
+| Oct 19, 2026 | [0.3](https://github.com/honeyjostar/kadro/releases/tag/v0.3.0) | First public release with a timeline, transitions and automatic captions |
+
+[Release history](https://github.com/honeyjostar/kadro/releases) · [Suggest a feature](https://github.com/honeyjostar/kadro/issues) · [Project news](https://t.me/kadroOffical)
+
+## Installation and first edit
+
+Editing on your computer requires no account or subscription. Kadro downloads AI models on first use. Speech recognition, video processing and export run locally. Files sent through the optional Telegram bot travel through Telegram.
+
+| System | Download | How to start |
+| --- | --- | --- |
+| Windows 10 / 11, x64 | [Installer · 352 MB](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe) · [Web installer](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) | Run the installer and open Kadro from the Start menu |
+| Windows, portable | [ZIP · 562 MB](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip) | Unzip and open `Kadro.exe` |
+| Linux x86-64 | [AppImage](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) | Run `chmod +x Kadro-x86_64.AppImage`, then `./Kadro-x86_64.AppImage` |
+| Ubuntu, Debian, Mint | [.deb package](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) | Run `sudo apt install ./Kadro-amd64.deb` |
+
+**Get the app from [Releases](https://github.com/honeyjostar/kadro/releases/latest).** Code → Download ZIP contains the source code. See [checksums](https://github.com/honeyjostar/kadro/releases/latest/download/SHA256SUMS.txt) and the [code signing policy](CODE_SIGNING.md).
+
+**System requirements** include 8 GB of RAM and about 1 GB of disk space plus room for AI models. We recommend 16 GB of RAM for 4K or background removal. NVIDIA, AMD and Intel GPUs can speed up export.
+
+**Start with the included demo project.** Press Space to play, place the playhead on a clip and press **S** to split. **Ctrl+Z** undoes a change, **Ctrl+E** opens export. [Keyboard shortcuts](docs/GUIDE.md#горячие-клавиши)
 
 ## Contributing
 
-Found a bug or have an idea — **Settings → Help → Report a bug** in Kadro, or open an [issue](https://github.com/honeyjostar/kadro/issues).
-Made a transition or effect? Send it to the [plugin catalog](community-plugins). Translations of the interface live in
-[`src/shared/i18n/en.json`](src/shared/i18n/en.json) — improvements are welcome.
+Kadro uses Electron, React and TypeScript, FFmpeg for export and ONNX Runtime and sherpa-onnx for local inference.
 
-News and updates: [t.me/kadroOffical](https://t.me/kadroOffical).
+[Build and test](docs/BUILD.md) · [Plugin catalog](community-plugins) · [Report a bug](https://github.com/honeyjostar/kadro/issues) · [AlternativeTo](https://alternativeto.net/software/kadro-video-editor/about/)
 
-## License
-
-Kadro is free software under the **GNU GPL v3 or later** ([LICENSE](LICENSE)). Third-party components and models — [THIRD_PARTY.md](THIRD_PARTY.md).
+By **yaposspall** ([@honeyjostar](https://github.com/honeyjostar)). [GNU GPL v3 or later](LICENSE) · [Third-party components](THIRD_PARTY.md)
