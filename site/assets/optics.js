@@ -1,5 +1,5 @@
 // Kadro's cinema prime. Lathed barrel, independent focus rings and coated optics.
-// One indexed mesh, one procedurally typeset atlas, one draw per rendered frame.
+// Shared renderer for the cinema prime and the machined Kadro badge.
 (() => {
   const box = document.querySelector('.prime');
   if (!box) return;
@@ -140,10 +140,119 @@
     return [new Float32Array(data),new Uint16Array(indices)];
   }
 
+  // Geometry follows assets/logo.svg's 64-unit viewBox, centered on (32,32).
+  // Use solid machined profiles, including the back faces exposed by disassembly.
+  function emblem() {
+    const verts=[], idx=[];
+    const face=10, titanium=11, luminous=12, pearl=13, trim=14, board=15, rubber=16;
+    function bevelRect(x,y,w,h,r) {
+      const corners=[];
+      for(let k=0;k<4;k++) {
+        const a=k*Math.PI/2;
+        const cx=x+(w/2-r)*(k===0||k===3?1:-1);
+        const cy=y+(h/2-r)*(k<2?1:-1);
+        corners.push([cx,cy,a,Math.PI/2]);
+      }
+      return corners;
+    }
+    function triangle() {
+      // The play mark has three small fillets where the bevel meets the tips.
+      const a=Math.atan2(16,8.5), r=1.05, u=r/Math.tan(a/2);
+      return [[-6+r,-8.5+u,Math.PI,Math.PI-a],[10-r/Math.cos(a),0,-a,2*a],[-6+r,8.5-u,a,Math.PI-a]];
+    }
+    function solid(corners,r,back,front,b,g,mat,edge=trim,segments=12) {
+      const ring=[];
+      for (const [cx,cy,start,range] of corners) {
+        for(let i=0;i<=segments;i++) {
+          const a=start+range*i/segments;
+          ring.push([cx,cy,Math.cos(a),Math.sin(a)]);
+        }
+      }
+      function slice(rad,z,tilt,id) {
+        const base=verts.length/10;
+        const side=Math.cos(tilt);
+        for(const [x,y,c,s] of ring) {
+          const px=(x+c*rad)/30,py=(y+s*rad)/30;
+          verts.push(px,py,z/30,c*side,s*side,Math.sin(tilt),px,py,id,g);
+        }
+        return base;
+      }
+      function join(a,b) {
+        for(let i=0;i<ring.length;i++) {
+          const j=(i+1)%ring.length;
+          idx.push(a+i,a+j,b+j,a+i,b+j,b+i);
+        }
+      }
+      for(const sign of [-1,1]) {
+        const end=sign===1?front:back;
+        const cap=slice(r-b,end,sign*Math.PI/2,mat);
+        for(let i=1;i<ring.length-1;i++)idx.push(cap,cap+i,cap+i+1);
+        let last=slice(r-b,end,sign*Math.PI/2,edge);
+        for(let i=1;i<=5;i++) {
+          const a=i*Math.PI/10;
+          const next=slice(r-b+b*Math.sin(a),end-sign*b*(1-Math.cos(a)),sign*(Math.PI/2-a),edge);
+          join(last,next);last=next;
+        }
+      }
+      join(slice(r,back+b,0,edge),slice(r,front-b,0,edge));
+    }
+    function plate(side,z0,z1,b,g,mat,edge,x=0,y=0,r=(side-32)/2) {
+      solid(bevelRect(x,y,side,side,r),r,z0,z1,b,g,mat,edge);
+    }
+    // Rear shell, board, light pipe, polished bezel and black ceramic.
+    plate(59,-9.6,-5.75,1.42,-2.25,face,titanium);
+    plate(58.5,-5.75,-5.28,.19,-2.25,rubber,trim);
+    plate(57.6,-5.28,-4.9,.15,-2.25,rubber,rubber);
+    plate(59,-4.9,-1.62,.67,-1.17,board,titanium);
+    plate(58.4,-1.6,-1.13,.14,-1.17,board,trim);
+    plate(58.9,-1.12,.36,.33,-.14,luminous,luminous);
+    plate(59.3,.36,1.1,.29,.88,rubber,rubber);
+    plate(60,1.1,5.25,1.22,.88,face,titanium);
+    plate(58.95,5.24,5.78,.24,.88,rubber,trim);
+    plate(58.2,5.77,7.36,.71,.88,face,titanium);
+    // White strokes and play symbol. Spacing and aspect match the flat brand mark.
+    for(const y of [17.75,-17.75]) {
+      const outline=bevelRect(0,y,40,4.5,2.25);
+      solid(outline,2.25,7.36,9.95,.58,1.92,pearl,trim);
+      const back=bevelRect(0,y,40,4.5,2.25);
+      solid(back,2.25,-10.36,-9.58,.35,-2.25,pearl,titanium);
+    }
+    solid(triangle(),1.05,7.36,11.38,.82,2.86,pearl,trim);
+    solid(triangle().map(([x,y,a,l])=>[-x,y,Math.PI-a,-l]),1.05,-10.47,-9.58,.38,-2.25,pearl,titanium);
+    // Four countersunk fasteners visible on the inner plate.
+    for(const x of [-18,18])for(const y of [-18,18]){
+      plate(2.4,-1.62,-1.02,.16,-1.17,trim,titanium,x,y,1.2);
+      plate(1.13,-1.02,-.99,.01,-1.17,rubber,rubber,x,y,.2);
+    }
+    return [new Float32Array(verts),new Uint16Array(idx)];
+  }
+
+  // Local anchors on the two meshes. Each streak is projected with its part
+  // and depth tested so that obscured highlights disappear behind the body.
+  function glints(logo) {
+    const anchors=logo?[
+      [-.82,.81,.241,.88],[.69,.91,.23,.88],[.97,-.53,.174,.88],
+      [-.58,-.941,.17,.88],[-.58,.66,.33,1.92],[.634,-.54,.33,1.92],
+      [.286,.018,.376,2.86],[-.78,.847,-.035,-1.17],[-.4,.967,.01,-.14]
+    ]:[
+      [-.66,.711,.765,2],[.947,-.23,.765,2],[.29,-.924,.767,2],
+      [-.32,.39,.728,2],[.53,-.251,.706,2],[-.566,.69,.299,1],
+      [.777,.305,.219,0],[-.72,.59,.133,-1]
+    ];
+    const v=[],idx=[];
+    anchors.forEach(([x,y,z,g],i)=>{
+      for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]]) v.push(x,y,z,0,0,1,u,w,i+32,g);
+      const k=i*4;
+      idx.push(k,k+1,k+2,k,k+2,k+3);
+    });
+    return [new Float32Array(v),new Uint16Array(idx)];
+  }
+
   const vertex=`
   attribute vec3 pos, normal;
   attribute vec4 info;
   uniform vec4 pose;
+  uniform float logo;
   uniform vec4 motion;
   varying vec3 N, P;
   varying vec4 meta;
@@ -152,17 +261,28 @@
     vec3 p=pos, n=normal;
     float g=info.w;
     float dial=motion.x;
-    float theta = -.18 + (g < -1.5 ? -.12 : g < -.5 ? .52+dial : .53);
-    theta += g * pose.z * .16;
+    float theta=logo>.5 ? 0. : -.18 + (g < -1.5 ? -.12 : g < -.5 ? .52+dial : .53) + g*pose.z*.16;
     p.xy=rot(theta)*p.xy;
     n.xy=rot(theta)*n.xy;
-    p.z += (g + (g < -1.5 ? -.26 : g < -.5 ? -.16 : g > 1.5 ? -.29 : .04)) * pose.z * .67;
+    float dz=g + (g < -1.5 ? -.26 : g < -.5 ? -.16 : g > 1.5 ? -.29 : .04);
+    if(logo>.5 && g>1.5) {
+      // Fan out the rails and the play mark as they leave the front panel.
+      float swing=pose.z*(g>2.5 ? -.91 : -.55);
+      p.z-=.30;
+      p.xz=rot(swing)*p.xz; n.xz=rot(swing)*n.xz;
+      p.z+=.30;
+    }
+    p.z += (logo>.5 ? (g-.22)*.69 : dz*.67) * pose.z;
     p.yz=rot(-pose.y)*p.yz; n.yz=rot(-pose.y)*n.yz;
     p.xz=rot(-pose.x)*p.xz; n.xz=rot(-pose.x)*n.xz;
     p.xy=rot(motion.y)*p.xy; n.xy=rot(motion.y)*n.xy;
     P=p; N=n; meta=info;
     float d=6.9-p.z;
     vec2 screen=p.xy*pose.w*vec2(motion.z,1.);
+    if(info.z>31.5) {
+      screen+=info.xy*vec2(motion.z,1.)*.245*pose.w/4.83*d;
+      p.z+=.076;
+    }
     gl_Position=vec4(screen, -1.25*p.z, d);
   }`;
 
@@ -170,6 +290,7 @@
   precision highp float;
   varying vec3 N, P;
   varying vec4 meta;
+  uniform vec4 pose;
   uniform sampler2D letters;
   uniform vec4 motion;
   uniform vec3 hot, cold;
@@ -179,8 +300,121 @@
   float arc(float r, float rad, float spread, float c, float width) {
     return glow(r-rad,spread)*glow(c,width);
   }
+  // Light rig: direction in the image plane, intensity, flare gain, finish.
+  uniform vec4 rig;
+  uniform float logo;
+  mat2 circle(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+  float grain(vec2 st) {
+    vec3 p=fract(st.xyx*vec3(.1031,.103,.0973));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  vec3 finish(vec3 rgb,vec2 uv,float line) {
+    vec2 weave=circle(.69)*uv*45.;
+    vec2 cell=fract(weave);
+    float dir=step(2.,mod(floor(weave.x)+floor(weave.y),4.));
+    float thread=mix(cell.x,cell.y,dir);
+    float fleck=grain(floor(uv*840.))-.5;
+    if(rig.w<.5) {
+      // Fine brushed grain follows the part as it spins.
+      float brush=grain(floor(uv*vec2(19.,1100.)))-.5;
+      return rgb+brush*.031+fleck*.021;
+    }
+    if(rig.w<1.5) {
+      float pattern=sin(thread*3.14159)*(.78+.14*sin(thread*39.));
+      return rgb*.64 + (.022+.17*pattern)*mix(.48,1.,dir)+fleck*.024;
+    }
+    vec3 sky=mix(cold,hot,smoothstep(-.4,.4,line));
+    return rgb*.57+vec3(.17,.18,.22)+sky*(.25+.39*glow(line+.32,.42))
+      +.47*glow(line-.33,.21)+.53*glow(line+.39,.045)-.33*glow(line-.07,.084);
+  }
+  vec3 badge(vec2 uv,vec3 n,vec3 eye,float id) {
+    vec2 k=vec2(cos(rig.x),sin(rig.x));
+    vec3 L=normalize(vec3(k,.96));
+    vec3 r=reflect(-eye,n);
+    float rim=1.-abs(dot(n,eye));
+    float facing=dot(n,L);
+    vec2 p=circle(-rig.x)*P.xy;
+    vec2 e=circle(-rig.x)*r.xy;
+    float sweep=.68*p.x+.32*p.y+.49*e.x-.22*e.y;
+    float strip=sweep-.13*sq(p.y);
+    float v=.58*e.x+.68*e.y;
+    vec3 shade=mix(cold,hot,smoothstep(-.8,.72,p.x+.23*e.y));
+    // Broad softboxes and narrow strip lights reflected in milled bevels.
+    vec3 metal=vec3(.069,.077,.105)+.16*max(facing,0.)+rim*.16;
+    metal+=hot*(.7*glow(v-.55,.38)+.58*glow(e.y+.45,.15));
+    metal+=cold*(.62*glow(v+.48,.24)+.61*glow(e.x+.38,.19));
+    metal+=vec3(.96,.93,1.)*(.92*glow(v-.76,.091)+.72*glow(e.y+.67,.08)+.49*glow(v+.48,.046));
+    metal*=.77+.22*cos(p.x*5.-e.x)+.22*glow(strip-.56,.18);
+    float fine=grain(floor(uv*700.))-.5;
+    if(id==11. || id==14.) {
+      float strength=id==11. ? .78 : 1.18;
+      return strength*metal+fine*.044 + shade*glow(abs(facing)-.72,.05)*.19;
+    }
+    if(id==13.) {
+      vec3 pearl=vec3(.81,.825,.89)+.19*facing+.17*glow(strip-.59,.33);
+      pearl+=.16*shade-.17*glow(strip+.22,.15);
+      return pearl+fine*.017+metal*.07;
+    }
+    if(id==16.) return .025+metal*.13+fine*.045;
+    // Signed distance to the brand outline, capsule strokes and play mark.
+    vec2 b=abs(uv)-.53333;
+    float edge=.46667-length(max(b,vec2(0.)))-min(0.,max(b.x,b.y));
+    if(id==12.) {
+      // Etched light guide. The inner Fresnel tracks become visible when opened.
+      float radius=length(uv);
+      float trace=glow(p.x-.71,.26)+glow(p.x+.56,.18);
+      float power=.12+glow(edge-.025,.062)+.45*glow(edge-.114,.008);
+      power+=.083*(1.+cos(147.*radius))*smoothstep(.26,.65,radius);
+      power+=.56*glow(radius-.59,.015)+.25*glow(radius-.52,.003);
+      float arrow=max(-uv.x-.20,abs(uv.y)*.882+.469*(uv.x-.333));
+      power+=.86*glow(arrow,.018);
+      return shade*power*(.97+.39*trace)+vec3(.017,.017,.041)+metal*.057;
+    }
+    if(id==15.) {
+      vec2 grid=abs(uv);
+      float side=max(grid.x,grid.y),minor=min(grid.x,grid.y);
+      float wire=step(.85,fract(minor*25.))*step(.35,side)*step(minor,.34)*step(side,.76);
+      float chip=1.-smoothstep(.297,.302,side);
+      float pin=glow(side-.331,.029)*step(.45,fract(minor*25.));
+      return .048+.10*metal+.13*shade+chip*(.035+metal*.19)
+        +(.73*glow(side-.307,.005)+pin+.35*wire+glow(edge-.168,.008))*mix(shade,vec3(1.,.72,.3),.48);
+    }
+    vec3 body=vec3(.028,.028,.052)+.038*max(facing,0.);
+    body+=shade*(.31*glow(edge-.043,.125)+.21*glow(strip-.86,.33)+.12*glow(sweep+.83,.38));
+    body+=vec3(.82,.83,1.)*(.167*glow(strip-.81,.32)+.054*glow(strip-.82,.07));
+    body+=.085*rim+.075*shade*glow(strip+.34,.23);
+    body=finish(body,uv,strip);
+    // Inset pinstripe and contact shadow beneath the solid white mark.
+    body+=glow(edge-.078,.003)*shade*.37;
+    vec2 u=uv+vec2(.014,.028);
+    float rail=length(vec2(max(0.,abs(u.x)-.592),abs(u.y)-.592))-.075;
+    float tri=max(-u.x-.2,abs(u.y)*.882+.469*(u.x-.333));
+    float marks=max(0.,min(rail,tri));
+    float contact=glow(marks,.047);
+    float attached=1.-smoothstep(0.,.27,pose.z);
+    body*=1.-.84*contact*attached;
+    body+=shade*.15*glow(marks,.12)*attached;
+    return body;
+  }
+  vec4 star(vec2 q,float index,vec3 n,vec3 eye) {
+    vec2 k=vec2(cos(rig.x),sin(rig.x));
+    float focus=dot(normalize(P.xy+vec2(.0001)),k);
+    float alignment=glow(focus-1.,.115)+.7*glow(focus+.97,.1);
+    float power=alignment*smoothstep(.03,.52,dot(n,eye))*rig.z*rig.y;
+    power*=.83+.17*cos(index*14.+motion.w*3.);
+    vec2 d=circle(.36)*q;
+    float rad=length(q);
+    float rays=fall(q,vec2(.73,.006))+.68*fall(q,vec2(.011,.29))+.51*fall(d,vec2(.016,.22));
+    float glowA=.4*glow(rad,.27)+1.2*glow(rad,.075);
+    float beam=(rays+glowA)*(1.-smoothstep(.65,1.,rad))*power;
+    vec3 hue=mix(cold,hot,smoothstep(-.4,.4,focus));
+    vec3 sparkle=mix(hue,vec3(1.),.76*glow(rad,.138));
+    return vec4(sparkle,min(1.,beam));
+  }
   vec3 glass(vec2 q,float r,vec3 V,float phase) {
     // Reflections of strip lights at different optical depths.
+    q=circle(2.30383-rig.x)*q;
     vec2 shift=V.xy*.28+vec2(.065*cos(phase),.056*sin(phase));
     vec2 d=q+shift;
     float a=atan(d.y,d.x),t=length(d);
@@ -227,12 +461,18 @@
   }
   void main() {
     vec3 n=normalize(N), eye=normalize(vec3(0.,0.,6.9)-P);
+    if(meta.z>31.5) {
+      gl_FragColor=star(meta.xy,meta.z,n,eye);
+      return;
+    }
     if(dot(n,eye)<0.) n=-n;
     float id=floor(meta.z+.5);
     float angle=(.25-meta.x)*6.2831853;
     vec2 circ=vec2(cos(angle),sin(angle));
     vec3 rgb;
-    if(id>=8.){
+    if(logo>.5) {
+      rgb=badge(meta.xy,n,eye,id);
+    } else if(id>=8.){
       float lensAngle=(2.-meta.w)*.81;
       vec2 uv=mat2(cos(lensAngle),sin(lensAngle),-sin(lensAngle),cos(lensAngle))*circ;
       rgb=glass(uv*meta.y,meta.y,eye,motion.w+meta.w*.52);
@@ -246,7 +486,8 @@
         n=normalize(n+.17*sin(wave)*normalize(vec3(-n.y,n.x,.01)));
       }
       vec3 r=reflect(-eye,n);
-      float side=dot(n,normalize(vec3(-.48,.8,.42)));
+      r.xy=circle(2.30383-rig.x)*r.xy;
+      float side=dot(n,normalize(vec3(cos(rig.x),sin(rig.x),.42)));
       float back=dot(n,normalize(vec3(.48,-.4,-.78)));
       float edge=pow(1.-abs(dot(n,eye)),2.);
       float stripe=dot(r,vec3(.39,.90,.2));
@@ -268,9 +509,10 @@
         if(id==1.) rgb=rgb*(.61+.12*circ.y)+.11*glow(circ.y-.80,.26);
         rgb=mix(rgb,glyph.rgb*(.82+.13*side)+.1*spec,glyph.a);
       }
+      if(id<.5||id==4.) rgb=finish(rgb,vec2(meta.x*5.,P.z),stripe);
       rgb+=(noise-.5)*.021;
     }
-    gl_FragColor=vec4(rgb,1.);
+    gl_FragColor=vec4(max(vec3(0.),rgb)*rig.y,1.);
   }`;
 
   function renderer(gl) {
@@ -288,17 +530,35 @@
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const [mesh,idx]=barrel();
-    function bind(type,data) {
-      gl.bindBuffer(type,gl.createBuffer());
-      gl.bufferData(type,data,gl.STATIC_DRAW);
+    // Each object and its highlights own a pair of immutable buffers.
+    function upload([mesh,indices]) {
+      function buffer(target,bytes) {
+        const handle=gl.createBuffer();
+        gl.bindBuffer(target,handle);
+        gl.bufferData(target,bytes,gl.STATIC_DRAW);
+        return handle;
+      }
+      const vertices=buffer(gl.ARRAY_BUFFER,mesh);
+      const elements=buffer(gl.ELEMENT_ARRAY_BUFFER,indices);
+      const attributes=[['pos',3,0],['normal',3,12],['info',4,24]]
+        .map(([name,size,offset])=>[gl.getAttribLocation(program,name),size,offset]);
+      return ()=>{
+        gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
+        for(const [loc,size,offset] of attributes) {
+          gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset);
+          gl.enableVertexAttribArray(loc);
+        }
+        gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+      };
     }
-    bind(gl.ARRAY_BUFFER,mesh);
-    bind(gl.ELEMENT_ARRAY_BUFFER,idx);
-    for(const [name,size,offset] of [['pos',3,0],['normal',3,12],['info',4,24]]) {
-      const loc=gl.getAttribLocation(program,name);
-      gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset);
-      gl.enableVertexAttribArray(loc);
+    const models={};
+    function getMesh(kind) {
+      if(!models[kind]) {
+        const mark=kind==='logo';
+        models[kind]={parts:upload(mark?emblem():barrel()),sparkles:upload(glints(mark))};
+      }
+      return models[kind];
     }
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,engravings());
@@ -309,14 +569,26 @@
     gl.enable(gl.DEPTH_TEST);
     const uniform=name=>gl.getUniformLocation(program,name);
     const pose=uniform('pose'),motion=uniform('motion'),hot=uniform('hot'),cold=uniform('cold');
-    return ({yaw,pitch,spread,turn,roll,time,lights,zoom})=>{
+    const logo=uniform('logo'),rig=uniform('rig');
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    return ({yaw,pitch,spread,turn,roll,time,lights,zoom,kind,lighting})=>{
+      const mesh=getMesh(kind);
+      gl.uniform1f(logo,kind==='logo'?1:0);
+      gl.uniform4fv(rig,lighting);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform4f(pose,yaw,pitch,spread,zoom);
       gl.uniform4f(motion,turn,roll,canvas.height/canvas.width,time);
       gl.uniform3fv(hot,lights[0]);
       gl.uniform3fv(cold,lights[1]);
-      gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
+      mesh.parts();
+      if(lighting[2]>0) {
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        mesh.sparkles();
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
     };
   }
 
@@ -334,29 +606,97 @@
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
   const ease=(t,b,e)=>{const u=clamp((t-b)/(e-b),0,1); return u*u*(3-2*u);};
   const pad=x=>String(x).padStart(2,'0');
-  const start=-.66;
   let time=0, lights=0, playing=false, visible=false, frameId=0, prev=0;
-  let yaw=start, pitch=.21, spread=0, roll=-.28, dial=0;
+  let yaw,pitch,spread,roll,dial;
   let anim,grab,draw,seen,first=true;
   let tiltX=0,tiltY=0,offsetX=0,offsetY=0;
+  const lightPanel=$('#light-controls'),toggle=$('[data-light-panel]');
+  const note=$('.art-note'), share=$('[data-share-art]'), save=$('[data-save-art]');
+  const en=html.lang==='en';
+  const finishes=['satin','carbon','chrome'];
+  const settings=['light-angle','light-power','glint','art-spread'].map(id=>document.getElementById(id));
+  let kind='logo',surface=0,noticeTimer;
+  const initial=()=>kind==='logo'?-.49:-.66;
+  const zoomFor=(open,mark=kind==='logo')=>mark?4.71/(1+open*.79):4.83/(1+open*.86);
   const sprite=new Image();
+  function say(message,link) {
+    clearTimeout(noticeTimer);
+    note.hidden=false;
+    note.textContent=message;
+    if(link) {
+      const field=document.createElement('input');
+      field.readOnly=true;
+      field.value=link;
+      field.setAttribute('aria-label',message);
+      note.append(field);
+      field.select();
+    }
+    noticeTimer=setTimeout(()=>{note.hidden=true;},link?18000:2800);
+  }
+  function displayValue(input) {
+    const value=input.value+input.dataset.unit;
+    input.previousElementSibling.textContent=value;
+    input.setAttribute('aria-valuetext',value);
+  }
+  function lightValues() {
+    return [+settings[0].value*tau/360,+settings[1].value/100,+settings[2].value/100,surface];
+  }
+  function setSurface(i) {
+    surface=i;
+    lightPanel.querySelectorAll('[data-surface]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.surface===finishes[i])));
+    update();
+  }
+  function openPanel(open) {
+    lightPanel.hidden=!open;
+    $('.cinema').classList.toggle('tuning',open);
+    toggle.setAttribute('aria-expanded',String(open));
+    if(open && matchMedia('(max-width:810px)').matches) {
+      $('.model-bar').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+    }
+  }
+  function setLight(i) {
+    lights=i;
+    $('.optics').dataset.light=String(i);
+    box.querySelectorAll('[data-lamp]').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.lamp)===i)));
+    update();
+  }
+  function setObject(model) {
+    kind=model;
+    box.querySelectorAll('[data-object]').forEach(b=>{
+      const active=b.dataset.object===model;
+      b.setAttribute('aria-pressed',String(active));
+      if(active)scene.setAttribute('aria-label',b.dataset.turn);
+    });
+    if(!draw)fallback();
+  }
   function fallback() {
     draw=null;
+    seen=false;
+    toggle.disabled=true;
+    save.disabled=true;
     box.classList.remove('ready');
-    sprite.onload=()=>{ seen=true; update(); };
-    sprite.src=box.dataset.skin+'prime-turn.webp';
+    openPanel(false);
+    still.style.cssText='';
+    const file=kind==='logo'?'mark':'prime';
+    still.src=box.dataset.skin+file+'.webp';
+    sprite.onload=()=>{seen=true;save.disabled=false;update();};
+    sprite.src=box.dataset.skin+file+'-turn.webp';
     update();
   }
   function rebuild() {
     try {
-      const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'low-power'});
+      const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
       draw=gl && renderer(gl);
     } catch (error) {
       console.warn('Kadro WebGL',error);
       draw=null;
     }
-    // The same mesh baked to a small turntable. Fetch only on fallback.
-    if(!draw) fallback();
+    if(!draw)fallback();
+    else {
+      toggle.disabled=false;
+      save.disabled=false;
+      scene.style.overflow='';
+    }
     resize();
   }
   function resize() {
@@ -367,15 +707,19 @@
     }
     update();
   }
+  function paint() {
+    draw({yaw:yaw+offsetX,pitch:pitch+offsetY,spread,turn:dial,roll,time:time*tau/18,lights:lightSets[lights],
+      zoom:zoomFor(spread),kind,lighting:lightValues()});
+  }
+  function angleNow() {return Math.round((((yaw-initial())/tau)%1+1)%1*360)%360;}
+  function spriteIndex() {return Math.round(angleNow()/15)%24+(spread>.49?24:0);}
   function render() {
-    const angle=Math.round((((yaw-start)/tau)%1+1)%1*360)%360;
     const t=Math.floor(time);
-    const z=4.83/(1+spread*.86);
     if(draw) {
-      draw({yaw:yaw+offsetX,pitch:pitch+offsetY,spread,turn:dial,roll,time:time*tau/18,lights:lightSets[lights],zoom:z});
+      paint();
       if(!box.classList.contains('ready'))box.classList.add('ready');
     } else if(seen) {
-      const n=(Math.round(angle/15)%24)+(spread>.49?24:0);
+      const n=spriteIndex();
       still.style.objectFit='fill';
       still.style.width='800%';
       still.style.height='600%';
@@ -384,7 +728,11 @@
       scene.style.overflow='hidden';
       if(still.src!==sprite.src) still.src=sprite.src;
     }
-    scene.setAttribute('aria-valuenow',angle);
+    scene.setAttribute('aria-valuenow',angleNow());
+    if(+settings[3].value!==Math.round(spread*100)) {
+      settings[3].value=Math.round(spread*100);
+      displayValue(settings[3]);
+    }
     const pressed=String(spread>.5);
     if(pressed!==explode.getAttribute('aria-pressed')){
       explode.setAttribute('aria-pressed',pressed);
@@ -398,10 +746,11 @@
   }
   function poseAt(t) {
     const open=ease(t,5.6,8)-ease(t,10.4,12.6);
+    const badge=kind==='logo';
     return {
-      yaw:start+.84*ease(t,.35,4.7)-1.48*ease(t,4.7,8.7)+.64*ease(t,8.7,13)-tau*ease(t,13,17.92),
-      pitch:.21-.36*Math.sin(t*tau/18),
-      spread:open,roll:-.28+.17*Math.sin(t*tau/9),
+      yaw:initial()+.84*ease(t,.35,4.7)-(badge ? 1.57:1.48)*ease(t,4.7,8.7)+(badge ? .73:.64)*ease(t,8.7,13)-tau*ease(t,13,17.92),
+      pitch:(badge ? .235:.21)-.36*Math.sin(t*tau/18),
+      spread:open,roll:(badge ? -.215:-.28)+.17*Math.sin(t*tau/9),
       dial:.88*Math.sin(t*tau/18)
     };
   }
@@ -464,12 +813,117 @@
   function turnTo(t) {pause();time=t;move(poseAt(t));}
   explode.onclick=()=>turnTo(spread>.5?0:8.7);
   $('.reframe').onclick=()=>turnTo(0);
-  for (const b of box.querySelectorAll('[data-lamp]')) b.onclick=()=>{
-    lights=Number(b.dataset.lamp);
-    $('.optics').dataset.light=String(lights);
-    box.querySelectorAll('[data-lamp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-    update();
+  function freezeView() {
+    yaw+=offsetX;pitch+=offsetY;
+    tiltX=tiltY=offsetX=offsetY=0;
+    pause();
+  }
+  for(const b of box.querySelectorAll('[data-object]')) b.onclick=()=>{
+    if(kind===b.dataset.object)return;
+    const run=playing;
+    freezeView();
+    setObject(b.dataset.object);
+    time=0;
+    fromTimeline();
+    if(run)setPlay(true,false);
   };
+  toggle.onclick=()=>openPanel(lightPanel.hidden);
+  function closePanel() {openPanel(false);toggle.focus({preventScroll:true});}
+  $('[data-close-light]').onclick=closePanel;
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!lightPanel.hidden)closePanel();
+  });
+  for (const b of box.querySelectorAll('[data-lamp]')) b.onclick=()=>setLight(Number(b.dataset.lamp));
+  for (const b of lightPanel.querySelectorAll('[data-surface]')) b.onclick=()=>setSurface(finishes.indexOf(b.dataset.surface));
+  for(const [i,input] of settings.entries()) {
+    displayValue(input);
+    input.oninput=()=>{
+      if(i===3) {
+        freezeView();
+        spread=+input.value/100;
+      }
+      displayValue(input);
+      update();
+    };
+  }
+  function applyRig(values) {
+    values.forEach((v,i)=>{settings[i].value=v;displayValue(settings[i]);});
+    update();
+  }
+  $('[data-art-default]').onclick=()=>{
+    setLight(0);setSurface(0);applyRig([132,100,95]);turnTo(0);
+  };
+  $('[data-art-random]').onclick=()=>{
+    const pick=n=>Math.floor(Math.random()*n);
+    setLight((lights+1+pick(2))%3);
+    setSurface((surface+1+pick(2))%3);
+    applyRig([pick(360),82+pick(48),70+pick(110)]);
+  };
+  // Capture the exact camera, independent of screen DPR. Copy immediately
+  // while the WebGL framebuffer is still valid, then restore the live view.
+  save.onclick=async()=>{
+    freezeView();
+    const art=document.createElement('canvas');
+    const w=canvas.width,h=canvas.height;
+    const name='Kadro-'+kind+'-'+finishes[surface]+'.png';
+    try {
+      save.disabled=true;
+      if(draw) {
+        art.width=canvas.width=1560;
+        art.height=canvas.height=1440;
+        paint();
+        art.getContext('2d').drawImage(canvas,0,0);
+        canvas.width=w;canvas.height=h;
+        render();
+      } else {
+        const n=spriteIndex();
+        art.width=sprite.naturalWidth/8;
+        art.height=sprite.naturalHeight/6;
+        const c=art.getContext('2d'),filter=getComputedStyle(still).filter;
+        if(filter!=='none')c.filter=filter;
+        c.drawImage(sprite,(n%8)*art.width,Math.floor(n/8)*art.height,art.width,art.height,0,0,art.width,art.height);
+      }
+      const file=await new Promise(resolve=>art.toBlob(resolve,'image/png'));
+      if(!file)throw Error('PNG');
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(file);
+      a.download=name;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      say((en?'Transparent PNG':'PNG без фона')+' · '+art.width+' × '+art.height);
+    } catch {
+      say(en?'Could not save this view':'Не удалось сохранить ракурс');
+    } finally {
+      if(draw&&canvas.width!==w){canvas.width=w;canvas.height=h;update();}
+      save.disabled=false;
+    }
+  };
+  // A shareable URL contains only bounded numeric scene parameters.
+  share.onclick=async()=>{
+    freezeView();
+    const base=location.protocol==='file:'?'https://kadro-editor.github.io/'+(en?'en/':''):location.origin+location.pathname;
+    const parts=[kind,lights,surface,...settings.slice(0,3).map(x=>Number(x.value)),
+      ...[yaw%tau,pitch,spread,roll,dial%tau,time].map(x=>Math.round(x*10000)/10000)];
+    const url=base+'#art='+parts.join(',');
+    try {
+      await navigator.clipboard.writeText(url);
+      say(en?'Scene link copied':'Ссылка на сцену скопирована');
+    } catch {
+      say(en?'Copy the scene link':'Скопируй ссылку на сцену',url);
+    }
+  };
+  function restoreScene() {
+    if(!location.hash.startsWith('#art='))return;
+    const [model,...values]=location.hash.slice(5,180).split(',');
+    const v=values.map(Number);
+    const limits=[[0,2],[0,2],[0,360],[25,175],[0,200],[-6.284,6.284],[-1.36,1.36],[0,1],[-1,1],[-6.284,6.284],[0,18]];
+    if(!['lens','logo'].includes(model)||v.length!==limits.length||v.some((x,i)=>
+      !values[i]||!Number.isFinite(x)||x<limits[i][0]||x>limits[i][1]||(i<5&&!Number.isInteger(x))))return;
+    freezeView();
+    setObject(model);setLight(v[0]);setSurface(v[1]);applyRig(v.slice(2,5));
+    [yaw,pitch,spread,roll,dial,time]=v.slice(5);
+    update();
+  }
   scene.onpointerdown=e=>{
     if(!e.isPrimary || e.button!==0) return;
     grab={x:e.clientX,y:e.clientY,id:e.pointerId};
@@ -514,6 +968,7 @@
   };
   const enabled=()=>!reduced.matches&&!navigator.connection?.saveData;
   reduced.addEventListener('change',()=>setPlay(enabled()));
+  fromTimeline();
   setPlay(enabled());
   new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;prev=0;
@@ -526,4 +981,6 @@
   canvas.addEventListener('webglcontextrestored',rebuild);
   new ResizeObserver(resize).observe(scene);
   rebuild();
+  restoreScene();
+  window.addEventListener('hashchange',restoreScene);
 })();
