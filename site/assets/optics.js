@@ -415,10 +415,13 @@
     body+=glow(edge-.078,.003)*shade*.37;
     vec2 u=uv+vec2(.014,.028);
     float rail=length(vec2(max(0.,abs(u.x)-.592),abs(u.y)-.592))-.075;
+    // The rear plate carries a mirrored triangle so it reads forward from behind.
+    bool rear=meta.w < -2.;
+    if(rear) u.x=-u.x;
     float tri=max(-u.x-.2,abs(u.y)*.882+.469*(u.x-.333));
     float marks=max(0.,min(rail,tri));
     float contact=glow(marks,.047);
-    float attached=1.-smoothstep(0.,.27,pose.z);
+    float attached=rear ? 1. : 1.-smoothstep(0.,.27,pose.z);
     body*=1.-.84*contact*attached;
     body+=shade*.15*glow(marks,.12)*attached;
     return body;
