@@ -32,22 +32,24 @@ test('каждый фон рисуется в карточке (шейдер с�
   }
 });
 
-test('фон на таймлайн и в экспорт: 15 с, кадр не чёрный и движется', async () => {
-  await act(win, 'newProjectAction');
-  await win.getByTestId('bg-group-calm').click();
-  await win.getByTestId('bg-stars').click();
-  await expect.poll(async () => (await project(win)).tracks[0].clips.length).toBe(1);
-  const p = await project(win);
-  const c = p.tracks[0].clips[0] as MediaClip;
-  expect(c.out - c.in).toBe(15);
-  expect(c.effects?.[0].type).toBe('gl:bg_stars');
-  const out = path.join(os.tmpdir(), 'kadro-e2e', 'bg_export.mp4');
-  fs.rmSync(out, { force: true });
-  const r = await act(win, 'exportTo', out, 360, 30);
-  expect(r.ok, r.error).toBe(true);
-  const a = rawFrame(['-ss', '3', '-i', out], 64, 114);
-  const b = rawFrame(['-ss', '9', '-i', out], 64, 114);
-  const mean = a.reduce((s, v) => s + v, 0) / a.length;
-  expect(mean).toBeGreaterThan(6);
-  expect(frameDiff(a, b).mean).toBeGreaterThan(0.3);
-});
+for (const [id, effect] of [['stars', 'gl:bg_stars'], ['motion-silk', 'gl:bg_motion_silk']]) {
+  test(`Фон ${id} на таймлайне и в экспорте движется все 15 секунд`, async () => {
+    await act(win, 'newProjectAction');
+    await win.getByTestId('bg-group-calm').click();
+    await win.getByTestId(`bg-${id}`).click();
+    await expect.poll(async () => (await project(win)).tracks[0].clips.length).toBe(1);
+    const p = await project(win);
+    const c = p.tracks[0].clips[0] as MediaClip;
+    expect(c.out - c.in).toBe(15);
+    expect(c.effects?.[0].type).toBe(effect);
+    const out = path.join(os.tmpdir(), 'kadro-e2e', `bg_${id}_export.mp4`);
+    fs.rmSync(out, { force: true });
+    const r = await act(win, 'exportTo', out, 360, 30);
+    expect(r.ok, r.error).toBe(true);
+    const a = rawFrame(['-ss', '3', '-i', out], 64, 114);
+    const b = rawFrame(['-ss', '9', '-i', out], 64, 114);
+    const mean = a.reduce((s, v) => s + v, 0) / a.length;
+    expect(mean).toBeGreaterThan(6);
+    expect(frameDiff(a, b).mean).toBeGreaterThan(0.3);
+  });
+}

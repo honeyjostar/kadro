@@ -2,16 +2,13 @@
 // Клип-основа — чёрная картинка; фон кладётся на неё эффектом gl:bg_*. amount — насколько фон закрывает клип
 // (1 — целиком, меньше — сквозь него видно то, что в клипе). Всё зависит только от времени — экспорт совпадает с плеером.
 // Свои фоны в том же формате — в папку плагинов (docs/PLUGINS.md).
+import { MOTION_BACKGROUNDS } from '../backgrounds';
+import { tx } from '../i18n';
+import { SCENE_NOISE, SCENES } from './scene-library';
 
 const MIX = `
 vec4 put(vec2 uv, vec3 col) { return vec4(mix(getColor(uv).rgb, col, clamp(amount * 1.25, 0.0, 1.0)), 1.0); }
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
+${SCENE_NOISE}
 vec3 hueShift(vec3 c, float h) {
   const vec3 k = vec3(0.57735);
   float a = h * 6.2831853;
@@ -511,6 +508,26 @@ vec4 effect(vec2 uv) {
 }
 `,
 };
+
+// На сайте и в редакторе scene() получает одинаковые координаты, секунды и отношение сторон.
+for (const { key, label, hint } of MOTION_BACKGROUNDS) {
+  RAW[`bg_motion_${key}`] = `// Name: ${tx('Фон «{0}»', label)}
+// Author: Kadro
+// License: GPL-3.0-or-later
+// Description: ${hint}
+// Tags: background, motion, ${key}
+// @range(0, 3) ${tx('Скорость')}
+uniform float speed; // = 1.0
+// @range(0, 1) ${tx('Оттенок')}
+uniform float hue; // = 0.0
+//#lib
+${SCENES[key]}
+vec4 effect(vec2 uv) {
+  vec3 col = scene(uv, time * speed, ratio);
+  return put(uv, clamp(hueShift(col, hue), 0.0, 1.0));
+}
+`;
+}
 
 /** Исходники фонов: общий кусок (put, шум, сдвиг оттенка) — вместо строки «//#lib». */
 export const GL_BACKGROUND_SOURCES: Record<string, string> = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, v.replace('//#lib', MIX)]));

@@ -25,7 +25,19 @@ export const BG_GROUPS: { id: BgGroup; label: string }[] = [
   { id: 'split', label: tx('Для разделённого экрана') },
 ];
 
+// Одни и те же названия и подсказки для карточки и для эффекта на таймлайне.
+// Отдельный префикс сохраняет старые проекты, в частности фон aurora.
+export const MOTION_BACKGROUNDS = [
+  { key: 'silk', label: tx('Шёлк'), hint: tx('Розовые и синие блики скользят по складкам шёлка'), group: 'calm', swatch: 'linear-gradient(140deg,#160723 12%,#ff267b 34%,#351076 49%,#407cff 72%,#08071a)' },
+  { key: 'aurora', label: tx('Полярная ночь'), hint: tx('Северное сияние отражается в горном озере'), group: 'calm', swatch: 'linear-gradient(160deg,#051332 12%,#7e42e5 27%,#33efc6 39%,#041325 60%,#205478 79%,#05091d)' },
+  { key: 'glass', label: tx('Стекло'), hint: tx('Перламутровые блики на изогнутом стекле'), group: 'calm', swatch: 'radial-gradient(ellipse at 42% 45%,#edf6ff 20%,#798bdc 28%,#ddceff 35%,#fff 41%,#84bef2 44%,#f0eefb 62%)' },
+  { key: 'eclipse', label: tx('Затмение'), hint: tx('Светящийся край планеты на фоне туманности'), group: 'calm', swatch: 'radial-gradient(circle at 54% 46%,#040414 28%,#d1c5ff 29%,#6927cb 32%,#19154b 43%,#060416 80%)' },
+  { key: 'coast', label: tx('Горное озеро'), hint: tx('Луна и облака над горами в сиреневой дымке'), group: 'calm', swatch: 'radial-gradient(circle at 62% 24%,#fff 0 7%,transparent 7.5%),linear-gradient(#8ba0ef,#fed5ea 43%,#827fbb 56%,#433773 70%,#baa9ea)' },
+  { key: 'pulse', label: tx('Пульс'), hint: tx('Световые волны бегут по неоновому рельефу'), group: 'neon', swatch: 'repeating-radial-gradient(ellipse at 55% 40%,#04122b 0 12%,#239aff 13%,#8fefff 14%,#100636 16%)' },
+] as const;
+
 export const BG_PRESETS: BgPreset[] = [
+  ...MOTION_BACKGROUNDS.map(({ key, ...card }) => ({ ...card, id: `motion-${key}`, effect: fx(`bg_motion_${key}`) })),
   { id: 'stars', label: tx('Звёздное небо'), hint: tx('Мерцающие звёзды, Млечный Путь и падающие звёзды'), group: 'calm', effect: fx('bg_stars'), swatch: 'radial-gradient(circle at 30% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,#fff 0 1px,transparent 2px),linear-gradient(#03040f,#2a1442)' },
   { id: 'stars-pink', label: tx('Розовая ночь'), hint: tx('То же небо в розово-сиреневых тонах'), group: 'calm', effect: fx('bg_stars', { hue: 0.15, meteors: 0.8 }), swatch: 'radial-gradient(circle at 60% 25%,#fff 0 1px,transparent 2px),linear-gradient(#12031a,#5a1a4a)' },
   { id: 'aurora', label: tx('Северное сияние'), hint: tx('Волны сияния над горами'), group: 'calm', effect: fx('bg_aurora'), swatch: 'linear-gradient(#020812 10%,#1aff8c55 40%,#8a3dff44 60%,#030a12 85%)' },
