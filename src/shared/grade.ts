@@ -3,6 +3,7 @@
 // Интерполяция одинаковая — трилинейная, результат обрезается вниз до целого (как в FFmpeg).
 import { tx } from './i18n';
 import { filterLook, lookFilterPixel } from './color';
+import { tintPixel } from './maskTint';
 import type { ColorAdjust, CurvePoint, Grade, HslBand } from './types';
 
 export const GRADE_LEVEL = 6;                       // уровень Hald CLUT
@@ -158,55 +159,109 @@ function hslActive(hsl: Grade['hsl']): boolean {
   return !!hsl && Object.values(hsl).some((a) => a && (Math.abs(a.h) > 1e-4 || Math.abs(a.s) > 1e-4 || Math.abs(a.l) > 1e-4));
 }
 
+// ---------- цветовые круги ----------
+export const TONES = ['shadows', 'midtones', 'highlights'] as const;
+export type Tone = typeof TONES[number];
+export type Wheel = NonNullable<NonNullable<Grade['wheels']>[Tone]>;
+type RGB = [number, number, number];
+const cl = (v: number) => Math.min(1, Math.max(0, v));
+const smooth = (v: number) => { const t = cl(v); return t*t*(3 - 2*t); };
+const luma = (r: number, g: number, b: number) => .2126*r + .7152*g + .0722*b;
+
+/** Ноль справа — красный, 120° по часовой — зелёный. Цвет и яркость независимы. */
+function wheelOffset(w?: Wheel): RGB {
+  if (!w) return [0, 0, 0];
+  const [r, g, b] = [w.x, -.5*w.x + .8660254*w.y, -.5*w.x - .8660254*w.y];
+  const level = .25*w.l - .16*luma(r,g,b);
+  return [level + .16*r, level + .16*g, level + .16*b];
+}
+
+/** Мягкая маска по цвету на входе таблицы. Похожий оттенок фона тоже защищён. */
+function skinWeight(rgb: RGB): number {
+  const [h, s, l] = rgbToHsl(...rgb);
+  if (h >= 53 || h <= 0) return 0;
+  return smooth(h/12)*smooth((53-h)/19)*smooth((s-.05)/.19)*smooth((1-s)/.26)
+    * smooth(l/.12)*smooth((1-l)/.12);
+}
+
 // ---------- сборка ----------
 export function gradeActive(g: Grade | undefined, lutReady = true, color?: ColorAdjust): boolean {
   if (filterLook(color)) return true;
   if (!g) return false;
   const c = g.curves;
   const curves = !!c && [c.all, c.r, c.g, c.b].some((x) => curveFn(x));
-  return curves || hslActive(g.hsl) || (!!g.lut && g.lut.amount > 0.001 && lutReady);
+  const wheels = TONES.some((tone) => {
+    const w = g.wheels?.[tone];
+    return w && (w.x || w.y || w.l);
+  });
+  return curves || wheels || (g.tint?.amount ?? 0) > 0 || hslActive(g.hsl) || (!!g.lut && g.lut.amount > 0.001 && lutReady);
 }
 
-/** Точка: LUT (с силой) → кривые (общая, затем каналы) → HSL. Вход/выход 0..1. */
-export function gradePixel(g: Grade, cube: CubeLut | null, rgb: [number, number, number], color?: ColorAdjust): [number, number, number] {
-  // «характер» фильтра (тени/света, выцветание, тонирование) — первым, сразу после яркости/контраста/насыщенности
+/** Кривые и смещения постоянны для всех N³ точек таблицы. */
+function prepareGrade(g: Grade, cube: CubeLut | null, color?: ColorAdjust) {
   const fl = filterLook(color);
-  if (fl) rgb = lookFilterPixel(fl.look, fl.k, rgb);
-  let [r, gg, b] = rgb;
-  if (cube && g.lut && g.lut.amount > 0.001) {
-    const o = sampleCube(cube, [r, gg, b]);
-    const k = Math.min(1, g.lut.amount);
-    r += (o[0] - r) * k; gg += (o[1] - gg) * k; b += (o[2] - b) * k;
-  }
   const c = g.curves;
   const fa = curveFn(c?.all); const fr = curveFn(c?.r); const fg = curveFn(c?.g); const fb = curveFn(c?.b);
-  const cl = (v: number) => Math.min(1, Math.max(0, v));
-  if (fa) { r = cl(fa(cl(r))); gg = cl(fa(cl(gg))); b = cl(fa(cl(b))); }
-  if (fr) r = cl(fr(cl(r)));
-  if (fg) gg = cl(fg(cl(gg)));
-  if (fb) b = cl(fb(cl(b)));
-  if (hslActive(g.hsl)) {
-    const [h, s, l] = rgbToHsl(cl(r), cl(gg), cl(b));
-    if (s > 1e-6) {
-      const a = hslAdjAt(g.hsl, h);
-      const h2 = (h + a.h * 30 + 360) % 360;
-      const s2 = cl(s * (1 + a.s));
-      const w = Math.min(1, s * 1.5); // серые точки почти не трогаем
-      const l2 = cl(l + a.l * 0.5 * w * (a.l > 0 ? 1 - l : l));
-      [r, gg, b] = hslToRgb(h2, s2, l2);
+  const hsl = hslActive(g.hsl);
+  const [dark, mid, light] = TONES.map((tone) => wheelOffset(g.wheels?.[tone]));
+  return function pixel(source: RGB): RGB {
+    let rgb = source;
+    if (fl) rgb = lookFilterPixel(fl.look, fl.k, rgb);
+    let [r, gg, b] = rgb;
+    if (cube && g.lut && g.lut.amount > 0.001) {
+      const o = sampleCube(cube, [r, gg, b]);
+      const k = Math.min(1, g.lut.amount);
+      r += (o[0] - r) * k; gg += (o[1] - gg) * k; b += (o[2] - b) * k;
     }
-  }
-  return [cl(r), cl(gg), cl(b)];
+    if (fa) { r = cl(fa(cl(r))); gg = cl(fa(cl(gg))); b = cl(fa(cl(b))); }
+    if (fr) r = cl(fr(cl(r)));
+    if (fg) gg = cl(fg(cl(gg)));
+    if (fb) b = cl(fb(cl(b)));
+    if (hsl) {
+      const [h, s, l] = rgbToHsl(cl(r), cl(gg), cl(b));
+      if (s > 1e-6) {
+        const a = hslAdjAt(g.hsl, h);
+        const h2 = (h + a.h * 30 + 360) % 360;
+        const s2 = cl(s * (1 + a.s));
+        const w = Math.min(1, s * 1.5); // серые точки почти не трогаем
+        const l2 = cl(l + a.l * 0.5 * w * (a.l > 0 ? 1 - l : l));
+        [r, gg, b] = hslToRgb(h2, s2, l2);
+      }
+    }
+    if (g.wheels) {
+      const y = luma(r, gg, b);
+      const s = smooth(1 - 2*y), h = smooth(2*y - 1), m = 1 - s - h;
+      r  += s*dark[0] + m*mid[0] + h*light[0];
+      gg += s*dark[1] + m*mid[1] + h*light[1];
+      b  += s*dark[2] + m*mid[2] + h*light[2];
+    }
+    if (g.skin) {
+      // Возвращаем долю исходной цветности, сохраняя новую яркость.
+      const k = cl(g.skin)*skinWeight(source);
+      const d = luma(r, gg, b) - luma(...source);
+      r  += (source[0] + d - r)*k;
+      gg += (source[1] + d - gg)*k;
+      b  += (source[2] + d - b)*k;
+    }
+    const result: RGB = [cl(r), cl(gg), cl(b)];
+    return g.tint ? tintPixel(result, g.tint) : result;
+  };
+}
+
+/** Точка: фильтр → LUT → кривые → HSL → круги → защита кожи → тонирование. Вход/выход 0..1. */
+export function gradePixel(g: Grade, cube: CubeLut | null, rgb: RGB, color?: ColorAdjust): RGB {
+  return prepareGrade(g, cube, color)(rgb);
 }
 
 /** Таблица N³ (RGB, байты), индекс (r + g·N + b·N²)·3 — так же, как раскладка Hald CLUT. */
 export function gradeTable(g: Grade, cube: CubeLut | null, N = GRADE_N, color?: ColorAdjust): Uint8Array {
   const out = new Uint8Array(N * N * N * 3);
+  const pixel = prepareGrade(g, cube, color);
   let i = 0;
   for (let b = 0; b < N; b++) {
     for (let gg = 0; gg < N; gg++) {
       for (let r = 0; r < N; r++) {
-        const o = gradePixel(g, cube, [r / (N - 1), gg / (N - 1), b / (N - 1)], color);
+        const o = pixel([r / (N - 1), gg / (N - 1), b / (N - 1)]);
         out[i++] = Math.round(o[0] * 255); out[i++] = Math.round(o[1] * 255); out[i++] = Math.round(o[2] * 255);
       }
     }

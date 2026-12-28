@@ -190,7 +190,8 @@ export async function makeProxy(asset: MediaAsset, plan: 'audio' | 'video', onPr
   // серия, запись стрима, фильм: копия быстрее (чуть крупнее файл) — иначе плеер ждёт её минутами
   const long = asset.duration > LONG_VIDEO;
   const args = (hw: boolean) => [
-    '-hide_banner', '-y', ...(hw ? ['-hwaccel', 'auto'] : []), '-i', asset.path, '-map', '0:v:0', '-map', '0:a:0?',
+    '-hide_banner', '-y', '-filter_threads', backgroundThreads(), ...(hw ? ['-hwaccel', 'auto'] : []),
+    '-threads', backgroundThreads(), '-i', asset.path, '-map', '0:v:0', '-map', '0:a:0?',
     '-vf', `${scale},format=yuv420p`, '-c:v', 'libx264', '-preset', long ? 'superfast' : 'veryfast',
     // копию только смотрят в плеере: лёгкая для декодирования — превью не дёргается на слабом компьютере
     '-tune', 'fastdecode', '-crf', '23', '-g', '15', '-threads', backgroundThreads(),
@@ -217,7 +218,8 @@ export async function makeCover(asset: MediaAsset, t: number): Promise<string> {
   const out = path.join(cacheDir('covers'), `${fileKey(asset.path)}_${Math.round(t * 10)}.jpg`);
   if (fs.existsSync(out)) return out;
   const src = asset.kind === 'image' ? asset.path : asset.previewPath || asset.path;
-  await runFfmpeg(['-hide_banner', '-y', ...(asset.kind === 'image' ? [] : ['-ss', t.toFixed(2)]), '-i', src, '-frames:v', '1',
+  await runFfmpeg(['-hide_banner', '-y', '-filter_threads', backgroundThreads(), '-threads', backgroundThreads(),
+    ...(asset.kind === 'image' ? [] : ['-ss', t.toFixed(2)]), '-i', src, '-frames:v', '1',
     '-vf', 'scale=-2:360:flags=bicubic', '-q:v', '4', out], { low: true });
   return out;
 }
@@ -249,7 +251,8 @@ export async function makeThumbs(asset: MediaAsset, count?: number): Promise<str
     const out = path.join(dir, `t${i}.jpg`);
     if (!fs.existsSync(out)) {
       try {
-        await runFfmpeg(['-hide_banner', '-y', ...(keyOnly ? ['-noaccurate_seek', '-skip_frame', 'nokey'] : []), '-ss', String(Math.max(0, t)), '-i', src, '-frames:v', '1', '-vf', 'scale=-2:80', '-q:v', '5', out], { low: true });
+        await runFfmpeg(['-hide_banner', '-y', '-filter_threads', backgroundThreads(), '-threads', backgroundThreads(),
+          ...(keyOnly ? ['-noaccurate_seek', '-skip_frame', 'nokey'] : []), '-ss', String(Math.max(0, t)), '-i', src, '-frames:v', '1', '-vf', 'scale=-2:80', '-q:v', '5', out], { low: true });
       } catch {
         continue;
       }

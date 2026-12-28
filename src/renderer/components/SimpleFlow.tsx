@@ -9,6 +9,7 @@ import { buildAutoEdit, cancelAutoEdit, importPaths, type AutoStage } from '../a
 import { api, getState, useStore } from '../store';
 import { Progress } from './controls';
 import { RescueButton } from './RescueButton';
+import { VisionButton } from './VisionButton';
 
 const fmt = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 /** Стили, которые понятны без объяснений. */
@@ -85,6 +86,7 @@ export function SimpleFlow() {
         {project.tracks[0]?.clips.length > 0 && !busy && <button className="btn recut-launch" data-testid="recut-open" onClick={() => getState().setRecutOpen(true)}>
           <WandSparkles size={15} />{tx('Режиссёрская правка')}<span>1.3</span>
         </button>}
+        <VisionButton director />
         {project.tracks[0]?.clips.length > 0 && <RescueButton busy={busy} />}
       </>), 'sf-edit')}
       {step(4, false, tx('Сохранить'), (

@@ -177,6 +177,7 @@ export function prettyName(name: string): string {
 export const GL_RU: Record<string, string> = {
   BlockDissolve: tx('Блоки'), BookFlip: tx('Листание книги'), Bounce: tx('Падение с отскоком'), BowTie: tx('Бабочка'), BowTieHorizontal: tx('Бабочка по горизонтали'),
   KadroGlass: tx('Рифлёное стекло'), KadroFilm: tx('Фотолента'), KadroTrail: tx('Световой след'),
+  KadroGlide: tx('Панорама по движению'), KadroFocus: tx('Наезд на движение'),
   BowTieVertical: tx('Бабочка по вертикали'), Box: tx('Коробка'), BurnThrough: tx('Прожигание'), KadroFire: tx('Огонь'), KadroBlocks: tx('Блоки'), ButterflyWaveScrawler: tx('Волны-каракули'), Chessboard: tx('Шахматы'),
   CircleIris: tx('Круг через цвет'), CircleOpen: tx('Мягкий круг'), ClockWipe: tx('Часы'), ColorCoords: tx('Цветовой сдвиг'), ColorDistance: tx('По цвету'),
   ColorPhase: tx('Каналы по очереди'), ColorWrap: tx('Психоделика'), CrazyParametricFun: tx('Безумная спираль'), CrossWarp: tx('Перекрёстный зум'), CrossZoom: tx('Зум-размытие'),

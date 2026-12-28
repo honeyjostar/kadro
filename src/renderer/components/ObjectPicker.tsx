@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeClipsAt, sourceTimeAt } from '../../shared/timeline';
 import { MASK_N, maskContour, smoothMask, type ObjPoint } from '../../shared/segment';
 import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, OBJ_HIDE_DEFAULT } from '../../shared/objectFx';
+import { DEFAULT_TINT } from '../../shared/smartMask';
 import type { MediaClip, ObjectFx, Project } from '../../shared/types';
 import { cutObjectToLayer, objectBlocked, segFrameAt, segMaskAt, selectObject } from '../actions';
 import { getState, useStore } from '../store';
@@ -220,7 +221,13 @@ export function ObjectPicker({ dispW, dispH }: { dispW: number; dispH: number })
       const ok = fx === 'layer'
         ? !!(await cutObjectToLayer(pick.clipId, pick.source, pick.points, pick.level))
         : await selectObject(pick.clipId, pick.source, pick.points, pick.level, fx);
-      if (ok) getState().setObjTool(false);
+      if (ok) {
+        getState().setObjTool(false);
+        if (fx !== 'layer' && fx.tint) {
+          getState().setLeftTab('ai');
+          requestAnimationFrame(() => document.querySelector('.smart-mask')?.scrollIntoView({ block: 'nearest' }));
+        }
+      }
     } finally { setRunning(false); }
   };
 
@@ -258,6 +265,7 @@ export function ObjectPicker({ dispW, dispH }: { dispW: number; dispH: number })
       </span>
       {pick && (
         <div className="obj-bar" data-testid="obj-bar" onPointerDown={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
+          <button className="btn primary" disabled={running} onClick={() => void act({ tint: { ...DEFAULT_TINT } })} data-testid="obj-smart" title={tx('Перекрасить объект и открыть настройки умной маски')}><Palette size={14} />{tx('Умная маска 2.0')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ glow: { ...GLOW_DEFAULT } })} data-testid="obj-glow" title={tx('Светящийся контур вокруг объекта')}><Sparkles size={14} />{tx('Подсветить')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ dim: DIM_DEFAULT })} data-testid="obj-dim" title={tx('Всё вокруг объекта темнее — как луч прожектора')}><Moon size={14} />{tx('Затемнить')}</button>
           <button className="btn" disabled={running} onClick={() => void act({ mono: true })} data-testid="obj-mono" title={tx('Всё вокруг — чёрно-белое, цвет только у объекта')}><Palette size={14} />{tx('Цвет только ему')}</button>

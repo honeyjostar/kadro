@@ -3,7 +3,7 @@
 // звуковые файлы на дорожках звука. Где говорят — по форме волны голоса (те же пики, что рисует таймлайн).
 // Плеер и экспорт считают одно и то же: громкость музыки = огибающая duckGain.
 import { tx } from './i18n';
-import { clipDuration, clipEnd } from './timeline';
+import { clipDuration, clipEnd, trackSilent } from './timeline';
 import type { MediaAsset, MediaClip, Project, Track } from './types';
 
 export interface DuckSettings { on: boolean; level: number }
@@ -25,15 +25,21 @@ let current: DuckSettings = { ...DUCK_DEFAULT };
 export function setDuck(s: Partial<DuckSettings> | undefined | null): void {
   current = { on: s?.on !== false, level: DUCK_LEVELS.some((l) => l.value === s?.level) ? s!.level! : DUCK_DEFAULT.level };
 }
-export const duckNow = (): DuckSettings => current;
+export function duckNow(p?: Project | null): DuckSettings {
+  const level = p?.settings.masterDuck;
+  if (level === 1) return { on: false, level: 1 };
+  return level !== undefined && DUCK_LEVELS.some(l => l.value === level) ? { on: true, level } : current;
+}
 
 /** Музыка: длинный звуковой файл на дорожке звука (не голос, не короткий звук вроде «бум»). */
 export function isMusic(track: Track, c: MediaClip, a: MediaAsset | undefined): boolean {
+  if (c.mixRole) return c.mixRole === 'music' && track.kind === 'audio' && !!a?.hasAudio;
   return track.kind === 'audio' && !!a && a.kind === 'audio' && !a.voice && !c.id.startsWith('sfx~') && Math.max(a.duration, clipDuration(c)) >= 8;
 }
 
 /** Источник голоса: звук видео или голосовой файл (запись, озвучка, дубляж). */
 function isVoice(track: Track, c: MediaClip, a: MediaAsset | undefined): boolean {
+  if (c.mixRole) return c.mixRole === 'voice' && !!a?.hasAudio && !c.muted && c.volume > 0.02 && !track.muted;
   if (!a || !a.hasAudio || c.muted || c.volume <= 0.02 || track.muted || c.id.startsWith('sfx~')) return false;
   if (a.voice) return true;
   return (track.kind === 'main' || track.kind === 'video') && a.kind === 'video';
@@ -46,6 +52,7 @@ function isVoice(track: Track, c: MediaClip, a: MediaAsset | undefined): boolean
 export function speechIntervals(p: Project, peaksOf: (a: MediaAsset) => number[] | undefined = (a) => a.peaks): [number, number][] {
   const raw: [number, number][] = [];
   for (const track of p.tracks) {
+    if (trackSilent(p, track)) continue;
     for (const c of track.clips) {
       if (c.type !== 'media') continue;
       const a = p.assets.find((x) => x.id === c.assetId);
@@ -55,9 +62,16 @@ export function speechIntervals(p: Project, peaksOf: (a: MediaAsset) => number[]
       const step = a!.duration / peaks.length;
       const i0 = Math.max(0, Math.floor(c.in / step));
       const i1 = Math.min(peaks.length, Math.ceil(c.out / step));
+      // Тихий микрофон после нормализации уже звучит громко, пики всё ещё от исходника.
+      let threshold = SPEECH;
+      if (c.mixRole === 'voice' && c.voice?.enabled && c.voice.effect === 'studio') {
+        let max = 0;
+        for (let i = i0; i < i1; i++) max = Math.max(max, peaks[i]);
+        threshold = Math.min(SPEECH, Math.max(0.004, max * 0.14));
+      }
       let runStart = -1;
       for (let i = i0; i <= i1; i++) {
-        const loud = i < i1 && peaks[i] * c.volume >= SPEECH;
+        const loud = i < i1 && peaks[i] * c.volume >= threshold;
         if (loud && runStart < 0) runStart = i;
         if (!loud && runStart >= 0) {
           const s0 = Math.max(c.in, runStart * step); const s1 = Math.min(c.out, i * step);

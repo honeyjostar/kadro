@@ -66,9 +66,13 @@ export function lowerPriority(pid: number | undefined): void {
   try { os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* нет прав — не страшно */ }
 }
 
-/** Потоков кодирования для фоновых прокси: половина ядер — вторая половина остаётся окну и плееру. */
+/** Лимит только для новых фоновых процессов. Экспорт использует свои параметры. */
+let proxyThreads = 1;
+export function setBackgroundThreads(count: number): void {
+  proxyThreads = count;
+}
 export function backgroundThreads(): string {
-  return String(Math.max(2, Math.floor(os.cpus().length / 2)));
+  return String(proxyThreads);
 }
 
 /** Читает весь stdout ffmpeg как Buffer (для PCM, сырых кадров). */

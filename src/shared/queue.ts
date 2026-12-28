@@ -9,6 +9,20 @@ export class Queue {
   /** Сколько задач выполняется и ждёт. */
   get size(): { running: number; waiting: number } { return { running: this.running, waiting: this.waiting.length }; }
 
+  /** Уже начатые процессы не прерываем. После смены лимита раздаём только свободные места. */
+  setLimit(limit: number): void {
+    if (!Number.isInteger(limit) || limit < 1) return;
+    this.limit = limit;
+    this.drain();
+  }
+
+  private drain(): void {
+    while (this.running < this.limit && this.waiting.length) {
+      this.running++;
+      this.waiting.shift()!();
+    }
+  }
+
   async run<T>(fn: () => Promise<T>, front = false): Promise<T> {
     if (this.running >= this.limit) {
       await new Promise<void>((r) => (front ? this.waiting.unshift(r) : this.waiting.push(r)));
@@ -18,9 +32,8 @@ export class Queue {
     try {
       return await fn();
     } finally {
-      const next = this.waiting.shift();
-      // место освободилось — передаём его следующей задаче (счётчик не меняется)
-      if (next) next(); else this.running--;
+      this.running--;
+      this.drain();
     }
   }
 }

@@ -1,0 +1,23 @@
+.app .workspace:not(.simple) { position: relative; grid-template-columns: var(--ws-rail) var(--ws-left) minmax(0, 1fr) var(--ws-right); }
+.app .workspace.wide:not(.simple) { grid-template-columns: var(--ws-rail) minmax(0, 1fr); }
+.app .workspace.simple:not(.wide) { grid-template-columns: var(--ws-left) minmax(0, 1fr) var(--ws-right); }
+.app .workspace.simple.nosel:not(.wide) { grid-template-columns: var(--ws-left) minmax(0, 1fr); }
+.app .workspace.ws-icons .rail button span { display: none; }
+.app .workspace.ws-icons .rail button { padding: 9px 0; }
+.app .workspace.ws-compact .rail { gap: 1px; padding-block: 4px; }
+.app .workspace.ws-compact .rail button { gap: 1px; padding-block: 4px; }
+.app .workspace.ws-compact .panel-head { padding: 6px 10px 4px; }
+.app .workspace.ws-compact .panel-body { padding-inline: 10px; }
+.app .workspace.ws-compact .field { margin-block: 6px; }
+.app .workspace.ws-compact .ai-card, .app .workspace.ws-compact .auto-card { padding: 9px; margin-bottom: 7px; }
+.app.ws-tinted .clip .clip-label { text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.workspace .ws-handle {
+  position: absolute; top: 0; bottom: 0; z-index: 4; width: 7px; cursor: col-resize; touch-action: none;
+}
+.workspace .ws-handle::after {
+  content: ''; position: absolute; inset: 0 2px; border-radius: 2px;
+}
+.workspace .ws-handle:is(:hover, :focus-visible, :active)::after { background: var(--accent); }
+.workspace .ws-left { grid-area: 1 / 2 / 2 / 3; right: -3px; }
+.workspace .ws-right { grid-area: 1 / 4 / 2 / 5; left: -3px; }
+@media (max-width: 1150px) { .topbar:has([data-testid="ws-switch"]) { gap: 5px; } }

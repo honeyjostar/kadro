@@ -14,8 +14,7 @@ import { mediaKeyTime } from '../../shared/anim';
 import { PreviewEngine } from '../engine/preview';
 import { api, getState, useStore, type PreviewQuality } from '../store';
 
-const PREVIEW_SCALE: Record<PreviewQuality, number> = { auto: 1, high: 1, medium: 0.6, low: 0.4 };
-const PREVIEW_CAP: Record<PreviewQuality, number> = { auto: 1080, high: 1080, medium: 720, low: 480 };
+import { previewLimits } from '../../shared/performance';
 import { fmtTime } from '../util';
 import { FormatMenu } from './FormatMenu';
 import { PLATFORMS, SAFE_ZONES, isVertical, type Platform } from '../../shared/safezones';
@@ -94,19 +93,19 @@ export function Player() {
 
   // качество превью: холст плеера считается в меньшем размере и растягивается — быстрее на слабом компьютере
   const quality = useStore((s) => s.previewQuality);
-  const lowEnd = useStore((s) => s.lowEnd);
+  const budget = useStore((s) => s.budget);
   useEffect(() => {
-    // слабый ПК: без «ретины» (×2 пикселей) и не больше 720p в «Авто» — кадр считается в 2–4 раза быстрее
-    const dpr = lowEnd ? 1 : Math.min(2, window.devicePixelRatio || 1);
-    const k = PREVIEW_SCALE[quality];
+    // Ручное качество важнее автоматического выбора размера.
+    const { cap, dpr: maxDpr, scale: k } = previewLimits(quality, budget);
+    const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
     let cw = dispW * dpr * k;
     let ch = dispH * dpr * k;
     const short = Math.min(cw, ch);
-    const cap = lowEnd && quality === 'auto' ? 720 : PREVIEW_CAP[quality];
     if (short > cap) { cw = (cw * cap) / short; ch = (ch * cap) / short; }
+    engineRef.current?.setEditingBudget(budget);
     engineRef.current?.setAdaptive(quality === 'auto');
     engineRef.current?.setSize(cw, ch);
-  }, [dispW, dispH, quality, lowEnd]);
+  }, [dispW, dispH, quality, budget]);
 
   // рамка выделенного клипа, если он виден в текущий момент
   const box = useMemo(() => {

@@ -12,6 +12,56 @@ function transition(name: string, categoryTag: string, glsl: string): GlTransiti
 }
 
 export const KADRO_KIT = [
+  transition('KadroGlide', 'motion', `// Name: Панорама по движению
+// Author: Kadro
+// Description: Directional shutter with softened motion at the cut.
+// Tags: cinematic, slide, motion
+// @range(-180, 180) Angle
+uniform float heading; // = 0.0
+// @range(0, 1) Shutter
+uniform float shutter; // = 0.6
+vec2 kdFold(vec2 uv) { return 1.0 - abs(mod(uv, 2.0) - 1.0); }
+vec4 transition(vec2 uv) {
+  if (progress <= 0.0) return getFromColor(uv);
+  if (progress >= 1.0) return getToColor(uv);
+  float q = smoothstep(0.0,1.0,progress);
+  float burst = 4.0*q*(1.0-q);
+  vec2 dir = vec2(cos(radians(heading)),sin(radians(heading)));
+  float mask = smoothstep(0.36,0.64,q-dot(uv-0.5,dir)*0.20);
+  vec2 delta = dir*vec2(min(1.0,1.0/ratio),min(1.0,ratio));
+  vec4 sum = vec4(0.0);
+  for(int j=0;j<9;j++){
+    float s = (float(j)-4.0)*0.0375*shutter*burst;
+    vec2 p = (uv-0.5)*(1.0-0.16*burst)+0.5+s*delta;
+    sum += mix(getFromColor(kdFold(p-0.65*q*q*delta)),getToColor(kdFold(p+0.65*(1.0-q)*(1.0-q)*delta)),mask);
+  }
+  return sum/9.0;
+}`),
+  transition('KadroFocus', 'lens', `// Name: Наезд на движение
+// Author: Kadro
+// Description: A quick push towards the moving subject, easing into the next shot.
+// Tags: lens, zoom, cinematic
+// @range(0, 1) Center X
+uniform float aimX; // = 0.5
+// @range(0, 1) Center Y
+uniform float aimY; // = 0.5
+// @range(0, 1) Depth
+uniform float push; // = 0.55
+vec4 transition(vec2 uv) {
+  if (progress <= 0.0) return getFromColor(uv);
+  if (progress >= 1.0) return getToColor(uv);
+  vec2 axis = vec2(aimX,aimY);
+  float p = smoothstep(0.0,1.0,progress);
+  float z = pow(4.0*p*(1.0-p),2.0);
+  float f = smoothstep(0.30,0.70,p);
+  vec4 sum = vec4(0.0);
+  for (int j=0;j<7;j++){
+    float d = z*push*(0.39+float(j)*0.055);
+    vec2 xy = mix(uv,axis,d);
+    sum += mix(getFromColor(xy),getToColor(xy),f);
+  }
+  return sum/7.0;
+}`),
   transition('KadroGlass', 'lens', `// Name: Рифлёное стекло
 // Author: Kadro
 // Description: Волна прозрачных линз преломляет оба плана и оставляет тонкую радужную кромку.

@@ -1,5 +1,4 @@
 import { tx } from '../../shared/i18n';
-import { weakPc } from '../../shared/lightCopy';
 import { SysMon } from './SysMon';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { deleteSelection, dropOnHome, dropPaths, importSubtitles, duplicateSelection, openFiles, reportMissing, saveProject, splitAtPlayhead, trimAtPlayhead, jumpEdit, pickAndImport, groupSelection, addMarkerAtPlayhead, jumpMarker, copyClipAttrs, openPasteAttrs, ungroupSelection, saveFrame, shuttle, snapshotNow, stepPlaySpeed } from '../actions';
@@ -17,6 +16,7 @@ import { UpdateCard, useUpdateFeed } from './Update';
 import { TextEditPanel } from './TextEditPanel';
 import { Inspector } from './Inspector';
 import { LeftPanel, Rail } from './LeftPanel';
+import { useWorkspaceStyle, WorkspaceHandle } from './WorkspaceLayout';
 import { SimpleFlow } from './SimpleFlow';
 import { Jobs, Toasts, IntroOffer } from './Overlays';
 import { Tour } from './Tour';
@@ -91,6 +91,9 @@ export function App() {
   const bugOpen = useStore((s) => s.bugOpen);
   const catalogOpen = useStore((s) => s.pluginCatalogOpen);
   const lowEnd = useStore((s) => s.lowEnd);
+  const profile = useStore((s) => s.budget.profile);
+  const busy = useStore((s) => s.playing || !!s.recording || Object.keys(s.jobs).some((id) => !id.startsWith('import_')));
+  useEffect(() => { api.editingLoad(profile, busy); }, [profile, busy]);
   // задачи из Telegram-бота (монтаж с телефона)
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -120,6 +123,7 @@ export function App() {
   const textEdit = useStore((s) => s.textEditOpen);
   const wide = useStore((s) => s.wide);
   const simple = useStore((s) => s.uiMode === 'simple');
+  const workspace = useWorkspaceStyle(textEdit);
   const hasSel = useStore((s) => s.selection.length > 0);
   const loaded = useRef(false);
 
@@ -134,13 +138,15 @@ export function App() {
     void api.rewards().then((r) => getState().setRewards(r)).catch(() => undefined);
     // слабый компьютер — «Режим для слабого ПК» (если в настройках «Авто»); один раз скажем, что включили
     void api.hardwareBasic().then((hw) => {
-      const weak = weakPc(hw);
-      getState().setWeakHw(weak);
+      getState().setEditingHardware(hw);
       let told = false;
       try { told = localStorage.getItem('kadro.lowEndTold') === '1'; } catch { /* без хранилища */ }
-      if (weak && getState().perfMode === 'auto' && !told) {
-        try { localStorage.setItem('kadro.lowEndTold', '1'); } catch { /* без хранилища */ }
-        setTimeout(() => getState().toast(tx('Компьютер не самый мощный — включён «Режим для слабого ПК»: превью легче, тяжёлые видео — через лёгкие копии, экспорт в полном качестве. Настройки → «Скорость».'), 'info'), 4000);
+      if (getState().lowEnd && getState().perfMode === 'auto' && !told) {
+        setTimeout(() => {
+          if (!getState().lowEnd || getState().perfMode !== 'auto') return;
+          try { localStorage.setItem('kadro.lowEndTold', '1'); } catch { /* без хранилища */ }
+          getState().toast(tx('Режим для слабого ПК включён автоматически. Изменить его можно в настройках производительности. Качество экспорта сохранится.'), 'info');
+        }, 4000);
       }
     }).catch(() => undefined);
     api.homeInfo().then((i) => { getState().setDemo(i.demo); setSfxFiles(i.demo.sfx); (window as unknown as { __kadroEngine?: { setProject(p: unknown): void } }).__kadroEngine?.setProject(getState().project); if (i.autoOpen) getState().setHome(true); }).catch(() => undefined);
@@ -186,7 +192,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = getState();
-      if (s.recutOpen) return;
+      if (s.recutOpen || s.settingsOpen) return;
       // окно со всеми клавишами — отовсюду, и с главного экрана, и из поля ввода (F1 и Ctrl+/ текст не печатают)
       if (e.key === 'F1' || ((e.ctrlKey || e.metaKey) && e.code === 'Slash')) { e.preventDefault(); s.setKeysOpen(!s.keysOpen); return; }
       const ctrl = e.ctrlKey || e.metaKey;
@@ -293,16 +299,19 @@ export function App() {
   };
 
   return (
-    <div className="app" style={{ ['--tl-h' as string]: `${wide ? Math.min(tlHeight, WIDE_TL) : tlHeight}px` }}>
+    <div className={workspace.tinted ? 'app ws-tinted' : 'app'} style={{ ...workspace.style, ['--tl-h' as string]: `min(${wide ? Math.min(tlHeight, WIDE_TL) : tlHeight}px, max(180px, 100vh - 322px))` }}>
       <TopBar />
-      <div className={`workspace ${wide ? 'wide' : ''} ${textEdit && !wide ? 'textedit-on' : ''} ${simple ? `simple ${hasSel ? '' : 'nosel'}` : ''}`} data-testid="workspace">
+      <div className={`workspace ${wide ? 'wide' : ''} ${textEdit && !wide ? 'textedit-on' : ''} ${simple ? `simple ${hasSel ? '' : 'nosel'}` : ''} ${workspace.compact ? 'ws-compact' : ''} ${workspace.icons ? 'ws-icons' : ''}`} data-testid="workspace">
         {/* простой режим: вместо вкладок — 4 шага, панель свойств — только у выделенного клипа */}
         {!simple && <Rail />}
         {!wide && (textEdit ? <TextEditPanel /> : simple ? <SimpleFlow /> : <LeftPanel />)}
         <Player />
         {!wide && (!simple || hasSel) && <Inspector />}
+        {!simple && !wide && !textEdit && <WorkspaceHandle side="left" />}
+        {!simple && !wide && <WorkspaceHandle side="right" />}
       </div>
-      <div className="splitter" onMouseDown={onSplitter} title={tx('Потяни, чтобы изменить высоту таймлайна')} />
+      <div className="splitter" onMouseDown={onSplitter} onDoubleClick={() => getState().setTlHeight(300)}
+        title={tx('Потяни, чтобы изменить высоту таймлайна')} />
       <Timeline />
       {exportOpen && <Suspense fallback={null}><ExportDialog /></Suspense>}
       {home && <Home />}

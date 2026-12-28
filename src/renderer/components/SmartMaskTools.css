@@ -1,0 +1,50 @@
+.smart-mask {
+  padding: 10px 11px 8px;
+  margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.smart-mask .section-title { margin: 0 0 9px; }
+.smart-mask .smart-mask-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(70px,100%),1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.smart-mask .smart-mask-grid button {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 2px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text);
+  background: var(--raised);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.smart-mask .smart-mask-grid button:hover { background:var(--raised-2); }
+.smart-mask .smart-mask-grid button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--strong);
+}
+.smart-mask .smart-mask-grid button.enabled::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.smart-mask .smart-mask-grid button:focus-visible { outline: 2px solid var(--accent); }
+.smart-mask .seg button { padding-inline: 5px; font-size: 11px; }
+.smart-mask .input { width: 100%; margin-bottom: 7px; }
+.smart-mask .btn { white-space: normal; }

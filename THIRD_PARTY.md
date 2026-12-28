@@ -17,6 +17,7 @@ Kadro распространяется под GNU GPL v3 или новее. В �
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) realesr-general-x4v3 | BSD-3-Clause | улучшение качества |
 | [YuNet](https://github.com/opencv/opencv_zoo) (OpenCV Zoo) | MIT | поиск лиц |
 | [CLIP](https://github.com/openai/CLIP) ViT-B/32 (OpenAI), в формате ONNX — [Xenova](https://huggingface.co/Xenova/clip-vit-base-patch32) | MIT | авто-ролик: что в кадре; скачивается при первом использовании |
+| [Multilingual CLIP ViT-B/32](https://huggingface.co/sentence-transformers/clip-ViT-B-32-multilingual-v1) (Sentence Transformers), ONNX, словарь и проекция | Apache-2.0 | Kadro Vision, поиск по описанию вместе с визуальным CLIP. Загружается при первом поиске |
 | [Beat This!](https://github.com/CPJKU/beat_this) (CPJKU), в формате ONNX — [ashudesai/songbird-models](https://huggingface.co/ashudesai/songbird-models); мел-фильтры — [musetric/beat-this-onnx](https://github.com/musetric/beat-this-onnx) | MIT | поиск ритма музыки; скачивается при первом использовании |
 | [RNNoise](https://github.com/xiph/rnnoise) / [arnndn-models](https://github.com/GregorR/rnnoise-models) | BSD-3-Clause | чистка голоса |
 | NVIDIA Parakeet TDT 0.6B v3 (через sherpa-onnx) | CC-BY-4.0 | модель распознавания речи, скачивается по кнопке |

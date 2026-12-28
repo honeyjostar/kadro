@@ -1,5 +1,6 @@
 import { tx } from '../../shared/i18n';
 import { showsInMode } from '../../shared/uiMode';
+import { useWorkspace } from '../workspace';
 import { txj } from '../txj';
 import {
   Clapperboard, Activity, Gamepad2, Lock, Puzzle, Send, ImagePlay,
@@ -9,7 +10,7 @@ Minus,
 HeartPulse,
 MousePointerClick,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_CATS, FILTER_PRESETS, applyColorToPixel, effectiveColor, type FilterCat } from '../../shared/color';
 import { gradePixel } from '../../shared/grade';
 import { DEFAULT_COLOR, FONT_CATS, FONTS, HIGHLIGHTS, type FontCat, TEXT_ANIMS, TEXT_PRESETS, TRANSITION_CATS, TRANSITIONS, type TransitionCat, VOICE_FX } from '../../shared/defaults';
@@ -34,8 +35,8 @@ import { drawParticles } from '../../shared/particles';
 import { applyPixelEffects } from '../engine/effectsPreview';
 import type { EffectType, MediaAsset, MediaClip, ObjectFx, PersonFx, StickerMotion, TextAnimType, TextClip, TextStyle, Track, Transition, TransitionType, WordHighlight } from '../../shared/types';
 import {
-  addAssetToTimeline, autoReframe, disableDenoise, disableRemoveBg, disableStab, enhanceVoice, importPaths, makeCaptions, pickAndImport, removeBackground, removePauses, translateCaptions,
-  setVoiceEffect, stabilizeClip, retouchClip, blockWorldClip, disableBlockWorld, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
+  addAssetToTimeline, autoReframe, disableDenoise, disableRemoveBg, enhanceVoice, importPaths, makeCaptions, pickAndImport, removeBackground, removePauses, translateCaptions,
+  setVoiceEffect, retouchClip, blockWorldClip, disableBlockWorld, startFromTemplate, saveAsTemplate, disableRetouch, startRecording, stopRecording, cancelRecording, voiceLevel,
   loadDemoFiles, tryTemplate, autoVariant, importAudio, findOnTimeline, importSubtitles, exportSubtitles, dubProject, setPersonFx, addSubscribe, cloneSelf, applyMeme, addSticker, addTextTheme, openFriends, addLogoSpin,
   enhanceClip, disableEnhance, addAdjustmentLayer, beatPunch, setObjectFx, clearObject, cutObjectToLayer } from '../actions';
 import { DIM_DEFAULT, GLOW_DEFAULT, OBJ_BLUR_DEFAULT, OBJ_HIDE_DEFAULT, objectReady } from '../../shared/objectFx';
@@ -47,6 +48,10 @@ import { BUILTIN_TEMPLATES, TEMPLATE_CATS, templateDuration, type Template, type
 import { TemplatePreview } from './Home';
 import { AutoTakes } from './AutoTakes';
 import { RescueButton } from './RescueButton';
+import { SmartMaskTools } from './SmartMaskTools';
+import { AudioMasterButton } from './AudioMasterButton';
+import { VisionButton } from './VisionButton';
+import { MotionMatch, Stabilizer } from './MotionTools';
 import { isFullLength } from '../../shared/autoEdit';
 import { LibraryView } from './Library';
 import { Objects3DPanel } from './Objects3D';
@@ -92,10 +97,13 @@ export function Rail() {
   const setWide = useStore((s) => s.setWide);
   const textEdit = useStore((s) => s.textEditOpen);
   const uiMode = useStore((s) => s.uiMode);
+  const layout = useWorkspace(s => s.layout);
+  // Поиск может открыть скрытый раздел. Оставляем его видимым до следующего переключения.
+  const tabs = layout.order.filter(id => id === tab || !layout.hidden.includes(id)).map(id => TABS.find(t => t.id === id)!);
   return (
     <nav className="rail" aria-label={tx('Разделы')}>
-      {TABS.filter((t) => showsInMode(uiMode, 'rail', t.id)).map((t) => (
-        <button key={t.id} className={tab === t.id && !wide && !textEdit ? 'active' : ''} onClick={() => { setTab(t.id); if (wide) setWide(false); if (textEdit) getState().setTextEditOpen(false); }} data-testid={`tab-${t.id}`}>
+      {tabs.filter((t) => showsInMode(uiMode, 'rail', t.id)).map((t) => (
+        <button key={t.id} aria-label={t.label} title={layout.icons ? t.label : undefined} className={tab === t.id && !wide && !textEdit ? 'active' : ''} onClick={() => { setTab(t.id); if (wide) setWide(false); if (textEdit) getState().setTextEditOpen(false); }} data-testid={`tab-${t.id}`}>
           {t.icon}<span>{t.label}</span>
         </button>
       ))}
@@ -183,6 +191,7 @@ function TemplatesPanel() {
           {hasMain && <button className="btn small recut-launch" data-testid="recut-open" disabled={busy} onClick={() => getState().setRecutOpen(true)}>
             <Clapperboard size={15} />{tx('Режиссёрская правка')}<span>1.3</span>
           </button>}
+          <VisionButton director />
           {hasMain && <RescueButton busy={busy} />}
           {autoLast && (autoLast.style !== 'velocity' || isFullLength(autoLast.length)) && <AutoTakes busy={busy} />}
         </div>
@@ -318,6 +327,7 @@ function useUsedAssets(): Set<string> {
 }
 
 // ---------- Медиа ----------
+const MultiFrame=lazy(()=>import('./MultiFrame'));
 let mediaView: 'project' | 'library' = 'project';
 function MediaPanel() {
   const all = useStore((s) => s.project.assets);
@@ -331,6 +341,9 @@ function MediaPanel() {
   const list = assets.filter((a) => filter === 'all' || a.kind === filter);
   // выбор нескольких файлов: Ctrl — добавить/убрать, Shift — диапазон
   const [sel, setSel] = useState<string[]>([]);
+  const [frames,setFrames]=useState<MediaAsset[]|null>(null);
+  const visual=list.filter(a=>!a.missing && !a.loop && a.width>0 && a.height>0 && (a.kind==='image'||(a.kind==='video'&&a.duration>=.2)));
+  const picked=visual.filter(a=>sel.includes(a.id));
   const last = useRef<string | null>(null);
   useEffect(() => { setSel((s) => s.filter((id) => all.some((a) => a.id === id))); }, [all]);
   const onSelect = (a: MediaAsset, e: React.MouseEvent) => {
@@ -364,6 +377,7 @@ function MediaPanel() {
     <>
       <div className="panel-head">{tx('Медиа')}</div>
       <div className="panel-body">
+        <VisionButton />
         <div className="media-switch" role="tablist">
           <button role="tab" aria-selected={view === 'project'} className={view === 'project' ? 'active' : ''} onClick={() => setView('project')} data-testid="media-view-project">
             {txj('В проекте{0}', assets.length ? ` · ${assets.length}` : '')}</button>
@@ -372,6 +386,13 @@ function MediaPanel() {
         </div>
         {view === 'library' ? <LibraryView /> : (<>
         <DropZone accept="any" compact={assets.length > 0} />
+        {visual.length>=2 && <button className="btn block" style={{marginTop:8}} data-testid="multiframe-open"
+          title={tx('Выбери от двух до четырёх видео или фото')} onClick={()=>{
+            if(picked.length===1||picked.length>4) {getState().toast(tx('Выбери от двух до четырёх видео или фото'));return;}
+            getState().setPlaying(false);
+            setFrames(picked.length?picked:visual.slice(0,Math.min(4,visual.length)));
+          }}><LayoutTemplate size={15}/>{tx('Мультикадр')} · {picked.length||Math.min(4,visual.length)}</button>}
+        {frames && <Suspense fallback={null}><MultiFrame assets={frames} close={()=>setFrames(null)}/></Suspense>}
         <button className="btn block srec-open" onClick={() => getState().setScreenRecOpen(true)} data-testid="media-screenrec"><MonitorPlay size={14} />{tx('Записать экран или камеру')}</button>
         {assets.filter((a) => a.kind !== 'audio' && !a.missing).length > 1 && (
           <button className="btn block auto-from-media" onClick={() => getState().setAutoOpen({
@@ -435,6 +456,7 @@ function AudioPanel() {
     <>
       <div className="panel-head">{tx('Аудио')}</div>
       <div className="panel-body">
+        <AudioMasterButton />
         <RecordBox />
         <div className="audio-place">
           <span className="hint small">{tx('Куда класть добавленную музыку')}</span>
@@ -796,6 +818,7 @@ function ObjectCard({ clip, busy }: { clip: MediaClip | null; busy: boolean }) {
             onChange={(v) => setHide(hideMode, v)} onReset={() => setHide(hideMode, OBJ_HIDE_DEFAULT)} testId="objfx-hide-amount" />
           <p role="status" className="hint small" data-testid="objfx-hide-warning">{tx('Проверь весь ролик вручную, особенно края и переходы. Маска может пропустить детали или целые кадры.')}</p>
         </>}
+        {ready && <SmartMaskTools key={clip.id} clip={clip} busy={busy} />}
         <div className="section-title">{tx('Цвет объекта')}</div>
         <div className="chips">
           <button type="button" className={brightness === 1.2 ? 'active' : ''} aria-pressed={brightness === 1.2} data-testid="objfx-brighter"
@@ -1415,6 +1438,7 @@ function TransitionsPanel() {
             joints === 0 ? tx('Переходы ставятся между двумя клипами на основной дорожке. Добавь хотя бы два.') :
             auto ? tx('Нажми на переход — он встанет на стык рядом с курсором. Наведи мышь, чтобы посмотреть.') : tx('Выбран стык. Нажми на переход, чтобы поставить его. Наведи мышь, чтобы посмотреть.')}
         </p>
+        {editable && target && <MotionMatch key={target.id} left={target} duration={durNow} />}
         {editable && cur && <>
           <TransitionParams clip={target} preview={<TransitionThumb type={cur.type} params={cur.params} />} />
           {duration}
@@ -1609,7 +1633,7 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
   const setTab = useStore((s) => s.setLeftTab);
   const isVideo = asset?.kind === 'video';
   const hasAudio = !!asset?.hasAudio;
-  const [stabStrength, setStabStrength] = useState(0.5);
+
   const [smooth, setSmooth] = useState(clip?.beauty?.smooth ?? 0.6);
   const [bright, setBright] = useState(clip?.beauty?.bright ?? 0.3);
   useEffect(() => { if (clip?.beauty) { setSmooth(clip.beauty.smooth); setBright(clip.beauty.bright); } }, [clip?.id, clip?.beauty]);
@@ -1692,23 +1716,8 @@ export function AiTools({ compact = false }: { compact?: boolean }) {
         <div className={`ai-card ${!clip || !isVideo ? 'off' : ''}`}>
           <h4><Move size={15} />{tx('Стабилизация')}</h4>
           <p className="hint">{tx('Убирает тряску камеры. Края слегка обрезаются, чтобы не было чёрных полос.')}</p>
-          {clip && isVideo ? (
-            clip.stab?.enabled ? (
-              <>
-                {aiCovers(clip.stab, clip.in, clip.out)
-                  ? <div className="status-line ok">{tx('Готово — уже в превью и экспорте')}</div>
-                  : <div className="status-line err">{tx('Клип обрезали после обработки — запусти заново')}</div>}
-                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                  {!aiCovers(clip.stab, clip.in, clip.out) && <button className="btn small" disabled={busy} onClick={() => void stabilizeClip(clip.id, stabStrength)}>{tx('Заново')}</button>}
-                  <button className="btn small" onClick={() => disableStab(clip.id)}>{tx('Выключить')}</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <Slider label={tx('Сила')} min={0} max={1} step={0.05} value={stabStrength} format={(v) => `${Math.round(v * 100)}%`} onChange={setStabStrength} />
-                <button className="btn block" disabled={busy} onClick={() => void stabilizeClip(clip.id, stabStrength)} data-testid="ai-stab">{tx('Стабилизировать')}</button>
-              </>
-            )
+          {clip && asset && isVideo ? (
+            <Stabilizer key={clip.id} clip={clip} asset={asset} busy={busy} />
           ) : <div className="hint small">{tx('Нужен видеоклип')}</div>}
         </div>
       )}

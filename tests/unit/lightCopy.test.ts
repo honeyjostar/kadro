@@ -35,11 +35,12 @@ describe('лёгкие копии', () => {
 
 describe('слабый компьютер', () => {
   const old = { threads: 4, ramGb: 8, gpus: [{ name: 'Intel HD Graphics 520', vendor: 'intel' as const }] };
-  it('кто слабый: до 4 потоков, меньше 8 ГБ, встроенная графика до 8 потоков', () => {
+  it('кто слабый: до 4 потоков, до 8 ГБ, встроенная графика до 8 потоков', () => {
     expect(weakPc(old)).toBe(true);
     expect(weakPc({ ...laptop, ramGb: 16 })).toBe(true);
     expect(weakPc({ ...gtx1060, ramGb: 16 })).toBe(false);
     expect(weakPc({ ...gtx1060, ramGb: 4 })).toBe(true);
+    expect(weakPc({ ...gtx1060, ramGb: 8 })).toBe(true);
     expect(weakPc(null)).toBe(false);
   });
   it('слабому — копия и для 1080p: HEVC с телефона, 60 к/с, большой битрейт; обычный 1080p H.264 — нет', () => {

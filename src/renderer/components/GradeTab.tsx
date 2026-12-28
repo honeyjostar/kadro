@@ -1,8 +1,8 @@
 // Вкладка «Цвет» → кривые, HSL по цветам, свой LUT.
 import { tx } from '../../shared/i18n';
 import { txj } from '../txj';
-import { Pipette, RotateCcw, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Palette, Pipette, RotateCcw, Upload, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { HSL_BANDS, IDENTITY_CURVE, curveFn } from '../../shared/grade';
 import { updateClip } from '../../shared/timeline';
 import type { CurvePoint, Grade, HslBand, MediaClip } from '../../shared/types';
@@ -13,6 +13,7 @@ import { Seg, Slider } from './controls';
 
 type Ch = 'all' | 'r' | 'g' | 'b';
 const CH_COLOR: Record<Ch, string> = { all: 'var(--text)', r: '#ff5a5a', g: '#4fd18b', b: '#5a8cff' };
+const Studio = lazy(() => import('./ColorStudio').then(m => ({ default: m.ColorStudio })));
 
 function useGrade(clip: MediaClip) {
   const commit = useStore((s) => s.commit);
@@ -22,8 +23,11 @@ function useGrade(clip: MediaClip) {
       curves: next.curves && Object.values(next.curves).some(Boolean) ? next.curves : undefined,
       hsl: next.hsl && Object.keys(next.hsl).length ? next.hsl : undefined,
       lut: next.lut,
+      wheels: next.wheels,
+      skin: next.skin,
+      tint: next.tint,
     };
-    const empty = !clean.curves && !clean.hsl && !clean.lut;
+    const empty = !clean.curves && !clean.hsl && !clean.lut && !clean.wheels && !clean.skin && !clean.tint;
     commit((p) => updateClip(p, clip.id, { grade: empty ? undefined : clean }), `${key}-${clip.id}`);
   };
   return { g, set };
@@ -180,6 +184,8 @@ export function LutPanel({ clip }: { clip: MediaClip }) {
 /** «Цвет как у другого клипа»: выбрать образец — цвет клипа подстраивается под него (LUT с переносом цвета). */
 export function MatchColor({ clip }: { clip: MediaClip }) {
   const project = useStore((st) => st.project);
+  const [studio, setStudio] = useState(false);
+  const asset = project.assets.find(a => a.id === clip.assetId);
   const jobs = useStore((st) => st.jobs);
   const busy = Object.values(jobs).some((j) => j.clipId === clip.id);
   const refs = project.tracks.flatMap((t) => t.clips).filter((c): c is MediaClip => c.type === 'media' && c.id !== clip.id)
@@ -190,6 +196,15 @@ export function MatchColor({ clip }: { clip: MediaClip }) {
   const refId = refs.some((x) => x.c.id === ref) ? ref : refs[0]?.c.id ?? '';
   return (
     <div className="match-color" data-testid="match-color">
+      {asset && asset.kind !== 'audio' && !asset.adjust && !asset.missing && <>
+        <button className="btn block" style={{marginBottom:6}} onClick={() => setStudio(true)} data-testid="color-studio-open">
+          <Palette size={16} color="var(--accent)"/>Color Studio
+        </button>
+        <p className="hint small" style={{marginBottom:14}}>{tx('Цветовые круги, защита оттенков кожи, графики и сравнение четырёх вариантов.')}</p>
+        {studio && <Suspense fallback={<p className="hint">{tx('Открываю кадр…')}</p>}>
+          <Studio key={clip.id} clip={clip} asset={asset} close={() => setStudio(false)}/>
+        </Suspense>}
+      </>}
       <div className="sub-head">{tx('Цвет как у другого клипа')}</div>
       {refs.length ? (
         <>

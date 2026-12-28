@@ -1,7 +1,8 @@
 // «Монтаж текстом»: расшифровка ролика словами. Выдели слова и нажми Delete — этот кусок вырезан из видео,
 // субтитры сдвинулись. Щелчок по слову — плеер на этом месте. Сверху — команды словами: «убери паузы, музыку тише».
 import { HelpCircle, Scissors, Sparkles, Wand2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { COMMAND_CHIPS, COMMAND_HELP } from '../../shared/commands';
 import { tx } from '../../shared/i18n';
 import { cutLength, cutRanges, fillerIndices, transcriptWords } from '../../shared/textEdit';
@@ -10,6 +11,8 @@ import { useJobRunning } from '../hooks';
 import { getState, useStore } from '../store';
 import { txj } from '../txj';
 import { Mascot, type MascotPose } from './Mascot';
+
+const TakeReview = lazy(()=>import('./TakeReview'));
 
 export function TextEditPanel() {
   const project = useStore((s) => s.project);
@@ -21,6 +24,7 @@ export function TextEditPanel() {
   const [cmd, setCmd] = useState('');
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
+  const [review,setReview] = useState(false);
   // каждый раз маскот в новой позе
   const helpPose = useMemo<MascotPose>(() => (['point', 'fingerup', 'you', 'present'] as const)[Math.floor(Math.random() * 4)], [help]); // eslint-disable-line react-hooks/exhaustive-deps
   const capRunning = useJobRunning('cap_');
@@ -117,6 +121,12 @@ export function TextEditPanel() {
         ) : (
           <>
             <div className="textedit-tools">
+              <button className="btn small" data-testid="take-open" onClick={()=>{
+                const s=getState();
+                if (s.recording) { s.toast(tx('Сначала останови запись голоса.')); return; }
+                setSel([]); s.setPlaying(false); setReview(true);
+              }} disabled={busy || running || review}><Sparkles size={13}/>{tx('Убрать неудачные дубли')}</button>
+              {review && createPortal(<Suspense fallback={null}><TakeReview close={()=>setReview(false)}/></Suspense>,document.body)}
               <button className="btn small" disabled={!fillers.size} onClick={() => setSel([...fillers])} data-testid="textedit-fillers"
                 title={tx('Э-э, ну, типа, короче, как бы — выделить, а удалить — Delete')}>{txj('Паразиты: {0}', fillers.size)}</button>
               <button className="btn small primary" disabled={!sel.length} onClick={cut} data-testid="textedit-cut"><Scissors size={13} />{tx('Вырезать')}</button>

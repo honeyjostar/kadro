@@ -606,6 +606,8 @@ export const autoStyle = (id: AutoStyle): AutoStyleDef => AUTO_STYLES.find((s) =
 // ---------- сборка ----------
 export interface AutoMedia { asset: MediaAsset; hl?: Highlights | null }
 export interface AutoInput extends DirectorOptions {
+  /** Для режиссёра по команде. Длины задаются до разметки тактов и выбора фрагментов. */
+  pacing?: { slowIntro: boolean; fastCuts: boolean; gentleEnding: boolean; transitions: 'off' | 'motion' | 'flash' };
   personal?: PersonalStyle;
   media: AutoMedia[];             // видео и фото по порядку
   music?: MediaAsset | null;      // если у неё есть beats — склейки на её долях
@@ -747,7 +749,13 @@ export function weaveOwners(counts: number[], n: number, quality: number[] = [])
 export function autoEdit(base: Project, inp: AutoInput): { project: Project; summary: AutoSummary } {
   // длинный ролик (весь материал, от 2 минут) — фильм: все файлы по порядку, их лучшие куски, звук видео
   if (inp.length === 'full' || (typeof inp.length === 'number' && inp.length >= FULL_FROM)) return fullEdit(base, inp);
-  const st = styleFor(inp);
+  const recipe = styleFor(inp);
+  const st: AutoStyleDef = inp.pacing ? {
+    ...recipe,
+    trEvery: inp.pacing.transitions === 'off' ? 0 : inp.style === 'cinema' ? 1 : 2,
+    trans: inp.pacing.transitions === 'flash' ? ['fadewhite'] : ['fade'],
+    trDur: b => inp.pacing?.transitions === 'flash' ? 0.18 : clamp(b * .72, .22, .65),
+  } : recipe;
   const rand = rng(inp.seed);
   const media = directMedia(inp.media.filter((m) => isVideo(m.asset) || m.asset.kind === 'image'), inp.focus);
   if (!media.length) throw new Error(tx('Нужны видео или фото'));
@@ -782,6 +790,11 @@ export function autoEdit(base: Project, inp: AutoInput): { project: Project; sum
     if (j === 0) k = Math.max(k, k0 * st.first);
     if (shape && st.dyn) k *= Math.pow(2, st.dyn * (0.5 - energyAt(grid[Math.min(at, maxIdx)])) * 2);
     if (inBurst(at)) k = Math.min(k, Math.max(1, k0 / 2));
+    if (inp.pacing) {
+      if (j === 0 && inp.pacing.slowIntro) k = Math.max(k, 2.6 / beat);
+      else if (inp.pacing.fastCuts) k = Math.min(k, (inp.style === 'cinema' ? 1.55 : .86) / beat);
+      if (inp.pacing.gentleEnding && typeof len === 'number' && len - grid[Math.min(at,maxIdx)] <= 2.6) k = Math.max(k, 2 / beat);
+    }
     return Math.max(1, Math.round(k));
   };
 

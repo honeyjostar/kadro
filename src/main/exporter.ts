@@ -28,11 +28,12 @@ import type { Project } from '../shared/types';
  * Выключено в настройках или голоса нет — undefined.
  */
 async function duckFor(p: Project): Promise<{ level: number; iv: [number, number][] } | undefined> {
-  const d = duckNow();
+  const d = duckNow(p);
   if (!d.on) return undefined;
   const extra = new Map<string, number[]>();
+  const mics = new Set(p.tracks.flatMap(t => t.clips.flatMap(c => c.type === 'media' && c.mixRole === 'voice' ? [c.assetId] : [])));
   for (const a of p.assets) {
-    if (a.peaks?.length || !a.hasAudio || a.missing || !(a.voice || a.kind === 'video')) continue;
+    if (a.peaks?.length || !a.hasAudio || a.missing || !(a.voice || a.kind === 'video' || mics.has(a.id))) continue;
     extra.set(a.id, await makePeaks(a).catch(() => []));
   }
   const iv = speechIntervals(p, (a) => (a.peaks?.length ? a.peaks : extra.get(a.id)));

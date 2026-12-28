@@ -1,5 +1,7 @@
 // Состояние редактора: проект, история (отмена/повтор), выделение, плейхед, задачи ИИ, уведомления.
 import { shareEqual } from '../shared/share';
+import { editingBudget, perfMode, type EditingBudget, type EditingHardware, type PerfMode } from '../shared/performance';
+import type { LightCopyPref } from '../shared/lightCopy';
 import { tx } from '../shared/i18n';
 import type { UiMode } from '../shared/uiMode';
 import { create } from 'zustand';
@@ -16,9 +18,9 @@ import type { CustomStatus } from '../shared/ipc';
 
 export const api: KadroApi = (window as unknown as { kadro: KadroApi }).kadro;
 
-export type LeftTab = 'media' | 'audio' | 'text' | 'gifs' | 'captions' | 'effects' | 'transitions' | 'filters' | 'templates' | 'ai' | '3d';
+export type LeftTab = import('../shared/workspace').WorkspaceTab;
 export type AudioPlace = 'start' | 'cursor' | 'list';
-export type PreviewQuality = 'auto' | 'high' | 'medium' | 'low';
+export type PreviewQuality = import('../shared/performance').PreviewQuality;
 
 export interface Job { id: string; label: string; progress: number; stage?: string; clipId?: string; cancellable: boolean }
 export interface Toast { id: number; text: string; kind: 'info' | 'ok' | 'err' }
@@ -151,15 +153,17 @@ interface State {
   reveal: { id: string; n: number } | null;
   /** Качество превью в плеере: ниже — быстрее на слабом компьютере (на экспорт не влияет). */
   previewQuality: PreviewQuality;
-  /** «Режим для слабого ПК»: авто (по железу), вкл, выкл; lowEnd — включён ли сейчас. */
-  perfMode: 'auto' | 'on' | 'off';
+  perfMode: PerfMode;
+  editingHardware: EditingHardware | null;
+  budget: EditingBudget;
   /** клавиши: как в Kadro и CapCut или как в Premiere Pro (Ctrl+K — разрезать, Ctrl+F — поиск) */
   keymap: 'kadro' | 'premiere';
   setKeymap: (k: 'kadro' | 'premiere') => void;
-  weakHw: boolean;
   lowEnd: boolean;
-  setPerfMode: (m: 'auto' | 'on' | 'off') => void;
-  setWeakHw: (b: boolean) => void;
+  setPerfMode: (m: PerfMode) => void;
+  setEditingHardware: (hw: EditingHardware | null) => void;
+  lightCopy: LightCopyPref;
+  setLightCopy: (v: LightCopyPref) => Promise<void>;
   /** Открыт просмотр файла — «Взять кусок» (in/out исходника). */
   sourceView: string | null;
 
@@ -251,6 +255,11 @@ export function takeEarlyPatches(ids: string[]): void {
   }
 }
 
+function performanceState(mode: PerfMode, editingHardware: EditingHardware | null) {
+  const budget = editingBudget(mode, editingHardware);
+  return { perfMode: mode, editingHardware, budget, lowEnd: budget.profile === 'eco' };
+}
+
 export const useStore = create<State>((set, get) => ({
   project: newProject(undefined, api.defaultFormat ?? '9:16'),
   projectPath: null,
@@ -323,11 +332,10 @@ export const useStore = create<State>((set, get) => ({
   audioPlace: readPref<AudioPlace>('kadro.audioPlace', 'start'),
   reveal: null,
   previewQuality: readPref<PreviewQuality>('kadro.previewQuality', 'auto'),
-  perfMode: readPref<'auto' | 'on' | 'off'>('kadro.perfMode', 'auto'),
+  ...performanceState(perfMode(readPref('kadro.perfMode', 'auto')), null),
+  lightCopy: api.initialLightCopy ?? 'auto',
   keymap: readPref<'kadro' | 'premiere'>('kadro.keymap', 'kadro'),
   setKeymap: (keymap) => { writePref('kadro.keymap', keymap); set({ keymap }); },
-  weakHw: false,
-  lowEnd: readPref<'auto' | 'on' | 'off'>('kadro.perfMode', 'auto') === 'on',
   sourceView: null,
 
   commit: (fn, key) => {
@@ -461,8 +469,16 @@ export const useStore = create<State>((set, get) => ({
   setAudioPlace: (pl) => { writePref('kadro.audioPlace', pl); set({ audioPlace: pl }); },
   revealClip: (id) => set((st) => ({ reveal: { id, n: (st.reveal?.n ?? 0) + 1 } })),
   setPreviewQuality: (q) => { writePref('kadro.previewQuality', q); set({ previewQuality: q }); },
-  setPerfMode: (m) => { writePref('kadro.perfMode', m); set((st) => ({ perfMode: m, lowEnd: m === 'on' || (m === 'auto' && st.weakHw) })); },
-  setWeakHw: (b) => set((st) => ({ weakHw: b, lowEnd: st.perfMode === 'on' || (st.perfMode === 'auto' && b) })),
+  setPerfMode: (m) => {
+    const mode = perfMode(m);
+    writePref('kadro.perfMode', mode);
+    set((st) => performanceState(mode, st.editingHardware));
+  },
+  setEditingHardware: (hw) => set((st) => performanceState(st.perfMode, hw)),
+  setLightCopy: async (v) => {
+    try { set({ lightCopy: await api.setLightCopy(v) }); }
+    catch (e) { get().toast(e instanceof Error ? e.message : String(e), 'err'); }
+  },
   setSourceView: (id) => set(id ? { sourceView: id, playing: false } : { sourceView: null }),
 }));
 

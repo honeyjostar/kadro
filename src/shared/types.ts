@@ -15,6 +15,8 @@ export interface ProjectSettings {
   logo?: import('./logo').ProjectLogo;
   /** полоска прогресса внизу (или вверху) ролика, как в шортсах */
   progress?: import('./logo').ProgressBar;
+  /** Понижение музыки под речь для этого проекта. Без значения — из общих настроек. */
+  masterDuck?: number;
 }
 
 export type MediaKind = 'video' | 'audio' | 'image';
@@ -163,6 +165,16 @@ export interface PersonFx {
  * как человек у PersonFx, только вырезает его нейросеть выделения по клику, а не удаление фона.
  */
 export interface ObjectFx {
+  /** Цвет в пределах маски, с сохранением яркости. */
+  tint?: { color: string; amount: number };
+  /** Время стоп-кадра фона в исходнике. */
+  still?: { at: number };
+  /** Отстающие полупрозрачные силуэты. Шаг — в секундах таймлайна. */
+  trail?: { color: string; delay: number; count: number };
+  /** Обрезать фон, оставив силуэт над рамкой. */
+  frame?: { inset: number; edges: 'all' | 'sides' | 'bars' };
+  /** Выход объекта поверх сменяющегося фона. Сохраняем прежний переход для восстановления. */
+  reveal?: { motion: 'left' | 'right' | 'zoomout'; previous?: Transition };
   /** Коррекция только вырезанного объекта. Нейтральное значение обоих множителей — 1. */
   brightness?: number;
   saturation?: number;
@@ -220,6 +232,7 @@ export interface MediaClip {
   recutPair?: boolean;          // часть непрерывной пары ускорения и замедления
   recutFrame?: string;          // последнее автонаведение камеры, для защиты ручных правок
   cutSound?: import('./sfx').SfxId; // звук на стыке после клипа (свуш, щелчок, «бум»)
+  mixRole?: 'voice' | 'music' | 'dry'; // назначение звука в Audio Master
   removeBg: AiResult;
   denoise: AiResult;
   opacity?: number;             // 0..1 (по умолчанию 1)
@@ -227,7 +240,7 @@ export interface MediaClip {
   mask?: Mask;
   blend?: BlendMode;            // только для наложений
   chroma?: ChromaKey;
-  stab?: AiResult;              // стабилизированная копия фрагмента
+  stab?: AiResult & { mode?: StabilizeMode; strength?: number };
   beauty?: AiResult & { smooth: number; bright: number }; // ретушь кожи (копия фрагмента)
   enhance?: AiResult & { mode: 'fast' | 'ai'; size?: [number, number] }; // улучшение качества (копия фрагмента в 1080p)
   blocks?: AiResult & { size: import('./blockWorld').BlockSize }; // «Блочный мир»: копия фрагмента из блоков
@@ -242,6 +255,8 @@ export interface MediaClip {
   /** выделенный объект (нейросеть выделения) и что с ним делать */
   object?: ObjectCut;
   objFx?: ObjectFx;
+  /** Внутреннее поле фона после expandObject. Меняет только видеоряд. */
+  objectHold?: number;
   tilt?: { x: number; y: number };   // 3D-наклон, градусы (x — вперёд-назад, y — влево-вправо)
   /** растянуть или сжать картинку: по ширине и по высоте (1 — как есть). Растягивается исходник, потом — вписывание в кадр */
   stretch?: { x: number; y: number };
@@ -322,6 +337,10 @@ export interface CurvePoint { x: number; y: number }
 export type HslBand = 'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'purple' | 'magenta';
 /** Тонкая цветокоррекция: применяется после основной (яркость, контраст…) одной 3D-таблицей. */
 export interface Grade {
+  tint?: { color: string; amount: number }; // 0..1, тонирование выделенного объекта
+  /** Цветовые круги. x/y — точка в единичном круге, l — поправка яркости от −1 до 1. */
+  wheels?: Partial<Record<'shadows' | 'midtones' | 'highlights', { x: number; y: number; l: number }>>;
+  skin?: number; // 0..1, сохранение исходной цветности в диапазоне тонов кожи
   curves?: { all?: CurvePoint[]; r?: CurvePoint[]; g?: CurvePoint[]; b?: CurvePoint[] };
   hsl?: Partial<Record<HslBand, { h: number; s: number; l: number }>>; // каждое -1..1
   lut?: { path: string; name: string; amount: number; rel?: string }; // файл .cube и сила 0..1; rel — путь от файла проекта
@@ -420,6 +439,7 @@ export type MarkerColor = 'pink' | 'yellow' | 'green' | 'blue' | 'violet';
 /** Маркер на таймлайне: заметка во времени ролика; из маркеров получаются главы для YouTube и MP4. */
 export interface Marker { id: string; t: number; label: string; color: MarkerColor }
 
+export type StabilizeMode = 'walk' | 'pan' | 'action';
 export interface Project {
   version: 1;
   name: string;

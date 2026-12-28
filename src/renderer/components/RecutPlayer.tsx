@@ -27,7 +27,7 @@ export function RecutPlayer({ project, original, changed, from, to, cue }: Playe
   const defs = useRef<SVGDefsElement>(null);
   const engine = useRef<PreviewEngine | null>(null);
   const previousCue = useRef<typeof cue>(undefined);
-  const lowEnd = useStore((s) => s.lowEnd);
+  const budget = useStore((s) => s.budget);
   const assets = useStore((s) => s.project.assets);
   const strip = useMemo(() => ({ ...project, assets }), [project, assets]);
   const { width, height, fps } = project.settings;
@@ -63,9 +63,11 @@ export function RecutPlayer({ project, original, changed, from, to, cue }: Playe
 
   useLayoutEffect(() => {
     const el = stage.current!;
+    engine.current?.setEditingBudget(budget);
+    reference.current?.setEditingBudget(budget);
     const resize = () => {
-      const dpr = lowEnd ? 1 : Math.min(2, window.devicePixelRatio || 1);
-      const k = Math.min(el.clientWidth * dpr / width, el.clientHeight * dpr / height, (lowEnd ? 480 : 720) / Math.min(width, height));
+      const dpr = Math.min(budget.dpr, window.devicePixelRatio || 1);
+      const k = Math.min(el.clientWidth * dpr / width, el.clientHeight * dpr / height, (budget.profile === 'eco' ? 480 : 720) / Math.min(width, height));
       if (k > 0) {
         engine.current?.setSize(width * k, height * k);
         reference.current?.setSize(width * k, height * k);
@@ -75,7 +77,7 @@ export function RecutPlayer({ project, original, changed, from, to, cue }: Playe
     observer.observe(el);
     resize();
     return () => observer.disconnect();
-  }, [width, height, lowEnd, original]);
+  }, [width, height, budget, original]);
 
   // Смена версии оставляет тот же кадр на линейке. Смена выделения начинает показ заново.
   useLayoutEffect(() => {

@@ -1,6 +1,7 @@
 // Движок превью: синхронное воспроизведение всех дорожек и сборка кадра на canvas.
 // Геометрия, цвет, переходы и текст — те же функции/формулы, что и в экспорте.
 import { AdaptiveScale } from '../../shared/adaptive';
+import { FramePacer, type EditingBudget } from '../../shared/performance';
 import { duckGain, duckNow, isMusic, speechIntervals } from '../../shared/duck';
 import { aiSource, audioSource, videoSource } from '../../shared/ai';
 import { mediaKeyTime, mediaPropsAt } from '../../shared/anim';
@@ -152,6 +153,16 @@ export class PreviewEngine {
   private baseW = 0;
   private baseH = 0;
   private lastFrameAt = 0;
+  private readonly pacer = new FramePacer();
+  private previewFps = 60;
+  private idleMax = 8;
+  setEditingBudget(budget: EditingBudget): void {
+    if (this.offline) return;
+    this.previewFps = budget.fps;
+    this.idleMax = budget.idle;
+    this.trimIdle();
+    this.lastFrameAt = 0;
+  }
   setAdaptive(on: boolean): void {
     this.adapt = on ? this.adapt ?? new AdaptiveScale() : null;
     this.applySize();
@@ -199,6 +210,7 @@ export class PreviewEngine {
   }
 
   seek(t: number): void {
+    this.lastFrameAt = 0;
     this.t = Math.max(0, t);
     this.tStart = this.t;
     this.wallStart = performance.now();
@@ -346,7 +358,9 @@ export class PreviewEngine {
    * открытых видео — несколько, а не по одному на каждый кусок: видеокарта не тянет десятки декодеров.
    */
   private idle: Entry[] = [];
-  private static readonly IDLE_MAX = 8;
+  private trimIdle(): void {
+    while (this.idle.length > this.idleMax) this.dispose(this.idle.shift()!);
+  }
 
   private release(e: Entry): void {
     if (e.kind === 'image' || !e.ready || e.fallback) { this.dropFallback(e); this.dispose(e); return; }
@@ -355,7 +369,7 @@ export class PreviewEngine {
     if (e.gain) e.gain.gain.value = 0;
     m.loop = false;
     this.idle.push(e);
-    while (this.idle.length > PreviewEngine.IDLE_MAX) this.dispose(this.idle.shift()!);
+    this.trimIdle();
   }
 
   private take(key: string, kind: Entry['kind'], path: string, offset: number): Entry {
@@ -454,7 +468,7 @@ export class PreviewEngine {
       if (this.offline || this.clock || c.person?.layer) continue; // вырезанный человек — без звука (звук у самого клипа)
       const as = audioSource(c);
       if (as) want.set(`${c.id}:a`, { kind: 'audio', path: as.path, offset: as.offset });
-      else if (vs && a.hasAudio) want.set(`${c.id}:a`, { kind: 'audio', path: a.previewPath || a.path, offset: 0 });
+      else if ((vs || c.objectHold != null) && a.hasAudio) want.set(`${c.id}:a`, { kind: 'audio', path: a.previewPath || a.path, offset: 0 });
     }
     return want;
   }
@@ -544,6 +558,7 @@ export class PreviewEngine {
   private frame(): void {
     const p = this.project;
     if (!p) return;
+    let clockChanged = false;
     if (this.clock) {
       const { time, isPlaying } = this.clock;
       const switched = this.playing !== isPlaying;
@@ -554,6 +569,7 @@ export class PreviewEngine {
       }
       if (switched || this.t !== time) {
         const jump = switched || !isPlaying || time < this.t || time - this.t > 0.2;
+        clockChanged = true;
         this.t = time;
         this.rate = this.clock.rate;
         this.dirty = true;
@@ -562,9 +578,15 @@ export class PreviewEngine {
     }
     if (this.playing) {
       const now = performance.now();
+      // Оцениваем нагрузку на каждом обновлении дисплея до пропуска лишних кадров.
+      // Иначе на таймлайне 24 к/с адаптация примет заданный интервал за торможение.
+      const first = !this.lastFrameAt;
       if (this.adapt && this.lastFrameAt && this.adapt.feed(now - this.lastFrameAt, now)) this.applySize();
       this.lastFrameAt = now;
+      if (this.clock && !clockChanged) return;
       if (!this.clock) {
+        const fps = Math.min(this.previewFps, Math.max(24, (p.settings.fps || 30) * Math.abs(this.rate)));
+        if (!this.pacer.due(now, fps, first)) return;
         const dur = this.index.duration;
         this.t = this.tStart + (this.rate * (now - this.wallStart)) / 1000;
         const ended = (this.rate < 0 && this.t <= 0) || this.t >= dur;
@@ -575,12 +597,11 @@ export class PreviewEngine {
         this.onTime?.(this.t);
         if (ended) this.onEnded?.();
       }
-    } else if (this.dirty) {
-      // после любой перемены ещё ~0.6 с перерисовываем каждый кадр: на видеокарте кадр видео после перемотки
-      // может стать доступен чуть позже событий — так он точно попадёт на экран
-      this.settleUntil = performance.now() + 600;
-    } else if (performance.now() > this.settleUntil) {
-      return;
+    } else {
+      // Перемотку и правки рисуем сразу, а запаздывающий кадр GPU ждём ещё 0.6 с.
+      const now = performance.now();
+      if (this.dirty) this.settleUntil = now + 600;
+      if (now > this.settleUntil || !this.pacer.due(now, 30, this.dirty)) return;
     }
     // окно клипов сдвигается вместе со временем
     if (performance.now() - this.lastSync > (this.playing ? 200 : 120)) this.syncElements();
@@ -593,7 +614,7 @@ export class PreviewEngine {
   private duckIv: [number, number][] | null = null;
   /** Множитель громкости музыки (1 — не музыка или голоса рядом нет). */
   duckAt(c: MediaClip, track: Track, t: number): number {
-    const d = duckNow();
+    const d = duckNow(this.project);
     if (!d.on || !this.project) return 1;
     if (!isMusic(track, c, this.index.assets.get(c.assetId))) return 1;
     this.duckIv ??= speechIntervals(this.project);
@@ -625,6 +646,13 @@ export class PreviewEngine {
       for (const e of [ve, ae]) {
         if (!e || e.kind === 'image') continue;
         const m = e.el as HTMLMediaElement;
+        // Стоп-фон фиксирует только видеодекодер. Звук синхронизируется отдельно.
+        if (e === ve && c.objectHold != null && Number.isFinite(c.objectHold)) {
+          if (!m.paused) m.pause();
+          const held = Math.max(0, c.objectHold - e.offset);
+          if (Math.abs(m.currentTime - held) > 0.001) m.currentTime = held;
+          continue;
+        }
         const start = c.start;
         const end = clipEnd(c);
         const active = t >= start - EPS && t < end - EPS;

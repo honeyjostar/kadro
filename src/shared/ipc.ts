@@ -45,14 +45,16 @@ export type AiJob =
   | { kind: 'captions'; jobId: string; project: Project; model: 'multi' | 'ru'; includeMusic: boolean }
   | { kind: 'silence'; jobId: string; path: string; in: number; out: number }
   | { kind: 'denoise'; jobId: string; path: string; in: number; out: number }
+  | { kind: 'audioMaster'; jobId: string; clips: import('./audioMix').MasterInput[] }
   | { kind: 'removeBg'; jobId: string; path: string; in: number; out: number; width: number; height: number; fps: number; offset?: number }
   | { kind: 'download'; jobId: string; model: 'multi' | 'ru' }
   | { kind: 'voice'; jobId: string; path: string; in: number; out: number; effect: VoiceEffect; denoise: boolean; pitch?: number; mix?: number }
   | { kind: 'tts'; jobId: string; text: string; voice: TtsVoiceId; speed: number }
   | { kind: 'ttsDownload'; jobId: string; voice: TtsVoiceId }
   | { kind: 'modelImport'; jobId: string; what: 'asr' | 'tts'; id: string; file: string }
-  | { kind: 'stab'; jobId: string; path: string; in: number; out: number; strength: number; offset?: number }
+  | { kind: 'stab'; jobId: string; path: string; in: number; out: number; strength: number; offset?: number; mode?: import('./types').StabilizeMode; preview?: boolean }
   | { kind: 'beats'; jobId: string; path: string }
+  | { kind: 'vision'; jobId: string; path: string; duration: number; query: string; light?: boolean }
   | { kind: 'highlights'; jobId: string; path: string; duration: number; bridge?: boolean; /** ещё и громкость звука на той же сетке (игры) */ loud?: boolean; /** громкость с шагом 0.1 с — склейки в паузах речи (авто-ролик) */ speech?: boolean; /** слабый ПК: вдвое реже кадры разбора */ light?: boolean; /** авто-ролик: ИИ смотрит, что в кадре (титры, логотипы, чёрный экран — вниз; лица крупно — вверх) */ smart?: boolean; /** размер картинки на экране (с поворотом) — для крупности лиц */ width?: number; height?: number }
   | { kind: 'refEdit'; jobId: string; path: string }
   | { kind: 'reframe'; jobId: string; path: string; in: number; out: number; width: number; height: number }
@@ -76,12 +78,14 @@ export type AiOutput =
   | { kind: 'captions'; cues: Cue[]; text: string; device?: 'gpu' | 'cpu' }
   | { kind: 'silence'; ranges: [number, number][] }
   | { kind: 'denoise'; path: string; range: [number, number] }
+  | { kind: 'audioMaster'; clips: import('./audioMix').MasterOutput[] }
   | { kind: 'removeBg'; path: string; range: [number, number] }
   | { kind: 'download' }
   | { kind: 'voice'; path: string; range: [number, number] }
   | { kind: 'tts'; path: string; duration: number }
   | { kind: 'stab'; path: string; range: [number, number] }
   | { kind: 'beats'; beats: number[]; bpm: number; shape?: import('./beats').MusicShape }
+  | { kind: 'vision'; step: number; scores: number[] }
   | { kind: 'highlights'; hl: Highlights; loud?: number[]; speech?: number[] }
   | { kind: 'refEdit'; template: import('./templates').Template; shots: number; flashes: number; zooms: number; music: boolean; duration: number }
   | { kind: 'reframe'; points: { t: number; x: number; y: number; found: boolean }[] }
@@ -128,6 +132,7 @@ export interface KadroApi {
   hardware(force?: boolean): Promise<import('./hw').HwInfo>;
   /** процессор, память, видеокарты — быстро, без проверки кодировщиков */
   hardwareBasic(): Promise<Pick<import('./hw').HwInfo, 'cpu' | 'threads' | 'ramGb' | 'gpus'> | null>;
+  editingLoad(profile: import('./performance').EditingProfile, busy: boolean): void;
   openDriverPage(vendor: 'nvidia' | 'amd' | 'intel'): Promise<boolean>;
   pickMedia(): Promise<string[]>;
   /** длительность и размер кадра видеофайла (с учётом поворота) */

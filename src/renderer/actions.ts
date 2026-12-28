@@ -2,6 +2,7 @@
 import { findGameMoments, gameSeries, gameShortProject, type GameLayout } from '../shared/gameClips';
 import { tx } from '../shared/i18n';
 import { aiCovers, aiSource, aiStale, videoInputFor, videoSource } from '../shared/ai';
+import { setMaskReveal } from '../shared/smartMask';
 import { normalizeRamp, originalRange } from '../shared/retime';
 import { reframeKeyframes } from '../shared/reframe';
 import { CAPTION_STYLE, DEFAULT_TRANSFORM, newProject, shortSideOf, sizeFor, uid } from '../shared/defaults';
@@ -444,17 +445,22 @@ async function refreshVoice(clipId: string): Promise<void> {
 }
 
 // ---------- стабилизация ----------
-export async function stabilizeClip(clipId: string, strength = 0.5): Promise<void> {
+export async function stabilizeClip(clipId: string, strength?: number, mode?: import('../shared/types').StabilizeMode): Promise<void> {
   const m = mediaClip(clipId);
   if (!m || gifBlocked(m.p, m.clip, tx('Стабилизация'))) return;
   const a = m.p.assets.find((x) => x.id === m.clip.assetId);
   if (!a || a.kind !== 'video') { getState().toast(tx('Стабилизация работает с видео')); return; }
   const en = videoInputFor(m.clip, 'stab');
+  strength ??= m.clip.stab?.strength ?? .5;
+  mode ??= m.clip.stab?.mode ?? 'walk';
   const src = en ? { path: en.path, off: en.offset } : { path: a.path, off: 0 };
-  const r = await runJob(tx('Стабилизирую'), { kind: 'stab', jobId: `st_${uidShort()}`, path: src.path, in: m.clip.in - src.off, out: m.clip.out - src.off, offset: src.off, strength }, clipId);
+  const r = await runJob(tx('Стабилизирую'), { kind: 'stab', jobId: `st_${uidShort()}`, path: src.path, in: m.clip.in - src.off, out: m.clip.out - src.off, offset: src.off, strength, mode }, clipId);
   if (!r.ok || r.output?.kind !== 'stab') { if (r.error !== tx('Отменено')) getState().toast(tx('Не получилось: {0}', r.error), 'err'); return; }
   const out = r.output;
-  getState().commit((p) => updateClip(p, clipId, { stab: { enabled: true, status: 'ready', path: out.path, range: out.range } }));
+  const current = mediaClip(clipId)?.clip;
+  if (!current || current.assetId !== m.clip.assetId || current.in !== m.clip.in || current.out !== m.clip.out ||
+    videoInputFor(current,'stab')?.path !== en?.path) return;
+  getState().commit((p) => updateClip(p, clipId, { stab: { enabled: true, status: 'ready', path: out.path, range: out.range, mode, strength } }));
   getState().toast(tx('Видео стабилизировано'), 'ok');
   await rebuildAfter(clipId, 'stab');
 }
@@ -1564,7 +1570,14 @@ export async function replaceProject(next: Project, path: string | null = null):
   const s = getState();
   let stashed = false;
   if (hasWork(s.project) && (!s.projectPath || s.dirty)) {
-    try { await api.stashDraft(s.project); stashed = true; } catch { /* не вышло — продолжаем */ }
+    try {
+      await api.stashDraft(s.project);
+      stashed = true;
+    } catch {
+      const message = tx('Не удалось записать черновик. Сохрани текущий проект перед переключением.');
+      getState().toast(message, 'err');
+      throw new Error(message);
+    }
   }
   getState().replace(next, path);
   getState().setHome(false);
@@ -1908,8 +1921,7 @@ export async function buildAutoEdit(params: AutoParams, opts: { fresh: boolean; 
   }
   // лучшие места в видео
   // много файлов — смотрим по несколько сразу (ffmpeg на одном видео не загружает все ядра и видеокарту)
-  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  const lanes = todo.length < 3 || getState().lowEnd || cores <= 4 ? 1 : cores >= 12 ? 3 : 2;
+  const lanes = todo.length < 3 ? 1 : getState().budget.scans;
   const running = new Map<string, string>(); // jobId → путь: «Остановить» отменяет все
   let done = 0;
   let next = 0;
@@ -2502,7 +2514,7 @@ export function setObjectFx(clipId: string, patch: Partial<ObjectFx>): void {
 
 /** Убрать выделение объекта с клипа. */
 export function clearObject(clipId: string): void {
-  getState().commit((p) => updateClip(p, clipId, { object: undefined, objFx: undefined }));
+  getState().commit((p) => updateClip(setMaskReveal(p, clipId, null), clipId, { object: undefined, objFx: undefined }));
 }
 
 /** Объект — отдельным клипом на дорожке выше: его можно двигать, увеличивать, класть эффекты. */

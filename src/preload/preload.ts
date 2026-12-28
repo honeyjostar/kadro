@@ -16,6 +16,7 @@ const api: KadroApi = {
   info: () => ipcRenderer.invoke('app:info'),
   hardware: (force) => ipcRenderer.invoke('hw:info', force),
   hardwareBasic: () => ipcRenderer.invoke('hw:basic'),
+  editingLoad: (profile, busy) => ipcRenderer.send('hw:editing-load', profile, busy),
   openDriverPage: (vendor) => ipcRenderer.invoke('hw:driverPage', vendor),
   pickMedia: () => ipcRenderer.invoke('dialog:media'),
   probeVideo: (file) => ipcRenderer.invoke('media:probeVideo', file),

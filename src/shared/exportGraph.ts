@@ -101,6 +101,7 @@ interface Group {
 }
 
 function sameLook(a: MediaClip, b: MediaClip): boolean {
+  if (a.objectHold != null || b.objectHold != null) return false;
   // анимация привязана ко времени клипа — такие куски не склеиваем в одну группу
   if (hasAnim(a.keyframes) || hasAnim(b.keyframes)) return false;
   if (a.anim?.in || a.anim?.out || b.anim?.in || b.anim?.out) return false;
@@ -164,9 +165,20 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
 
   const assetOf = (c: MediaClip) => p.assets.find((a) => a.id === c.assetId) as MediaAsset;
 
+  // Стоп-фон. После декодирования одного кадра держим его до конца клипа.
+  // Звук берётся из обычного интервала исходника независимо от этого входа.
+  function heldVideo(c: MediaClip, asset: MediaAsset, duration: number): string {
+    const vs = videoSource(c);
+    const dec = vs?.alpha ? ['-c:v', 'libvpx-vp9'] : vs ? [] : alphaDecoder(asset);
+    const at = Math.max(0, c.objectHold! - (vs?.offset ?? 0));
+    const idx = addInput([...thr, ...dec, '-ss', fmt(at), '-t', '1', '-i', vs?.path ?? asset.path]);
+    const out = L('hold');
+    chains.push(`[${idx}:v]trim=end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${fmt(duration + 1)},fps=${F},trim=duration=${fmt(duration)},setpts=PTS-STARTPTS[${out}]`);
+    return out;
+  }
+
   /** Видеопоток клипа/группы: возвращает метку потока RGBA, уже размещённого на холсте (или картинку и место для overlay). */
   function visualChain(src: string, c: MediaClip, asset: MediaAsset, withAlpha: boolean, isMain = false): { label: string; x: number; y: number } {
-    void withAlpha;
     const o0 = orientedSize(asset.width, asset.height, 0);
     const o2 = stretchedSize(o0.w, o0.h, c.stretch); // растянутая по ширине или высоте картинка — до вписывания в кадр
     let cur = src;
@@ -311,6 +323,23 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       }
     };
 
+    // У PNG с таблицей нет альфы. Без явного RGBA с обеих сторон FFmpeg
+    // может выбрать RGB24 для обоих входов и сделать вырезанный слой сплошным.
+    const applyHald = (file: string) => {
+      const idx = addInput(['-i', file]);
+      const keepAlpha = withAlpha || !!c.chroma || !!asset.alpha || asset.kind === 'image';
+      if (keepAlpha) parts.push('format=rgba');
+      flush();
+      let lut = `${idx}:v`;
+      if (keepAlpha) {
+        lut = L('clut');
+        chains.push(`[${idx}:v]format=rgba[${lut}]`);
+      }
+      const l = L('gr');
+      chains.push(`[${cur}][${lut}]haldclut=clut=first:interp=trilinear[${l}]`);
+      cur = l;
+    };
+
     // 3½) кривые, HSL, свой LUT — одной таблицей (после масштаба: дешевле, а результат тот же)
     const applyGrade = () => {
       const g = c.grade;
@@ -318,11 +347,7 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       if (!o.rgbFile || !gradeActive(g, !!cube, c.color)) return;
       const img = haldImage(gradeTable(g ?? {}, cube, GRADE_N, c.color));
       const file = o.rgbFile(`grade_${c.id}`, img.rgb, img.w, img.h);
-      const idx = addInput(['-i', file]);
-      flush();
-      const l = L('gr');
-      chains.push(`[${cur}][${idx}:v]haldclut=clut=first:interp=trilinear[${l}]`);
-      cur = l;
+      applyHald(file);
     };
 
     // 4) видеоэффекты — на слое нужного размера
@@ -392,11 +417,7 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
             lookDone = true;
             const img = haldImage(lookTable(c.effects, GRADE_N));
             const file = o.rgbFile(`look_${c.id}_${lookKey(c.effects).replace(/[^0-9a-z.-]/gi, '_')}`, img.rgb, img.w, img.h);
-            const idx = addInput(['-i', file]);
-            flush();
-            const l = L('fx');
-            chains.push(`[${cur}][${idx}:v]haldclut=clut=first:interp=trilinear[${l}]`);
-            cur = l;
+            applyHald(file);
             break;
           }
           case 'colorpulse': case 'bwflash': case 'strobe': case 'flicker': {
@@ -641,7 +662,9 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
       let srcLabel: string;
       const vsrc = videoSource(c0);
       const bgr = vsrc?.alpha ? vsrc : null;
-      if (g.asset.kind === 'image') {
+      if (g.asset.kind === 'video' && Number.isFinite(c0.objectHold)) {
+        srcLabel = heldVideo(c0, g.asset, D);
+      } else if (g.asset.kind === 'image') {
         const idx = addInput(['-loop', '1', '-framerate', String(F), '-t', fmt(D + 1), '-i', g.asset.path]);
         srcLabel = L('src');
         chains.push(`[${idx}:v]fps=${F},trim=duration=${fmt(D)},setpts=PTS-STARTPTS[${srcLabel}]`);
@@ -758,7 +781,9 @@ export function buildGraph(p: Project, o: BuildOpts): BuiltGraph {
         }
         const D = clipDuration(c);
         let src: string;
-        if (asset.kind === 'image') {
+        if (asset.kind === 'video' && Number.isFinite(c.objectHold)) {
+          src = heldVideo(c, asset, D);
+        } else if (asset.kind === 'image') {
           const idx = addInput(['-loop', '1', '-framerate', String(F), '-t', fmt(D + 1), '-i', asset.path]);
           src = L('o');
           chains.push(`[${idx}:v]fps=${F},trim=duration=${fmt(D)},setpts=PTS-STARTPTS[${src}]`);

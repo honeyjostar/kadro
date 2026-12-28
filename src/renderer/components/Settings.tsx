@@ -1,6 +1,6 @@
 // Окно «Настройки»: тема, цвет акцента, значок программы (окно и ярлыки Windows), размер интерфейса,
 // своё оформление (custom.css и theme.json в папке данных — подхватываются на лету), качество превью и кэш.
-import type { LightCopyPref } from '../../shared/lightCopy';
+import { previewLimits } from '../../shared/performance';
 import { LANGS_UI, pluralForm, tx, uiLang, uiLocale } from '../../shared/i18n';
 import { txj } from '../txj';
 import { AudioLines, BookOpen, Copy, Lock, Star, Compass, GraduationCap, Brain, Bug, Send, CheckCircle2, Cpu, Download, Globe, FileUp, FolderOpen, HardDrive, ImagePlus, LayoutGrid, Puzzle, Languages, RefreshCw, Settings as Gear, Trash2, TriangleAlert, X, XCircle } from 'lucide-react';
@@ -22,6 +22,7 @@ import type { TgState } from '../../shared/tgbot';
 import { gpuSpeedup, gpuWins, type AsrDeviceInfo, type AsrDevicePref } from '../../shared/asrDevice';
 import { TELEGRAM_CHANNEL } from '../../shared/links';
 import { UpdateSection } from './Update';
+import { SettingsJump, WorkspaceSettings } from './WorkspaceSettings';
 
 export function SettingsDialog() {
   const a = useStore((s) => s.appearance);
@@ -29,7 +30,7 @@ export function SettingsDialog() {
   const defaultFormat = useStore((s) => s.defaultFormat);
   const custom = useStore((s) => s.customStatus);
   const previewQuality = useStore((s) => s.previewQuality);
-  const [lightCopy, setLightCopy] = useState<LightCopyPref>(api.initialLightCopy ?? 'auto');
+  const lightCopy = useStore((s) => s.lightCopy);
   const [note, setNote] = useState('');
   const [langNote, setLangNote] = useState(false);
   const [dir, setDir] = useState(custom?.dir ?? '');
@@ -56,6 +57,7 @@ export function SettingsDialog() {
       <div className="modal settings-modal" role="dialog" aria-label={tx('Настройки')} data-testid="settings">
         <div className="modal-head">
           <h3><Gear size={17} />{tx('Настройки')}</h3>
+          <SettingsJump />
           <button className="icon-btn" onClick={close} title={tx('Закрыть')}><X size={17} /></button>
         </div>
 
@@ -111,6 +113,8 @@ export function SettingsDialog() {
           <p className="hint">{tx('Крупнее — удобнее на большом мониторе, мельче — больше места для таймлайна.')}</p>
         </section>
 
+        <WorkspaceSettings />
+
         <DuckSection />
 
         <IntroSection />
@@ -145,10 +149,10 @@ export function SettingsDialog() {
         <PerfSection />
 
         <section className="settings-sec">
-          <b>{tx('Лёгкие копии для 2K и 4K')}</b>
-          <Seg value={lightCopy} onChange={(v) => { setLightCopy(v); void api.setLightCopy(v); }} testId="light-copy"
+          <b>{tx('Лёгкие копии для монтажа')}</b>
+          <Seg value={lightCopy} onChange={(v) => void getState().setLightCopy(v)} testId="light-copy"
             options={[{ value: 'auto', label: tx('Авто') }, { value: 'on', label: tx('Всегда') }, { value: 'off', label: tx('Нет') }]} />
-          <p className="hint">{tx('Плеер играет уменьшенную копию большого видео — монтаж плавный даже на старой видеокарте, а экспорт берёт оригинал в полном качестве. «Авто» — только если компьютеру тяжело. Для файлов, добавленных после смены.')}</p>
+          <p className="hint">{tx('В режиме «Авто» Kadro учитывает мощность ПК при импорте 2K и 4K. В режиме экономии копии создаются и для тяжёлых 1080p. Выбор действует на новые файлы. Экспорт использует оригиналы.')}</p>
         </section>
 
         <ModelsSection />
@@ -187,7 +191,11 @@ export function HardwareSection() {
   useEffect(() => { void api.hardware().then(setHw); }, []);
   const recheck = async () => {
     setBusy(true);
-    try { setHw(await api.hardware(true)); } finally { setBusy(false); }
+    try {
+      const current = await api.hardware(true);
+      setHw(current);
+      getState().setEditingHardware(current);
+    } finally { setBusy(false); }
   };
   // кому обновить драйвер: производитель видеокарты, у которой кодировщик упёрся в драйвер
   const vendorOfEnc: Record<string, GpuVendor> = { nvenc: 'nvidia', amf: 'amd', qsv: 'intel' };
@@ -573,18 +581,39 @@ function StatsSection() {
   );
 }
 
-/** «Режим для слабого ПК»: превью до 720p без «ретины», разбор видео по одному, лёгкие копии и для тяжёлых 1080p. */
 function PerfSection() {
   const mode = useStore((st) => st.perfMode);
-  const weak = useStore((st) => st.weakHw);
-  const on = useStore((st) => st.lowEnd);
+  const budget = useStore((st) => st.budget);
+  const quality = useStore((st) => st.previewQuality);
+  const names = { eco: tx('Экономия'), balanced: tx('Баланс'), full: tx('Максимум') };
+  const reasons = {
+    cpu: tx('У процессора до четырёх потоков.'),
+    memory: tx('Доступно до 8 ГБ оперативной памяти.'),
+    graphics: tx('До восьми потоков без обнаруженной графики NVIDIA или AMD.'),
+    balanced: tx('Для «Максимума» Kadro рекомендует от 12 потоков и 16 ГБ оперативной памяти.'),
+    vram: tx('Kadro не обнаружил видеокарту NVIDIA или AMD с 8 ГБ памяти или больше.'),
+    powerful: tx('У процессора от 12 потоков, у видеокарты от 8 ГБ памяти, у ПК от 16 ГБ оперативной памяти.'),
+    unknown: tx('Данные о компьютере пока недоступны.'),
+  };
   return (
     <section className="settings-sec" data-testid="perf-sec">
-      <b>{tx('Режим для слабого ПК')}</b>
+      <b><Cpu size={14} />{tx('Производительность')}</b>
       <Seg value={mode} onChange={(v) => getState().setPerfMode(v)} testId="perf-mode"
-        options={[{ value: 'auto', label: tx('Авто') }, { value: 'on', label: tx('Включён') }, { value: 'off', label: tx('Выключен') }]} />
-      <p className="hint">{tx('Для старых и офисных ноутбуков: превью считается в 720p без лишних пикселей, видео разбирается по одному, без размытия под панелями, а тяжёлые видео с телефона (HEVC, 60 к/с) идут через лёгкие копии. Экспорт — всегда в полном качестве.')}</p>
-      <p className="hint small" data-testid="perf-state">{on ? tx('Сейчас включён.') : tx('Сейчас выключен.')} {weak ? tx('Kadro считает этот компьютер слабым.') : tx('Компьютер справляется и без него.')}</p>
+        options={[{ value: 'auto', label: tx('Авто') }, { value: 'on', label: names.eco }, { value: 'balanced', label: names.balanced }, { value: 'off', label: names.full }]} />
+      <p className="hint" data-testid="perf-state" aria-live="polite">
+        {tx('Сейчас включён профиль «{0}».', names[budget.profile])}{' '}
+        {budget.profile !== budget.recommended && tx('Выбор Kadro — «{0}».', names[budget.recommended])}{' '}
+        {reasons[budget.reason]}
+      </p>
+      <div className="hw-list" data-testid="perf-limits">
+        <div className="hw-row"><span>{tx('Превью')}</span><em>
+          {tx('до {0}p · до {1} к/с', previewLimits(quality, budget).cap, budget.fps)}
+          {quality !== 'auto' && tx(' · размер задан вручную')}
+        </em></div>
+        <div className="hw-row"><span>{tx('Автомонтаж')}</span><em>{tx('Видео для одновременного анализа — до {0}', budget.scans)}</em></div>
+        <div className="hw-row"><span>{tx('Импорт')}</span><em>{tx('Фоновых задач — до {0}, потоков кодировщика на каждую — до {1}', budget.background, budget.perJob)}</em></div>
+      </div>
+      <p className="hint small">{tx('При воспроизведении и записи Kadro запускает новые фоновые задачи по одной. Профиль не меняет качество экспорта.')}</p>
     </section>
   );
 }

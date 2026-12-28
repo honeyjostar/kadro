@@ -90,7 +90,8 @@ export class GradeProcessor {
   /** Таблица для клипа (кэш по содержимому настроек). */
   table(g: Grade, cube: CubeLut | null, color?: ColorAdjust): { key: string; t: Uint8Array } {
     const fl = filterLook(color);
-    const key = JSON.stringify([g.curves ?? null, g.hsl ?? null, cube && g.lut ? [g.lut.path, g.lut.amount] : null, fl ? [fl.id, fl.k] : null]);
+    const key = JSON.stringify([g.curves ?? null, g.hsl ?? null, cube && g.lut ? [g.lut.path, g.lut.amount] : null, fl ? [fl.id, fl.k] : null,
+      g.wheels ?? null, g.skin ?? 0, g.tint ?? null]);
     let t = this.tables.get(key);
     if (!t) {
       if (this.tables.size > 24) this.tables.clear();

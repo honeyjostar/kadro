@@ -1,21 +1,25 @@
 {
-  "id": "kadro-1.3-director",
+  "id": "kadro-1.3-vision",
   "ru": {
-    "title": "Kadro 1.3 — четыре инструмента для режиссёрской правки",
+    "title": "Kadro 1.3 — от поиска кадра до готовой склейки",
     "items": [
-      "«Связать сцены» подберёт средний план из твоих видео. Сравни обе склейки перед заменой.",
-      "Открой «Три начала», выбери первую реплику шортса и укажи, какую фразу оставить за пределами первых пяти секунд.",
-      "«Мой стиль» запомнит ритм склеек, цвет и переходы твоих проектов для следующего авто-ролика.",
-      "«Спасатель монтажа» отметит похожие планы, долгие кадры без движения и резкие перепады света или цвета."
+      "Введи «город ночью» в Kadro Vision. Выбери подходящие моменты и сравни три варианта монтажа.",
+      "Собери «Мультикадр» из 2–4 видео или фото. Настрой каждый план и запомни раскладку.",
+      "Попробуй переход по движению. Зафиксируй фон и поставь титр за движущимся объектом.",
+      "Сравни дубли реплик, выровняй голос в Audio Master и сохрани четыре варианта цвета в Color Studio.",
+      "Переставь панели, раскрась дорожки и сохрани профили под разные задачи.",
+      "Kadro подберёт настройки просмотра и фоновых задач под твой компьютер. Их можно поменять вручную."
     ]
   },
   "en": {
-    "title": "Kadro 1.3 — four new tools to refine your edit",
+    "title": "Kadro 1.3 — from finding the right shot to the final cut",
     "items": [
-      "Use Bridge shots to find a middle shot in your footage. Preview both cuts before you replace it.",
-      "With Three openings, pick the first line of a short and keep the reveal out of the first five seconds.",
-      "My style remembers the rhythm, color and transitions of your projects for your next auto-edit.",
-      "Edit Rescue flags similar shots, long stretches with little movement and abrupt shifts in brightness or color."
+      "Type “city at night” in Kadro Vision, select your moments and compare three edits.",
+      "Combine 2–4 videos or photos in Multi-frame. Adjust every shot and save your layout.",
+      "Match a transition to motion, freeze the background or place titles behind a moving subject.",
+      "Compare spoken takes, balance speech in Audio Master and save four looks in Color Studio.",
+      "Rearrange panels, color your tracks and save workspaces for different tasks.",
+      "Kadro recommends preview and background limits for your computer. You can override them at any time."
     ]
   }
 }

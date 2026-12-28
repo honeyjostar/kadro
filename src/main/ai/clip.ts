@@ -73,7 +73,21 @@ function download(m: ModelFile, onProgress: (p: number) => void, signal?: AbortS
 const ort = require('onnxruntime-node');
 let session: Promise<any> | null = null;
 const opts = () => ({ executionProviders: ['cpu'], intraOpNumThreads: Math.max(1, Math.min(8, os.cpus().length - 1)), graphOptimizationLevel: 'all' });
-const getSession = () => (session ??= ort.InferenceSession.create(pathOf(CLIP), opts()));
+const getSession = () => (session ??= ort.InferenceSession.create(pathOf(CLIP), opts()).catch((e: unknown) => { session = null; throw e; }));
+export { download as downloadClipModel, frames as clipFrames };
+
+/** Одна и та же нормализация и одна сессия CLIP для автоподбора и поиска. */
+export async function embedFrames(images: readonly Buffer[]): Promise<Float32Array> {
+  const sess = await getSession();
+  const hw = SIDE * SIDE;
+  const data = new Float32Array(images.length * 3 * hw);
+  images.forEach((frame, n) => {
+    for (let i = 0; i < hw; i++) for (let c = 0; c < 3; c++)
+      data[(n * 3 + c) * hw + i] = (frame[i * 3 + c] / 255 - MEAN[c]) / STD[c];
+  });
+  const res = await sess.run({ pixel_values: new ort.Tensor('float32', data, [images.length, 3, SIDE, SIDE]) });
+  return res.image_embeds.data;
+}
 let yunet: Promise<any> | null = null;
 let anime: Promise<any> | null = null;
 const getYunet = () => (yunet ??= ort.InferenceSession.create(FACE_MODEL(), opts()));
@@ -143,9 +157,7 @@ export async function clipScan(file: string, duration: number, opts: ScanOptions
   const rate = meaningRate(duration, opts.light);
   const expected = Math.max(1, Math.ceil(duration * rate));
   let progress = 0;
-  const sess = await getSession();
   const p = getPrompts();
-  const HW = SIDE * SIDE;
   const BATCH = 8;
   const scan = async (keyOnly: boolean) => {
     const v: number[] = [], action: number[] = [], people: number[] = [], scenic: number[] = [];
@@ -154,16 +166,10 @@ export async function clipScan(file: string, duration: number, opts: ScanOptions
     const flush = async () => {
       if (!batch.length) return;
       if (opts.signal?.aborted) throw new Error(tx('Отменено'));
-      const data = new Float32Array(batch.length * 3 * HW);
-      batch.forEach(({ frame }, n) => {
-        const o = n * 3 * HW;
-        for (let i = 0; i < HW; i++) for (let c = 0; c < 3; c++) data[o + c * HW + i] = (frame[i * 3 + c] / 255 - MEAN[c]) / STD[c];
-      });
-      const res = await sess.run({ pixel_values: new ort.Tensor('float32', data, [batch.length, 3, SIDE, SIDE]) });
-      const emb = res.image_embeds as { data: Float32Array; dims: number[] };
-      const D = emb.dims[1];
+      const data = await embedFrames(batch.map(x => x.frame));
+      const D = data.length / batch.length;
       batch.forEach(({ repeats }, n) => {
-        const m = frameMeaning(emb.data.subarray(n * D, (n + 1) * D), p);
+        const m = frameMeaning(data.subarray(n * D, (n + 1) * D), p);
         for (let i = 0; i < repeats; i++) {
           v.push(m.v); action.push(m.action); people.push(m.people); scenic.push(m.scenic);
         }

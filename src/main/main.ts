@@ -48,6 +48,7 @@ import { refreshNext, savedNext } from './next';
 import type { NextInfo } from '../shared/next';
 import { AI_MIRROR, ASR_MODELS, asrModelReady, TTS_VOICES, ttsVoiceReady, type AsrModelId, type TtsVoiceId } from './ai/models';
 import { denoise } from './ai/denoise';
+import { masterAudio } from './ai/audioMaster';
 import { processVoice } from './ai/voice';
 import { stabilize } from './ai/stab';
 import { freezeFrame, retime } from './retime';
@@ -57,7 +58,7 @@ import { cleanAbout, SURVEY_COUNTER } from '../shared/survey';
 import { netFetch } from './ai/download';
 import { fastEnhance } from './ai/enhance';
 import { enhanceTarget } from '../shared/enhance';
-import { ffmpegToBuffer, runFfmpeg } from './ffrun';
+import { ffmpegToBuffer, runFfmpeg, setBackgroundThreads } from './ffrun';
 import { initScreenRec } from './screenrec';
 import { importLutFile, listLutFiles, lutsDir } from './luts';
 import { BUILTIN_TEMPLATES, DEMO_SCENES, isTemplate, type Template } from '../shared/templates';
@@ -67,7 +68,8 @@ import { asrBenchKey, decideAsrDevice, DML_FALLBACK, gpuKey, type AsrBench, type
 import { exportProject, exportSpeechAudio, glFrames } from './exporter';
 import { DRIVER_PAGES, hardwareBasic, hardwareInfo } from './hardware';
 import { MEDIA_EXT, analyze, coverIfReady, makeCover, makePeaks, makeProxy, makeThumbs, probe, setLightCopyRule } from './media';
-import { Queue, backgroundLimit } from '../shared/queue';
+import { Queue } from '../shared/queue';
+import { importBudget, type EditingProfile } from '../shared/performance';
 
 void net;
 const isDev = !app.isPackaged;
@@ -392,6 +394,7 @@ async function transcribeOn(id: string, wav: string, model: AsrModelId): Promise
 /** Как называть ИИ-задачу в «Нагрузке ПК». */
 function activityLabel(kind: AiJob['kind']): string {
   const names: Partial<Record<AiJob['kind'], string>> = {
+    audioMaster: 'Audio Master',
     highlights: tx('Разбор видео'), beats: tx('Поиск ритма'), captions: tx('Субтитры'), tts: tx('Озвучка'), translate: tx('Перевод'),
     reframe: tx('Кадрирование'), faces: tx('Поиск лиц'), objectCut: tx('Выделение объекта'), segFrame: tx('Выделение объекта'), segPoint: tx('Выделение объекта'), segPrepare: tx('Выделение объекта'), refEdit: tx('Повтор монтажа'), reach: tx('Проверка охватов'),
   };
@@ -424,6 +427,12 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       const r = await workerCall<{ ranges: [number, number][] }>(id, { kind: 'silence', path: job.path, in: job.in, out: job.out });
       return { ok: true, output: { kind: 'silence', ranges: r.ranges } };
     }
+    if (job.kind === 'audioMaster') {
+      const ac = new AbortController();
+      aiAborts.set(id, ac);
+      const clips = await masterAudio(job.clips, send, ac.signal);
+      return { ok: true, output: { kind: 'audioMaster', clips } };
+    }
     if (job.kind === 'denoise') {
       const ac = new AbortController();
       aiAborts.set(id, ac);
@@ -447,8 +456,8 @@ async function runAi(job: AiJob): Promise<AiResponse> {
     if (job.kind === 'stab') {
       const ac = new AbortController();
       aiAborts.set(id, ac);
-      const out = path.join(cacheDir('ai'), `stab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.mp4`);
-      await stabilize(job.path, job.in, job.out - job.in, job.strength, out, (p) => send(p, tx('Стабилизирую')), ac.signal);
+      const out = path.join(cacheDir(job.preview ? 'tmp' : 'ai'), `stab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.mp4`);
+      await stabilize(job.path, job.in, job.out - job.in, job.strength, out, (p) => send(p, tx('Стабилизирую')), ac.signal, job.mode);
       return { ok: true, output: { kind: 'stab', path: out, range: [job.in + (job.offset ?? 0), job.out + (job.offset ?? 0)] } };
     }
     if (job.kind === 'modelImport') {
@@ -498,6 +507,13 @@ async function runAi(job: AiJob): Promise<AiResponse> {
       const { reachScan } = await import('./reach');
       const report = await reachScan(job.path, job.platform, (p, stage) => send(p, stage), ac.signal);
       return { ok: true, output: { kind: 'reach', report } };
+    }
+    if (job.kind === 'vision') {
+      const ac = new AbortController();
+      aiAborts.set(id, ac);
+      const { searchFrames } = await import('./ai/vision');
+      const found = await searchFrames(job.path, job.duration, job.query, !!job.light, ac.signal, send);
+      return { ok: true, output: { kind: 'vision', ...found } };
     }
     if (job.kind === 'highlights') {
       const ac = new AbortController();
@@ -636,7 +652,9 @@ async function importMedia(paths: string[]) {
 }
 
 /** Фоновая обработка файлов — по несколько сразу, а не все разом (см. Queue). */
-const bgQueue = new Queue(backgroundLimit(os.cpus().length));
+const cpuThreads = os.cpus().length;
+const bgQueue = new Queue(1);
+let editingProfile: EditingProfile = 'balanced';
 
 /** После импорта: прокси (если нужен), миниатюры и волна — в фоне, в очереди, с обновлениями в интерфейс. */
 function postImport(asset: MediaAsset, plan: 'none' | 'audio' | 'video'): Promise<void> {
@@ -857,6 +875,13 @@ function registerIpc(): void {
   ipcMain.handle('hw:info', (_e, force?: boolean) => hardwareInfo(!!force));
   // автотесты на слабой машине: «Режим для слабого ПК» сам не включается (если «железо» не задано тестом)
   ipcMain.handle('hw:basic', () => (process.env.KADRO_NO_LOWEND && !process.env.KADRO_TEST_HW ? null : hardwareBasic()));
+  ipcMain.on('hw:editing-load', (_e, profile: EditingProfile, busy: boolean) => {
+    if (!['eco', 'balanced', 'full'].includes(profile) || typeof busy !== 'boolean') return;
+    editingProfile = profile;
+    const { background, perJob } = importBudget(profile, cpuThreads, busy);
+    setBackgroundThreads(perJob);
+    bgQueue.setLimit(background);
+  });
   ipcMain.handle('hw:driverPage', async (_e, vendor: string) => {
     const url = DRIVER_PAGES[vendor as keyof typeof DRIVER_PAGES];
     if (!url) return false;
@@ -1024,7 +1049,9 @@ function registerIpc(): void {
     fs.mkdirSync(dir, { recursive: true });
     const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '-');
     const safe = (project.name || tx('Проект')).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || tx('Проект');
-    const file = path.join(dir, `${safe} ${stamp}.kadro`);
+    const base = path.join(dir, `${safe} ${stamp}`);
+    let file = base + '.kadro';
+    for (let i = 2; fs.existsSync(file); i++) file = base + ' (' + i + ').kadro';
     writeProject(file, project);
     rememberProject(file);
     // храним 20 последних черновиков
@@ -1578,7 +1605,7 @@ function registerIpc(): void {
     // маленькому видео и при «Нет» железо не нужно; иначе — ждём сведения о компьютере (обычно уже готовы)
     if (lightPref() === 'off' || Math.min(w, h) < 1000) return false;
     const hw = await hardwareBasic().catch(() => null);
-    return needsLightCopy(lightPref(), w, h, fps, hw, src);
+    return needsLightCopy(lightPref(), w, h, fps, hw, src, editingProfile === 'eco');
   });
   ipcMain.on('lightCopy:get', (e) => { e.returnValue = lightPref(); });
   ipcMain.handle('lightCopy:set', (_e, v: LightCopyPref) => { if (['auto', 'on', 'off'].includes(v)) writeSettings({ ...readSettings(), lightCopy: v }); return lightPref(); });

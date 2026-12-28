@@ -6,6 +6,7 @@ import { newProjectAction, openProject, packProjectAction, saveProject } from '.
 import { renameProject } from '../../shared/timeline';
 import { getState, useStore } from '../store';
 import { LogoMark } from './Home';
+import { WorkspaceSwitcher } from './WorkspaceLayout';
 import { onWindows, Seg } from './controls';
 
 export const THEMES: Record<ThemePref, { label: string; short: string; icon: ReactNode; next: ThemePref }> = {
@@ -45,6 +46,7 @@ export function TopBar() {
       <button className="btn ghost small search-btn" title={tx('Поиск по всему: эффекты, переходы, фильтры, команды (Ctrl+K)')} onClick={() => getState().setSearchOpen(true)} data-testid="topbar-search"><Search size={14} />{tx('Поиск')}<kbd>Ctrl+K</kbd></button>
       <button className="btn ghost small" title={onWindows() ? tx('{0}. Нажми, чтобы переключить: тёмная → светлая → как в Windows', th.label) : tx('{0}. Нажми, чтобы переключить: тёмная → светлая → как в системе', th.label)}
         onClick={() => setThemePref(th.next)} data-testid="theme-btn">{th.icon}<span className="tb-label">{th.short}</span></button>
+      <WorkspaceSwitcher />
       <button className="icon-btn" title={tx('Настройки: тема, цвет акцента, значок программы, размер интерфейса, своё оформление')} onClick={() => getState().setSettingsOpen(true)} data-testid="topbar-settings"><Settings size={16} /></button>
       <button className={`icon-btn ${monOpen ? 'on' : ''}`} title={tx('Нагрузка ПК: процессор, память, видеокарта и температуры — и что из дел Kadro грузит сильнее')} onClick={() => getState().setMonOpen(!monOpen)} data-testid="topbar-sysmon" aria-pressed={monOpen}><Activity size={16} /></button>
       <button className="icon-btn" title={tx('Горячие клавиши (F1)')} onClick={() => getState().setKeysOpen(true)} data-testid="topbar-keys"><Keyboard size={16} /></button>
