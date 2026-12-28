@@ -5,7 +5,8 @@ if (location.hostname === 'honeyjostar.github.io') {
 }
 (() => {
   const REPO = 'honeyjostar/kadro';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = () => document.documentElement.dataset.motion === 'off' ||
+    (!document.documentElement.dataset.motion && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // прямая ссылка на установщик последней версии и его размер; звёзды
   const mb = (b) => Math.round(b / 1048576);
@@ -42,12 +43,19 @@ if (location.hostname === 'honeyjostar.github.io') {
   chapters.forEach((c) => pick.observe(c));
 
   // ролики играют, только пока их видно
+  const active = new Set();
+  const toggle = v => {
+    if (v.closest('.film')) v.controls = calm();
+    if (active.has(v) && !document.hidden && !calm()) v.play().catch(() => undefined);
+    else v.pause();
+  };
   const play = new IntersectionObserver((es) => es.forEach((e) => {
-    const vids = e.target.tagName === 'VIDEO' ? [e.target] : [...e.target.querySelectorAll('video')];
-    vids.forEach((v) => { if (e.isIntersecting && !calm) v.play().catch(() => undefined); else v.pause(); });
+    if (e.isIntersecting) active.add(e.target);
+    else active.delete(e.target);
+    toggle(e.target);
   }), { threshold: 0.15 });
-  document.querySelectorAll('.film video, .reel, .bgrow').forEach((el) => play.observe(el));
-  if (calm) document.querySelectorAll('.film video').forEach((v) => { v.controls = true; });
+  document.querySelectorAll('.film video, .bgrow video').forEach((el) => play.observe(el));
+  for (const event of ['kadro-motion', 'visibilitychange']) document.addEventListener(event, () => active.forEach(toggle));
 })();
 
 // «Покрути сам»: вкладки и кнопки меняют настоящий ролик Kadro; фильтры — ползунок «до / после»
@@ -89,10 +97,15 @@ if (location.hostname === 'honeyjostar.github.io') {
   }));
   range.addEventListener('input', () => { ba.style.setProperty('--cut', `${range.value}%`); });
   sound.addEventListener('click', () => setSound(video.muted));
+  function autoPreview() {
+    const motion = document.documentElement.dataset.motion;
+    if (visible && !document.hidden && !video.hidden && (motion === 'on' || (!motion && !matchMedia('(prefers-reduced-motion: reduce)').matches))) video.play().catch(() => undefined);
+    else video.pause();
+  }
+  for (const event of ['kadro-motion', 'visibilitychange']) document.addEventListener(event, autoPreview);
   new IntersectionObserver((es) => es.forEach((e) => {
     visible = e.isIntersecting;
-    if (visible && !video.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(() => undefined);
-    else video.pause();
+    autoPreview();
   }), { threshold: 0.3 }).observe(video.parentElement);
 })();
 

@@ -24,8 +24,10 @@
 
 <!-- посещения сайта: GoatCounter, без cookies и личных данных -->
 <script data-goatcounter="https://kadro-editor.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
-<link rel="preload" as="image" href="assets/media/powder.webp">
+<link rel="preload" as="image" href="assets/media/prime.webp">
 <link rel="stylesheet" href="assets/director.css">
+<link rel="stylesheet" href="assets/optics.css">
+<link rel="stylesheet" href="assets/film-motion.css">
 </head>
 <body class="kadro-product">
 <a class="skip" href="#main">К содержанию</a>
@@ -41,28 +43,47 @@
   <a class="pill" href="#download">Скачать</a>
 </nav></header>
 <main id="main">
-<section class="summit">
-  <img class="vista" src="assets/media/powder.webp" alt="" fetchpriority="high" width="1942" height="809">
-  <div class="wrap">
-    <div class="summit-copy">
-      <p class="platform">Бесплатный видеоредактор для Windows и Linux</p>
-      <h1>Монтаж<br>в твоём ритме.</h1>
-      <p class="lead">Преврати съёмки в клип под музыку. ИИ подберёт кадры и поставит склейки на бит.</p>
+<section class="optics" aria-labelledby="cinema-title" data-light="0">
+  <div class="wrap cinema">
+    <div class="cinema-copy">
+      <p class="byline"><span aria-hidden="true"></span>Видеоредактор для Windows и Linux</p>
+      <h1 id="cinema-title">Твой кадр.<br><em>Твой ритм.</em></h1>
+      <p class="cinema-lead">Преврати съёмки в клип. Kadro подберёт кадры, попадёт в бит и добавит субтитры. Бесплатно, без водяных знаков.</p>
       <div class="actions">
-        <a class="launch" href="#try">Попробовать онлайн</a>
-        <a class="watch" href="#tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.5v9l7-4.5z" fill="currentColor"/></svg>Смотреть обзор</a>
+        <a class="launch" href="#try">Попробовать онлайн<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <a class="watch" href="#tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path fill="currentColor" stroke="none" d="M9.6 7.7v8.6l7-4.3z"/></svg>Смотреть обзор</a>
       </div>
     </div>
-    <div class="hero-strip" aria-label="Оформление обложки">
-      <span>Цвет кадра</span>
-      <button type="button" data-grade="base" aria-pressed="true">Оригинал</button>
-      <button type="button" data-grade="cool" aria-pressed="false">Холодный</button>
-      <button type="button" data-grade="bw" aria-pressed="false">Ч/б</button>
+    <div class="prime" data-skin="assets/media/">
+      <div class="optic-stage" tabindex="0" role="slider" aria-orientation="horizontal"
+        aria-label="Поворот объектива" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-describedby="turn-hint">
+        <img class="optic-still" src="assets/media/prime.webp" width="1040" height="960" alt="" fetchpriority="high" draggable="false">
+        <canvas aria-hidden="true" width="780" height="720"></canvas>
+      </div>
+      <div class="optic-bar">
+        <span id="turn-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11-3 3-3-3M3 14C0 6 22 5 22 12c0 3-5 5-12 5M3 14l-2-3"/></svg>Потяни, чтобы вращать</span>
+        <button type="button" class="dissect" aria-pressed="false" data-join="Собрать" data-split="Разобрать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>Разобрать</span></button>
+        <div class="lights" role="group" aria-label="Свет в сцене">
+          <button type="button" data-lamp="0" title="Неон" aria-label="Неон" aria-pressed="true"></button><button type="button" data-lamp="1" title="Закат" aria-label="Закат" aria-pressed="false"></button><button type="button" data-lamp="2" title="Лёд" aria-label="Лёд" aria-pressed="false"></button>
+        </div>
+        <button type="button" class="reframe" title="Вернуть исходный ракурс" aria-label="Вернуть исходный ракурс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.8 7"/></svg></button>
+      </div>
+    </div>
+    <div class="cinema-track">
+      <button type="button" class="motion-switch" aria-label="Остановить движение" data-pause="Остановить движение" data-run="Включить движение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="brake"><path stroke-width="3" d="M8 5v14M16 5v14"/></g><path class="go" fill="currentColor" stroke="none" d="M6 3.5v17L20 12z"/></svg></button>
+      <output class="time-read" aria-hidden="true">00:00:00</output>
+      <label class="scrub">
+        <span class="sr">Позиция в анимации</span>
+        <span class="measure" aria-hidden="true"></span><i></i>
+        <input type="range" min="0" max="1800" value="0" aria-valuetext="0 s">
+      </label>
+      <span class="time-end">00:18:00</span>
     </div>
   </div>
 </section>
+<img class="vista" src="assets/media/powder.webp" alt="" hidden fetchpriority="low" width="1942" height="809">
 <section class="studio wrap" id="try">
-  <div class="intro"><h2>Твой кадр. <span>Твой стиль.</span></h2>
+  <div class="intro"><h2>Примерь эффект <span>на своём видео.</span></h2>
   <p>Открой видео или фото. Выбери формат, добавь цвет, титры, хромакей или переход. Файл остаётся на устройстве.</p></div>
   <div class="lab" data-assets="assets">
     <div class="monitor">
@@ -286,7 +307,9 @@
     <span><a href="https://github.com/honeyjostar/kadro">GitHub</a> &nbsp; <a href="https://t.me/kadroOffical">Telegram</a> &nbsp; <a href="https://github.com/honeyjostar/kadro/blob/master/docs/GUIDE.md">Руководство</a> &nbsp; <a href="en/" hreflang="en" lang="en">English</a></span>
   </div>
 </footer>
+<script src="assets/optics.js" defer></script>
 <script src="assets/app.js" defer></script>
+<script src="assets/film-motion.js" defer></script>
 <script src="assets/studio.js" defer></script>
 </body>
 </html>

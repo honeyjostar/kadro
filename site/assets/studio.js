@@ -26,10 +26,6 @@
   function choose(group, value) {
     document.querySelectorAll('[data-' + group + ']').forEach(b => press(b, b.dataset[group] === value));
   }
-  document.querySelectorAll('[data-grade]').forEach(b => b.onclick = () => {
-    choose('grade', b.dataset.grade);
-    document.querySelector('.summit').dataset.look = b.dataset.grade;
-  });
   document.querySelector('a.watch').onclick = () => document.querySelector('.tour video').play().catch(() => {});
 
   const shots = document.querySelectorAll('[data-shot]');
