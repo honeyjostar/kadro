@@ -15,6 +15,9 @@ if (location.hostname === 'honeyjostar.github.io') {
     const as = rel?.assets ?? [];
     const a = as.find((x) => x.name === 'Kadro-Setup.exe') ?? as.find((x) => /^Kadro-Setup-[\d.]+\.exe$/i.test(x.name));
     if (!a) return;
+    if (/^v?\d+\.\d+\.\d+$/.test(rel.tag_name)) {
+      document.querySelectorAll('[data-stable]').forEach(el => { el.textContent = rel.tag_name.replace(/^v/,''); });
+    }
     document.querySelectorAll('[data-dl]').forEach((el) => { el.href = a.browser_download_url; });
     document.querySelectorAll('[data-size]').forEach((el) => { el.textContent = el.dataset.size.replace('{mb}', mb(a.size)); });
   }).catch(() => undefined);

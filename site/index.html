@@ -34,6 +34,7 @@
   <a class="brand" href="#main"><img src="assets/logo.svg" alt="" width="26" height="26">Kadro</a>
   <a class="l" href="#features">Возможности</a>
   <a class="l" href="#try">Попробовать</a>
+  <a class="l preview-nav" href="#preview">Планы на 1.3</a>
   <a class="l" href="#templates">Шаблоны</a>
   <a class="l" href="#faq">Вопросы</a>
   <a class="l lang" href="en/" hreflang="en">EN</a>
@@ -44,7 +45,7 @@
   <img class="vista" src="assets/media/powder.webp" alt="" fetchpriority="high" width="1942" height="809">
   <div class="wrap">
     <div class="summit-copy">
-      <p class="platform">Kadro для Windows и Linux</p>
+      <p class="platform">Бесплатный видеоредактор для Windows и Linux</p>
       <h1>Монтаж<br>в твоём ритме.</h1>
       <p class="lead">Преврати съёмки в клип под музыку. ИИ подберёт кадры и поставит склейки на бит.</p>
       <div class="actions">
@@ -62,15 +63,36 @@
 </section>
 <section class="studio wrap" id="try">
   <div class="intro"><h2>Твой кадр. <span>Твой стиль.</span></h2>
-  <p>Открой видео или фото. Попробуй цвет, титры, хромакей и переходы. Файл остаётся на устройстве.</p></div>
+  <p>Открой видео или фото. Выбери формат, добавь цвет, титры, хромакей или переход. Файл остаётся на устройстве.</p></div>
   <div class="lab" data-assets="assets">
     <div class="monitor">
+      <div class="frame-bar">
+        <div class="formats" role="group" aria-label="Формат кадра">
+          <button type="button" data-ratio="source" aria-pressed="true">Исходный</button>
+          <button type="button" data-ratio="9:16" aria-pressed="false">9:16</button>
+          <button type="button" data-ratio="4:5" aria-pressed="false">4:5</button>
+          <button type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+          <button type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+        </div>
+        <output id="dimensions" aria-label="Размер кадра в пикселях"></output>
+      </div>
       <div class="surface">
         <canvas id="screen" width="960" height="540" aria-label="Кадр с выбранными настройками"></canvas>
         <div class="divider" hidden></div>
         <input id="compare-slider" type="range" min="0" max="100" value="50" hidden aria-label="Граница до и после">
       </div>
       <div class="transport" hidden><button type="button" id="play">Пуск</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Позиция видео"><output id="clock">0:00</output></div>
+      <div id="framing" hidden>
+        <label id="crop-line"><span id="crop-axis">Сдвиг</span><input id="pan" type="range" min="0" max="100" step="0.1" value="50"><output id="pan-val">50%</output></label>
+        <label id="zone-line">Разметка 9:16
+          <select id="guide">
+            <option value="">Без разметки</option>
+            <option value="shorts">YouTube Shorts</option><option value="tiktok">TikTok</option><option value="reels">Reels</option>
+            <option value="vk">ВК Клипы</option><option value="rutube">RUTUBE Shorts</option><option value="dzen">Дзен Ролики</option>
+          </select>
+        </label>
+      </div>
+      <p class="guide-note" hidden>Розовым отмечены примерные места кнопок и подписей. В PNG разметка не попадёт.</p>
       <div class="monitor-tools">
         <button type="button" id="open">Открыть файл</button>
         <input type="file" id="source" accept="image/jpeg,image/png,image/webp,image/avif,video/*" hidden>
@@ -95,6 +117,7 @@
         <label>Надпись<input type="text" id="caption" maxlength="64" placeholder="Мой первый спуск"></label>
         <div class="textlooks"><button data-text="bold" aria-pressed="true">Акцент</button><button data-text="bar" aria-pressed="false">Плашка</button><button data-text="classic" aria-pressed="false">Кино</button></div>
         <label>Высота в кадре <output id="pos-val">75%</output><input type="range" id="pos" min="12" max="88" value="75"></label>
+        <button id="safe-title" type="button" hidden>Сдвинуть титр в свободную зону</button>
         <button id="clear-title" type="button">Убрать текст</button>
       </div>
       <div class="panel" data-panel="key" hidden>
@@ -122,6 +145,43 @@
     </div>
   </div>
   <p class="lab-note">Здесь можно сохранить кадр до 960 пикселей по длинной стороне. Для монтажа и экспорта видео <a href="#download">скачай Kadro</a>.</p>
+</section>
+<section class="next" id="preview" aria-labelledby="preview-title">
+  <div class="wrap">
+    <a class="next-label" href="https://github.com/honeyjostar/kadro/tree/feature/kadro-1.3">В разработке · Kadro 1.3 <span aria-hidden="true">↗</span></a>
+    <div class="intro">
+      <h2 id="preview-title">Одна съёмка. <span>Три версии.</span></h2>
+      <p>Попроси Kadro начать плавно, ускориться под бит и закончить на мягком переходе. Сравни три черновика и открой понравившийся в редакторе.</p>
+    </div>
+    <div class="next-layout">
+      <div class="next-gallery">
+        <div class="shot-controls" role="group" aria-label="Окна редактора" hidden>
+          <button type="button" data-shot="vision" aria-controls="vision-shot" aria-pressed="true">Поиск по видео</button>
+          <button type="button" data-shot="director" aria-controls="director-shot" aria-pressed="false">Связать сцены</button>
+        </div>
+        <figure id="vision-shot">
+          <a class="preview-shot" href="assets/shots/vision-preview.png" target="_blank" rel="noopener" aria-label="Открыть скриншот в полном размере">
+            <img loading="lazy" decoding="async" src="assets/shots/vision-preview.png" width="1480" height="920" alt="Поиск по запросу «город ночью» в пяти исходниках, выбраны два фрагмента">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <figcaption>Поиск в тестовой сборке 1.3. Кадры и запрос остаются на компьютере.</figcaption>
+        </figure>
+        <figure id="director-shot">
+          <a class="preview-shot" href="assets/shots/director-preview.png" target="_blank" rel="noopener" aria-label="Открыть скриншот в полном размере">
+            <img loading="lazy" decoding="async" src="assets/shots/director-preview.png" width="1390" height="852" alt="В окне «Связать сцены» видны соседние планы и три варианта замены среднего кадра">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <figcaption>Сравни, как кадр сочетается с соседними. Замени только средний план.</figcaption>
+        </figure>
+      </div>
+      <div class="next-list">
+        <article><h3>Kadro Vision</h3><p>Введи «город ночью». Посмотри найденные отрывки и отметь нужные для монтажа.</p></article>
+        <article><h3>Три начала</h3><p>Примерь разные первые реплики шортса. Выбери, когда зрителю можно услышать развязку.</p></article>
+        <article><h3>Мой стиль</h3><p>Сохрани ритм склеек, цвет и переходы из удачного проекта для следующего ролика.</p></article>
+        <article><h3>Спасатель монтажа</h3><p>Проверь повторы, затянутые кадры и скачки яркости. Посмотри правку до применения.</p></article>
+      </div>
+    </div>
+  </div>
 </section>
 <section class="tour" id="tour">
   <div class="wrap">
@@ -196,6 +256,7 @@
 <div class="wrap">
 <section class="get" id="download">
   <img src="assets/logo.svg" width="88" height="88" alt="">
+  <p class="stable">Стабильная версия · <span data-stable>1.2.0</span></p>
   <h2>Скачать Kadro</h2>
   <p>Бесплатно. До 4K. Без водяного знака.</p>
   <div class="actions">
