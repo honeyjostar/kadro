@@ -24,7 +24,7 @@
 
 <!-- посещения сайта: GoatCounter, без cookies и личных данных -->
 <script data-goatcounter="https://kadro-editor.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
-<link rel="preload" as="image" href="../assets/media/prime.webp">
+<link rel="preload" as="image" href="../assets/media/mark.webp">
 <link rel="stylesheet" href="../assets/director.css">
 <link rel="stylesheet" href="../assets/optics.css">
 <link rel="stylesheet" href="../assets/film-motion.css">
@@ -54,15 +54,45 @@
         <a class="watch" href="#tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path fill="currentColor" stroke="none" d="M9.6 7.7v8.6l7-4.3z"/></svg>Watch demo</a>
       </div>
     </div>
+    <section class="lens-tune" id="light-controls" aria-labelledby="light-title" hidden>
+      <div class="tune-title"><h2 id="light-title">Light & finish</h2>
+        <button type="button" data-close-light title="Close settings" aria-label="Close settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div class="finishes" role="group" aria-label="Material">
+        <button type="button" data-surface="satin" aria-pressed="true"><i></i>Satin</button>
+        <button type="button" data-surface="carbon" aria-pressed="false"><i></i>Carbon</button>
+        <button type="button" data-surface="chrome" aria-pressed="false"><i></i>Chrome</button>
+      </div>
+      <label class="light-range"><span>Light direction</span><output for="light-angle">132°</output><input type="range" id="light-angle" min="0" max="360" value="132" data-unit="°"></label>
+      <label class="light-range"><span>Brightness</span><output for="light-power">100%</output><input type="range" id="light-power" min="25" max="175" value="100" data-unit="%"></label>
+      <label class="light-range"><span>Flares</span><output for="glint">95%</output><input type="range" id="glint" min="0" max="200" value="95" data-unit="%"></label>
+      <label class="light-range"><span>Layer separation</span><output for="art-spread">0%</output><input type="range" id="art-spread" min="0" max="100" value="0" data-unit="%"></label>
+      <div class="tune-tools">
+        <button type="button" data-art-random><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4zM20 2v4m-2-2h4"/></svg>Shuffle style</button>
+        <button type="button" data-art-default>Reset</button>
+      </div>
+    </section>
     <div class="prime" data-skin="../assets/media/">
+      <div class="model-bar">
+        <div class="model-pick" role="group" aria-label="Model">
+          <button type="button" data-object="logo" aria-pressed="true" data-turn="Logo rotation"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 19h16"/><path fill="currentColor" stroke="none" d="M9 8v8l7-4z"/></svg>Logo</button>
+          <button type="button" data-object="lens" aria-pressed="false" data-turn="Lens rotation"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 10a2 2 0 0 0-2 2"/></svg>Lens</button>
+        </div>
+        <div class="art-tools">
+          <button type="button" data-save-art title="Save transparent PNG" aria-label="Save transparent PNG"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+          <button type="button" data-share-art title="Copy scene link" aria-label="Copy scene link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
+        </div>
+        <div class="art-note" role="status" hidden></div>
+      </div>
       <div class="optic-stage" tabindex="0" role="slider" aria-orientation="horizontal"
-        aria-label="Lens rotation" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-describedby="turn-hint">
-        <img class="optic-still" src="../assets/media/prime.webp" width="1040" height="960" alt="" fetchpriority="high" draggable="false">
+        aria-label="Logo rotation" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-describedby="turn-hint">
+        <img class="optic-still" src="../assets/media/mark.webp" width="1040" height="960" alt="" fetchpriority="high" draggable="false">
         <canvas aria-hidden="true" width="780" height="720"></canvas>
       </div>
       <div class="optic-bar">
         <span id="turn-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11-3 3-3-3M3 14C0 6 22 5 22 12c0 3-5 5-12 5M3 14l-2-3"/></svg>Drag to rotate</span>
         <button type="button" class="dissect" aria-pressed="false" data-join="Assemble" data-split="Explode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>Explode</span></button>
+        <button type="button" data-light-panel aria-expanded="false" aria-controls="light-controls"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>Light & finish</button>
         <div class="lights" role="group" aria-label="Scene lighting">
           <button type="button" data-lamp="0" title="Neon" aria-label="Neon" aria-pressed="true"></button><button type="button" data-lamp="1" title="Sunset" aria-label="Sunset" aria-pressed="false"></button><button type="button" data-lamp="2" title="Ice" aria-label="Ice" aria-pressed="false"></button>
         </div>
