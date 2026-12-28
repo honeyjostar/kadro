@@ -241,7 +241,7 @@
     ];
     const v=[],idx=[];
     anchors.forEach(([x,y,z,g],i)=>{
-      for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]]) v.push(x,y,z,0,0,1,u,w,i+32,g);
+      for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]]) v.push(x,y,z,0,0,1,u,w,i,g);
       const k=i*4;
       idx.push(k,k+1,k+2,k,k+2,k+3);
     });
@@ -279,19 +279,17 @@
     P=p; N=n; meta=info;
     float d=6.9-p.z;
     vec2 screen=p.xy*pose.w*vec2(motion.z,1.);
-    if(info.z>31.5) {
+    #ifdef FLARE_PASS
       screen+=info.xy*vec2(motion.z,1.)*.245*pose.w/4.83*d;
       p.z+=.076;
-    }
+    #endif
     gl_Position=vec4(screen, -1.25*p.z, d);
   }`;
 
-  const fragment=`
+  const shading=`
   precision highp float;
   varying vec3 N, P;
   varying vec4 meta;
-  uniform vec4 pose;
-  uniform sampler2D letters;
   uniform vec4 motion;
   uniform vec3 hot, cold;
   float sq(float x) { return x*x; }
@@ -302,8 +300,36 @@
   }
   // Light rig: direction in the image plane, intensity, flare gain, finish.
   uniform vec4 rig;
-  uniform float logo;
   mat2 circle(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+  `;
+
+  // A flare quad must never run the opaque badge or lens material, even at grazing angles.
+  const flareFragment=shading+`
+  vec4 star(vec2 q,float index,vec3 n,vec3 eye) {
+    vec2 k=vec2(cos(rig.x),sin(rig.x));
+    float focus=dot(normalize(P.xy+vec2(.0001)),k);
+    float alignment=glow(focus-1.,.115)+.7*glow(focus+.97,.1);
+    float power=alignment*smoothstep(.03,.52,dot(n,eye))*rig.z*rig.y;
+    power*=.83+.17*cos((index+32.)*14.+motion.w*3.);
+    vec2 d=circle(.36)*q;
+    float rad=length(q);
+    float rays=fall(q,vec2(.73,.006))+.68*fall(q,vec2(.011,.29))+.51*fall(d,vec2(.016,.22));
+    float glowA=.4*glow(rad,.27)+1.2*glow(rad,.075);
+    float beam=(rays+glowA)*(1.-smoothstep(.65,1.,rad))*power;
+    vec3 hue=mix(cold,hot,smoothstep(-.4,.4,focus));
+    vec3 sparkle=mix(hue,vec3(1.),.76*glow(rad,.138));
+    return vec4(sparkle,min(1.,beam));
+  }
+  void main() {
+    if(dot(meta.xy,meta.xy)>=1.) discard;
+    vec3 n=normalize(N), eye=normalize(vec3(0.,0.,6.9)-P);
+    gl_FragColor=star(meta.xy,meta.z,n,eye);
+  }`;
+
+  const fragment=shading+`
+  uniform vec4 pose;
+  uniform float logo;
+  uniform sampler2D letters;
   float grain(vec2 st) {
     vec3 p=fract(st.xyx*vec3(.1031,.103,.0973));
     p+=dot(p,p.yzx+33.33);
@@ -397,21 +423,6 @@
     body+=shade*.15*glow(marks,.12)*attached;
     return body;
   }
-  vec4 star(vec2 q,float index,vec3 n,vec3 eye) {
-    vec2 k=vec2(cos(rig.x),sin(rig.x));
-    float focus=dot(normalize(P.xy+vec2(.0001)),k);
-    float alignment=glow(focus-1.,.115)+.7*glow(focus+.97,.1);
-    float power=alignment*smoothstep(.03,.52,dot(n,eye))*rig.z*rig.y;
-    power*=.83+.17*cos(index*14.+motion.w*3.);
-    vec2 d=circle(.36)*q;
-    float rad=length(q);
-    float rays=fall(q,vec2(.73,.006))+.68*fall(q,vec2(.011,.29))+.51*fall(d,vec2(.016,.22));
-    float glowA=.4*glow(rad,.27)+1.2*glow(rad,.075);
-    float beam=(rays+glowA)*(1.-smoothstep(.65,1.,rad))*power;
-    vec3 hue=mix(cold,hot,smoothstep(-.4,.4,focus));
-    vec3 sparkle=mix(hue,vec3(1.),.76*glow(rad,.138));
-    return vec4(sparkle,min(1.,beam));
-  }
   vec3 glass(vec2 q,float r,vec3 V,float phase) {
     // Reflections of strip lights at different optical depths.
     q=circle(2.30383-rig.x)*q;
@@ -461,10 +472,6 @@
   }
   void main() {
     vec3 n=normalize(N), eye=normalize(vec3(0.,0.,6.9)-P);
-    if(meta.z>31.5) {
-      gl_FragColor=star(meta.xy,meta.z,n,eye);
-      return;
-    }
     if(dot(n,eye)<0.) n=-n;
     float id=floor(meta.z+.5);
     float angle=(.25-meta.x)*6.2831853;
@@ -516,20 +523,38 @@
   }`;
 
   function renderer(gl) {
-    const program=gl.createProgram();
-    function attach(type,source) {
-      const shader=gl.createShader(type);
-      gl.shaderSource(shader,source);
-      gl.compileShader(shader);
-      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
-      gl.attachShader(program,shader);
-      gl.deleteShader(shader);
+    // Both programs read the same vertex layout, even when linked separately.
+    const attributes=[['pos',3,0],['normal',3,12],['info',4,24]];
+    function pass(vs,fs) {
+      const program=gl.createProgram();
+      function attach(type,source) {
+        const shader=gl.createShader(type);
+        gl.shaderSource(shader,source);
+        gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program,shader);
+        gl.deleteShader(shader);
+      }
+      attach(gl.VERTEX_SHADER,vs);
+      attach(gl.FRAGMENT_SHADER,fs);
+      attributes.forEach(([name],loc)=>gl.bindAttribLocation(program,loc,name));
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+      const uniform=name=>gl.getUniformLocation(program,name);
+      const pose=uniform('pose'),motion=uniform('motion'),hot=uniform('hot'),cold=uniform('cold');
+      const logo=uniform('logo'),rig=uniform('rig');
+      return ({yaw,pitch,spread,turn,roll,time,lights,zoom,kind,lighting})=>{
+        gl.useProgram(program);
+        gl.uniform1f(logo,kind==='logo'?1:0);
+        gl.uniform4fv(rig,lighting);
+        gl.uniform4f(pose,yaw,pitch,spread,zoom);
+        gl.uniform4f(motion,turn,roll,canvas.height/canvas.width,time);
+        gl.uniform3fv(hot,lights[0]);
+        gl.uniform3fv(cold,lights[1]);
+      };
     }
-    attach(gl.VERTEX_SHADER,vertex);
-    attach(gl.FRAGMENT_SHADER,fragment);
-    gl.linkProgram(program);
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
+    const useMaterial=pass(vertex,fragment);
+    const useFlares=pass('#define FLARE_PASS\n'+vertex,flareFragment);
     // Each object and its highlights own a pair of immutable buffers.
     function upload([mesh,indices]) {
       function buffer(target,bytes) {
@@ -540,15 +565,13 @@
       }
       const vertices=buffer(gl.ARRAY_BUFFER,mesh);
       const elements=buffer(gl.ELEMENT_ARRAY_BUFFER,indices);
-      const attributes=[['pos',3,0],['normal',3,12],['info',4,24]]
-        .map(([name,size,offset])=>[gl.getAttribLocation(program,name),size,offset]);
       return ()=>{
         gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
-        for(const [loc,size,offset] of attributes) {
+        attributes.forEach(([,size,offset],loc)=>{
           gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset);
           gl.enableVertexAttribArray(loc);
-        }
+        });
         gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
       };
     }
@@ -567,22 +590,15 @@
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.enable(gl.DEPTH_TEST);
-    const uniform=name=>gl.getUniformLocation(program,name);
-    const pose=uniform('pose'),motion=uniform('motion'),hot=uniform('hot'),cold=uniform('cold');
-    const logo=uniform('logo'),rig=uniform('rig');
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    return ({yaw,pitch,spread,turn,roll,time,lights,zoom,kind,lighting})=>{
-      const mesh=getMesh(kind);
-      gl.uniform1f(logo,kind==='logo'?1:0);
-      gl.uniform4fv(rig,lighting);
+    return params=>{
+      const mesh=getMesh(params.kind);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.uniform4f(pose,yaw,pitch,spread,zoom);
-      gl.uniform4f(motion,turn,roll,canvas.height/canvas.width,time);
-      gl.uniform3fv(hot,lights[0]);
-      gl.uniform3fv(cold,lights[1]);
+      useMaterial(params);
       mesh.parts();
-      if(lighting[2]>0) {
+      if(params.lighting[2]>0) {
+        useFlares(params);
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         mesh.sparkles();
