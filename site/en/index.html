@@ -34,6 +34,7 @@
   <a class="brand" href="#main"><img src="../assets/logo.svg" alt="" width="26" height="26">Kadro</a>
   <a class="l" href="#features">Features</a>
   <a class="l" href="#try">Try online</a>
+  <a class="l preview-nav" href="#preview">Coming in 1.3</a>
   <a class="l" href="#templates">Templates</a>
   <a class="l" href="#faq">FAQ</a>
   <a class="l lang" href="../" hreflang="ru">RU</a>
@@ -44,7 +45,7 @@
   <img class="vista" src="../assets/media/powder.webp" alt="" fetchpriority="high" width="1942" height="809">
   <div class="wrap">
     <div class="summit-copy">
-      <p class="platform">Kadro for Windows and Linux</p>
+      <p class="platform">Free video editor for Windows and Linux</p>
       <h1>Edit to<br>your rhythm.</h1>
       <p class="lead">Turn footage into a music edit. AI picks your shots and cuts them to the beat.</p>
       <div class="actions">
@@ -62,15 +63,36 @@
 </section>
 <section class="studio wrap" id="try">
   <div class="intro"><h2>Your footage. <span>Your style.</span></h2>
-  <p>Open a video or photo. Try color, titles, chroma key and transitions. Your file stays on this device.</p></div>
+  <p>Open a video or photo. Reframe it, add color, titles, chroma key or a transition. Your file stays on this device.</p></div>
   <div class="lab" data-assets="../assets">
     <div class="monitor">
+      <div class="frame-bar">
+        <div class="formats" role="group" aria-label="Frame format">
+          <button type="button" data-ratio="source" aria-pressed="true">Original</button>
+          <button type="button" data-ratio="9:16" aria-pressed="false">9:16</button>
+          <button type="button" data-ratio="4:5" aria-pressed="false">4:5</button>
+          <button type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+          <button type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+        </div>
+        <output id="dimensions" aria-label="Frame size in pixels"></output>
+      </div>
       <div class="surface">
         <canvas id="screen" width="960" height="540" aria-label="Frame with the selected settings"></canvas>
         <div class="divider" hidden></div>
         <input id="compare-slider" type="range" min="0" max="100" value="50" hidden aria-label="Before and after divider">
       </div>
       <div class="transport" hidden><button type="button" id="play">Play</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Video position"><output id="clock">0:00</output></div>
+      <div id="framing" hidden>
+        <label id="crop-line"><span id="crop-axis">Position</span><input id="pan" type="range" min="0" max="100" step="0.1" value="50"><output id="pan-val">50%</output></label>
+        <label id="zone-line">9:16 guides
+          <select id="guide">
+            <option value="">No guides</option>
+            <option value="shorts">YouTube Shorts</option><option value="tiktok">TikTok</option><option value="reels">Reels</option>
+            <option value="vk">VK Clips</option><option value="rutube">RUTUBE Shorts</option><option value="dzen">Dzen videos</option>
+          </select>
+        </label>
+      </div>
+      <p class="guide-note" hidden>Pink areas show where app controls and captions may appear. Guides are left out of the PNG.</p>
       <div class="monitor-tools">
         <button type="button" id="open">Open file</button>
         <input type="file" id="source" accept="image/jpeg,image/png,image/webp,image/avif,video/*" hidden>
@@ -95,6 +117,7 @@
         <label>Title<input type="text" id="caption" maxlength="64" placeholder="First run"></label>
         <div class="textlooks"><button data-text="bold" aria-pressed="true">Bold</button><button data-text="bar" aria-pressed="false">Box</button><button data-text="classic" aria-pressed="false">Cinema</button></div>
         <label>Position <output id="pos-val">75%</output><input type="range" id="pos" min="12" max="88" value="75"></label>
+        <button id="safe-title" type="button" hidden>Move title clear of guides</button>
         <button id="clear-title" type="button">Remove title</button>
       </div>
       <div class="panel" data-panel="key" hidden>
@@ -122,6 +145,43 @@
     </div>
   </div>
   <p class="lab-note">Save a frame up to 960 pixels on its longest side. To edit and export videos, <a href="#download">download Kadro</a>.</p>
+</section>
+<section class="next" id="preview" aria-labelledby="preview-title">
+  <div class="wrap">
+    <a class="next-label" href="https://github.com/honeyjostar/kadro/tree/feature/kadro-1.3">In development · Kadro 1.3 <span aria-hidden="true">↗</span></a>
+    <div class="intro">
+      <h2 id="preview-title">One shoot. <span>Three edits.</span></h2>
+      <p>Ask Kadro to start slow, pick up the pace on the beat and finish with a soft fade. Compare three drafts and open your favorite in the editor.</p>
+    </div>
+    <div class="next-layout">
+      <div class="next-gallery">
+        <div class="shot-controls" role="group" aria-label="Editor screenshots" hidden>
+          <button type="button" data-shot="vision" aria-controls="vision-shot" aria-pressed="true">Video search</button>
+          <button type="button" data-shot="director" aria-controls="director-shot" aria-pressed="false">Bridge shots</button>
+        </div>
+        <figure id="vision-shot">
+          <a class="preview-shot" href="../assets/shots/vision-preview.png" target="_blank" rel="noopener" aria-label="Open full-size screenshot">
+            <img loading="lazy" decoding="async" src="../assets/shots/vision-preview.png" width="1480" height="920" alt="Kadro Vision search results in Russian for “city at night”, two of five clips selected">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <figcaption>Search in the 1.3 preview build. Your frames and search terms stay on your computer.</figcaption>
+        </figure>
+        <figure id="director-shot">
+          <a class="preview-shot" href="../assets/shots/director-preview.png" target="_blank" rel="noopener" aria-label="Open full-size screenshot">
+            <img loading="lazy" decoding="async" src="../assets/shots/director-preview.png" width="1390" height="852" alt="Bridge shots in the Russian preview build with adjacent clips and three replacements for the middle shot">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <figcaption>Check both cuts against the original. Replace just the middle shot.</figcaption>
+        </figure>
+      </div>
+      <div class="next-list">
+        <article><h3>Kadro Vision</h3><p>Type “city at night”. Preview matching moments and pick the ones you want in your edit.</p></article>
+        <article><h3>Three openings</h3><p>Compare opening lines for a short. Choose when your viewers can hear the reveal.</p></article>
+        <article><h3>My style</h3><p>Use the pacing, colors and transitions from an edit you like in your next video.</p></article>
+        <article><h3>Edit Rescue</h3><p>Find repeated shots, long holds and jumps in brightness. Preview a fix before applying it.</p></article>
+      </div>
+    </div>
+  </div>
 </section>
 <section class="tour" id="tour">
   <div class="wrap">
@@ -191,6 +251,7 @@
 <div class="wrap">
 <section class="get" id="download">
   <img src="../assets/logo.svg" width="88" height="88" alt="">
+  <p class="stable">Stable release · <span data-stable>1.2.0</span></p>
   <h2>Download Kadro</h2>
   <p>Free. Up to 4K. No watermark.</p>
   <div class="actions">

@@ -32,6 +32,15 @@
   });
   document.querySelector('a.watch').onclick = () => document.querySelector('.tour video').play().catch(() => {});
 
+  const shots = document.querySelectorAll('[data-shot]');
+  function showShot(id) {
+    choose('shot', id);
+    shots.forEach(b => $(b.getAttribute('aria-controls')).hidden = b.dataset.shot !== id);
+  }
+  shots.forEach(b => b.onclick = () => showShot(b.dataset.shot));
+  showShot('vision');
+  document.querySelector('.shot-controls').hidden = false;
+
   // b, c, s, w correspond to the basic presets in src/shared/color.ts.
   const presets = {
     vivid:[1.02,1.1,1.35,0], warm:[1.03,1.02,1.08,.45], cool:[1,1.05,1,-.45],
@@ -39,7 +48,7 @@
   };
   let look = 'vivid', font = 'bold', firstTitle = true;
   let source = null, video = null, background = poster, backing = null;
-  let frame = 0, lastTime = -1;
+  let frame = null, lastTime = -1;
   const clamp = x => Math.min(255, Math.max(0, x));
   const levels = new Float32Array(256);
 
@@ -100,6 +109,8 @@
   }
   function drawTitle(w, h) {
     const text = title.value.trim();
+    const showCheck = !!(text && guide.value);
+    if (safeTitle.hidden === showCheck) safeTitle.hidden = !showCheck;
     if (!text) return;
     result.save();
     const bold = font === 'bold', bar = font === 'bar';
@@ -107,13 +118,18 @@
     const face = (bold ? '900 ' : bar ? '600 ' : '400 ') + size + 'px system-ui, sans-serif';
     result.font = face;
     if (!bold && !bar) result.letterSpacing = size*.09 + 'px';
-    const scale = Math.min(1, w*.86 / Math.max(1, result.measureText(text).width));
+    const textWidth = result.measureText(text).width;
+    const scale = Math.min(1, w*.86 / Math.max(1, textWidth));
+    if (showCheck) {
+      const boxWidth = textWidth + size*(bar ? .82 : .33);
+      checkTitle(.5 + scale*boxWidth/(2*w), scale*size*.8/h);
+    }
     result.translate(w/2,h*$('pos').value/100);
     result.scale(scale,scale);
     result.textAlign = 'center';
     result.textBaseline = 'middle';
     if (bar) {
-      const width = result.measureText(text).width + size*.82;
+      const width = textWidth + size*.82;
       result.fillStyle = '#0a0a11e8';
       result.fillRect(-width/2,-size*.73,width,size*1.46);
     } else {
@@ -185,7 +201,119 @@
       draw();
     } else playCut.click();
   });
-  // The comparison strip is drawn only on the visible canvas, never on a saved PNG.
+  // Match the approximate 9:16 UI footprints in src/shared/safezones.ts.
+  // Top strip, right rail (left, top, height), caption start and bottom menu.
+  const footprints = {
+    shorts:[.07,.85,.45,.45,.78,.08], tiktok:[.08,.86,.36,.50,.78,.07],
+    reels:[.12,.84,.55,.38,.70,.07], vk:[.09,.84,.45,.42,.76,.08],
+    rutube:[.08,.85,.50,.38,.78,.08], dzen:[.08,.85,.48,.40,.77,.08]
+  };
+  const pan = $('pan'), guide = $('guide');
+  const safeTitle = $('safe-title'), titlePosition = $('pos');
+  let suggestedPosition;
+  function checkTitle(right, halfHeight) {
+    const [top,rail,railStart,,caption] = footprints[guide.value];
+    // Wide titles must clear the side buttons as well as the caption.
+    const last = right + .01 > rail ? railStart : caption;
+    const position = Number(titlePosition.value);
+    suggestedPosition = Math.max(Math.ceil((top+halfHeight+.01)*100),
+      Math.min(Math.floor((last-halfHeight-.01)*100), position));
+    const clear = suggestedPosition === position;
+    if (safeTitle.disabled === clear) return;
+    safeTitle.disabled = clear;
+    safeTitle.textContent = clear
+      ? t('✓ Титр в свободной зоне','✓ Title clear of guides')
+      : t('Сдвинуть титр в свободную зону','Move title clear of guides');
+  }
+  safeTitle.onclick = () => {
+    titlePosition.value = suggestedPosition;
+    titlePosition.oninput();
+  };
+  let ratio = 'source', crop = null, drag = null;
+
+  function frameSource() {
+    if (!source) return;
+    const w = source.videoWidth || source.naturalWidth || source.width;
+    const h = source.videoHeight || source.naturalHeight || source.height;
+    const [across, down] = ratio.split(':').map(Number);
+    const aspect = ratio === 'source' ? w/h : across/down;
+    const cw = Math.min(w,h*aspect), ch = Math.min(h,w/aspect);
+    const scale = Math.min(1,960/Math.max(cw,ch));
+    crop = {w:cw, h:ch, dx:w-cw, dy:h-ch};
+    for (const c of [canvas, original.canvas, result.canvas]) {
+      c.width = Math.max(1,Math.round(cw*scale));
+      c.height = Math.max(1,Math.round(ch*scale));
+    }
+    $('dimensions').value = canvas.width + ' × ' + canvas.height;
+    // The sample snowboarder is on the right. Personal media starts centered.
+    pan.value = source === poster && crop.dx > 1 ? 90 : 50;
+    $('pan-val').value = pan.value + '%';
+    $('crop-axis').textContent = crop.dx > 1 ? t('По горизонтали','Horizontal') : t('По вертикали','Vertical');
+    $('crop-line').hidden = Math.max(crop.dx,crop.dy) <= 1;
+    $('zone-line').hidden = !nearPortrait(aspect);
+    $('framing').hidden = $('zone-line').hidden && $('crop-line').hidden;
+    surface.classList.toggle('portrait', aspect < .85);
+    canvas.classList.toggle('movable', !$('crop-line').hidden);
+    if ($('zone-line').hidden) guide.value = '';
+    box.querySelector('.guide-note').hidden = !guide.value;
+    updateBackground();
+    draw();
+    updateSwatches();
+  }
+  function nearPortrait(aspect) {
+    return Math.abs(aspect - 9/16) < .02;
+  }
+  function drawGuides(w,h) {
+    const footprint = footprints[guide.value];
+    if (!footprint) return;
+    const [top,x,y,height,caption,bottom] = footprint;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,32,104,.34)';
+    ctx.strokeStyle = 'rgba(255,252,253,.85)';
+    ctx.lineWidth = Math.max(1,w/260);
+    ctx.setLineDash([w*.018,w*.012]);
+    for (const [left,up,width,tall] of [
+      [0,0,1,top], [x,y,1-x,height], [0,caption,x,1-caption-bottom], [0,1-bottom,1,bottom]
+    ]) {
+      ctx.fillRect(w*left,h*up,w*width,h*tall);
+      ctx.strokeRect(w*left,h*up,w*width,h*tall);
+    }
+    ctx.restore();
+  }
+  box.querySelectorAll('[data-ratio]').forEach(button => button.onclick = () => {
+    stopCut();
+    ratio = button.dataset.ratio;
+    choose('ratio',ratio);
+    frameSource();
+  });
+  guide.onchange = () => {
+    box.querySelector('.guide-note').hidden = !guide.value;
+    draw();
+  };
+  pan.oninput = () => {
+    $('pan-val').value = Math.round(pan.value) + '%';
+    draw();
+  };
+  pan.onchange = updateSwatches;
+  canvas.onpointerdown = e => {
+    if (!crop || !e.isPrimary || e.button !== 0 || !slider.hidden || $('crop-line').hidden) return;
+    const horizontal = crop.dx > 1;
+    const distance = horizontal ? crop.dx / crop.w * canvas.clientWidth : crop.dy / crop.h * canvas.clientHeight;
+    drag = {id:e.pointerId,x:e.clientX,y:e.clientY,horizontal,distance,value:Number(pan.value)};
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = e => {
+    if (!drag || drag.id !== e.pointerId || !drag.distance) return;
+    const delta = drag.horizontal ? e.clientX-drag.x : e.clientY-drag.y;
+    pan.value = drag.value - 100 * delta / drag.distance;
+    pan.oninput();
+  };
+  canvas.onlostpointercapture = () => {
+    drag = null;
+    updateSwatches();
+  };
+
+  // Comparison and guides belong to the monitor. The PNG uses the clean result.
   function present() {
     const {width:w, height:h} = canvas;
     ctx.clearRect(0,0,w,h);
@@ -199,12 +327,14 @@
       ctx.clearRect(0,0,cut,h);
       if (cut) ctx.drawImage(original.canvas,0,0,cut,h,0,0,cut,h);
     }
+    drawGuides(w,h);
   }
   function draw() {
     if (!source || (video && video.readyState < 2)) return;
     const {width:w,height:h} = canvas;
     original.clearRect(0,0,w,h);
-    original.drawImage(source,0,0,w,h);
+    const fraction = pan.value / 100;
+    original.drawImage(source,crop.dx*fraction,crop.dy*fraction,crop.w,crop.h,0,0,w,h);
     const image = original.getImageData(0,0,w,h);
     grade(image.data);
     result.putImageData(image,0,0);
@@ -222,10 +352,20 @@
     original.drawImage(background,(w-x)/2,(h-y)/2,x,y);
     backing = original.getImageData(0,0,w,h).data;
   }
+  function cancelPlayback() {
+    if (frame === null) return;
+    if (video?.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame);
+    else cancelAnimationFrame(frame);
+    frame = null;
+  }
   function playback() {
+    frame = null;
     if (!video || video.paused) return;
     if (video.currentTime !== lastTime) { lastTime = video.currentTime; draw(); }
-    frame = requestAnimationFrame(playback);
+    // Run the pixel pass on decoded frames, not on every refresh of a fast display.
+    frame = video.requestVideoFrameCallback
+      ? video.requestVideoFrameCallback(playback)
+      : requestAnimationFrame(playback);
   }
   function stopMovie(movie) {
     movie.pause();
@@ -234,7 +374,7 @@
   }
   function setSource(media) {
     stopCut();
-    cancelAnimationFrame(frame);
+    cancelPlayback();
     const previousUrl = source?.src;
     if (video) {
       video.onplay = video.onpause = video.ontimeupdate = video.onseeked = null;
@@ -243,13 +383,6 @@
     if (previousUrl?.startsWith('blob:')) URL.revokeObjectURL(previousUrl);
     source = media;
     video = media instanceof HTMLVideoElement ? media : null;
-    const w = media.videoWidth || media.naturalWidth || media.width;
-    const h = media.videoHeight || media.naturalHeight || media.height;
-    const scale = Math.min(1, 960 / Math.max(w,h));
-    for (const c of [canvas, original.canvas, result.canvas]) {
-      c.width = Math.max(1,Math.round(w*scale));
-      c.height = Math.max(1,Math.round(h*scale));
-    }
     box.querySelector('.transport').hidden = !video;
     if (video) {
       seek.max = video.duration;
@@ -261,12 +394,12 @@
       video.onseeked = () => { draw(); updateSwatches(); };
       video.onplay = () => {
         play.textContent = t('Пауза','Pause');
-        cancelAnimationFrame(frame);
+        cancelPlayback();
         playback();
       };
       video.onpause = () => {
         play.textContent = t('Пуск','Play');
-        cancelAnimationFrame(frame);
+        cancelPlayback();
         draw();
         updateSwatches();
       };
@@ -276,9 +409,7 @@
     }
     notice.textContent = '';
     $('save').disabled = false;
-    updateBackground();
-    draw();
-    updateSwatches();
+    frameSource();
   }
   // Track replacements independently. A slow decoder must never overwrite a later choice.
   const pending = {source:0, background:0, second:0};
@@ -430,12 +561,13 @@
     if (background !== poster) URL.revokeObjectURL(background.src);
     background = poster;
     notice.textContent = '';
-    updateBackground();
+    ratio = 'source';
+    guide.value = '';
+    choose('ratio',ratio);
+    frameSource();
     showValues();
     compare(false);
     box.querySelector('[data-tool="color"]').click();
-    draw();
-    updateSwatches();
   };
   $('green-demo').onclick = () => {
     const sample = document.createElement('canvas');
