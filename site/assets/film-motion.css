@@ -15,15 +15,6 @@
 #features .stage .pin { box-shadow: 0 25px 80px #ff477c12; }
 #features .chapters { margin-inline: clamp(-100px, (var(--max) - 100vw) / 2, 0px); }
 #examples .device { box-shadow: inset 1px 2px 3px #ffffff42, 0 24px 80px #ff477c1c; }
-#backgrounds {
-  background: linear-gradient(180deg, #09090d, #12121a 60%, #09090d);
-  color: #f5f5f7;
-  margin-top: clamp(72px, 8vw, 128px);
-  padding-block: clamp(72px, 8vw, 128px);
-}
-#backgrounds .head p, #backgrounds .band-note, #backgrounds figcaption { color: #b6b5c2; }
-#backgrounds .band-note a { color: #ff91ae; }
-#backgrounds .bgrow video { outline: 1px solid #ffffff1a; }
 #templates {
   --frame-width: clamp(206px, min(25vw, 32vh), 328px);
   --frame-height: calc(var(--frame-width) * 16 / 9);
@@ -113,7 +104,7 @@
       from { transform: perspective(1400px) rotateX(15deg) rotateZ(4deg) scale(.85); }
       to { transform: none; }
     }
-    html:not([data-motion=off]) :is(#tour video:not(:fullscreen), #features .inline, #examples .device, #backgrounds .bgrow) {
+    html:not([data-motion=off]) :is(#tour video:not(:fullscreen), #features .inline, #examples .device) {
       animation: film-open linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 42%;

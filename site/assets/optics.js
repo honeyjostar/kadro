@@ -213,7 +213,7 @@
     // White strokes and play symbol. Spacing and aspect match the flat brand mark.
     for(const y of [17.75,-17.75]) {
       const outline=bevelRect(0,y,40,4.5,2.25);
-      solid(outline,2.25,7.36,9.95,.58,1.92,pearl,trim);
+      solid(outline,2.25,7.36,9.95,.58,.88,pearl,trim);
       const back=bevelRect(0,y,40,4.5,2.25);
       solid(back,2.25,-10.36,-9.58,.35,-2.25,pearl,titanium);
     }
@@ -232,7 +232,7 @@
   function glints(logo) {
     const anchors=logo?[
       [-.82,.81,.241,.88],[.69,.91,.23,.88],[.97,-.53,.174,.88],
-      [-.58,-.941,.17,.88],[-.58,.66,.33,1.92],[.634,-.54,.33,1.92],
+      [-.58,-.941,.17,.88],[-.58,.66,.33,.88],[.634,-.54,.33,.88],
       [.286,.018,.376,2.86],[-.78,.847,-.035,-1.17],[-.4,.967,.01,-.14]
     ]:[
       [-.66,.711,.765,2],[.947,-.23,.765,2],[.29,-.924,.767,2],
@@ -265,14 +265,19 @@
     p.xy=rot(theta)*p.xy;
     n.xy=rot(theta)*n.xy;
     float dz=g + (g < -1.5 ? -.26 : g < -.5 ? -.16 : g > 1.5 ? -.29 : .04);
-    if(logo>.5 && g>1.5) {
-      // Fan out the rails and the play mark as they leave the front panel.
-      float swing=pose.z*(g>2.5 ? -.91 : -.55);
-      p.z-=.30;
-      p.xz=rot(swing)*p.xz; n.xz=rot(swing)*n.xz;
-      p.z+=.30;
+    if(logo>.5) {
+      // Only the play button lifts out. Face, rails and case travel as one solid body.
+      if(g>2.5) {
+        float swing=-.88*pose.z;
+        p.z-=.30;
+        p.xz=rot(swing)*p.xz; n.xz=rot(swing)*n.xz;
+        p.z+=.30+pose.z;
+      } else {
+        p.z-=.58*pose.z;
+      }
+    } else {
+      p.z+=dz*.67*pose.z;
     }
-    p.z += (logo>.5 ? (g-.22)*.69 : dz*.67) * pose.z;
     p.yz=rot(-pose.y)*p.yz; n.yz=rot(-pose.y)*n.yz;
     p.xz=rot(-pose.x)*p.xz; n.xz=rot(-pose.x)*n.xz;
     p.xy=rot(motion.y)*p.xy; n.xy=rot(motion.y)*n.xy;
@@ -336,23 +341,26 @@
     return fract((p.x+p.y)*p.z);
   }
   vec3 finish(vec3 rgb,vec2 uv,float line) {
-    vec2 weave=circle(.69)*uv*45.;
-    vec2 cell=fract(weave);
-    float dir=step(2.,mod(floor(weave.x)+floor(weave.y),4.));
-    float thread=mix(cell.x,cell.y,dir);
     float fleck=grain(floor(uv*840.))-.5;
+    vec3 pearl=vec3(.86,.91,1.);
+    float edgeLight=glow(line+.53,.31);
     if(rig.w<.5) {
-      // Fine brushed grain follows the part as it spins.
-      float brush=grain(floor(uv*vec2(19.,1100.)))-.5;
-      return rgb+brush*.031+fleck*.021;
+      // Carbon black with diffuse, almost colourless softboxes and a powder grain.
+      float matte=.026+.055*edgeLight+.044*glow(line-.64,.65);
+      return matte*pearl+.12*rgb+.022*fleck;
     }
     if(rig.w<1.5) {
-      float pattern=sin(thread*3.14159)*(.78+.14*sin(thread*39.));
-      return rgb*.64 + (.022+.17*pattern)*mix(.48,1.,dir)+fleck*.024;
+      // Deep piano lacquer with two reflected strip lights and a sharp highlight.
+      float band=.13*glow(line-.41,.18)+.21*glow(line+.53,.095);
+      band+=.36*glow(line+.41,.018)+.19*glow(line-.56,.026);
+      band+=.13*glow(line-.29,.04)*glow(uv.y-.28,.85);
+      return (.008+band)*pearl+.16*rgb+fleck*.006;
     }
-    vec3 sky=mix(cold,hot,smoothstep(-.4,.4,line));
-    return rgb*.57+vec3(.17,.18,.22)+sky*(.25+.39*glow(line+.32,.42))
-      +.47*glow(line-.33,.21)+.53*glow(line+.39,.045)-.33*glow(line-.07,.084);
+    float flow=line+.18*uv.y-.1*uv.x*uv.x;
+    vec3 ink=mix(cold,hot,smoothstep(-.74,.65,flow));
+    vec3 iris=mix(ink,vec3(.45,.115,.99),glow(flow+.02,.32)*.3);
+    return .34*rgb+iris*(.39+.34*glow(flow-.46,.46)+.34*glow(flow+.71,.32))
+      +pearl*(.115*glow(line-.62,.20)+.11*glow(line+.52,.035))+fleck*.013;
   }
   vec3 badge(vec2 uv,vec3 n,vec3 eye,float id) {
     vec2 k=vec2(cos(rig.x),sin(rig.x));
@@ -366,15 +374,19 @@
     float strip=sweep-.13*sq(p.y);
     float v=.58*e.x+.68*e.y;
     vec3 shade=mix(cold,hot,smoothstep(-.8,.72,p.x+.23*e.y));
+    float tint=rig.w<.5 ? .075 : rig.w<1.5 ? .19 : 1.;
+    vec3 silver=vec3(.69,.75,.86);
+    shade=mix(silver,shade,tint);
     // Broad softboxes and narrow strip lights reflected in milled bevels.
     vec3 metal=vec3(.069,.077,.105)+.16*max(facing,0.)+rim*.16;
-    metal+=hot*(.7*glow(v-.55,.38)+.58*glow(e.y+.45,.15));
-    metal+=cold*(.62*glow(v+.48,.24)+.61*glow(e.x+.38,.19));
+    metal+=mix(silver,hot,tint)*(.7*glow(v-.55,.38)+.58*glow(e.y+.45,.15));
+    metal+=mix(silver,cold,tint)*(.62*glow(v+.48,.24)+.61*glow(e.x+.38,.19));
     metal+=vec3(.96,.93,1.)*(.92*glow(v-.76,.091)+.72*glow(e.y+.67,.08)+.49*glow(v+.48,.046));
     metal*=.77+.22*cos(p.x*5.-e.x)+.22*glow(strip-.56,.18);
     float fine=grain(floor(uv*700.))-.5;
     if(id==11. || id==14.) {
       float strength=id==11. ? .78 : 1.18;
+      strength*=rig.w<.5 ? .39 : rig.w<1.5 ? .68 : .86;
       return strength*metal+fine*.044 + shade*glow(abs(facing)-.72,.05)*.19;
     }
     if(id==13.) {
@@ -404,7 +416,7 @@
       float chip=1.-smoothstep(.297,.302,side);
       float pin=glow(side-.331,.029)*step(.45,fract(minor*25.));
       return .048+.10*metal+.13*shade+chip*(.035+metal*.19)
-        +(.73*glow(side-.307,.005)+pin+.35*wire+glow(edge-.168,.008))*mix(shade,vec3(1.,.72,.3),.48);
+        +(.73*glow(side-.307,.005)+pin+.35*wire+glow(edge-.168,.008))*mix(shade,vec3(.73,.82,1.),.48);
     }
     vec3 body=vec3(.028,.028,.052)+.038*max(facing,0.);
     body+=shade*(.31*glow(edge-.043,.125)+.21*glow(strip-.86,.33)+.12*glow(sweep+.83,.38));
@@ -419,11 +431,13 @@
     bool rear=meta.w < -2.;
     if(rear) u.x=-u.x;
     float tri=max(-u.x-.2,abs(u.y)*.882+.469*(u.x-.333));
-    float marks=max(0.,min(rail,tri));
-    float contact=glow(marks,.047);
-    float attached=rear ? 1. : 1.-smoothstep(0.,.27,pose.z);
-    body*=1.-.84*contact*attached;
-    body+=shade*.15*glow(marks,.12)*attached;
+    float lift=rear ? 0. : smoothstep(0.,.26,pose.z);
+    float contact=max(glow(max(0.,rail),.04),glow(max(0.,tri),.047)*(1.-lift));
+    body*=1.-.84*contact;
+    body+=shade*.11*max(glow(max(0.,rail),.095),glow(max(0.,tri),.12)*(1.-lift));
+    // Expose the recessed socket directly beneath the lifted button.
+    body*=1.-.62*(1.-smoothstep(-.01,.018,tri))*lift;
+    body+=shade*.28*glow(tri,.008)*lift;
     return body;
   }
   vec3 glass(vec2 q,float r,vec3 V,float phase) {
@@ -618,7 +632,7 @@
   const still=$('.optic-still');
   const lightSets=[
     [[1,.138,.395],[.15,.42,1]],
-    [[1,.24,.055],[1,.68,.18]],
+    [[.94,.97,1],[.31,.39,.66]],
     [[.11,.82,.99],[.23,.33,1]]
   ];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -632,11 +646,11 @@
   const lightPanel=$('#light-controls'),toggle=$('[data-light-panel]');
   const note=$('.art-note'), share=$('[data-share-art]'), save=$('[data-save-art]');
   const en=html.lang==='en';
-  const finishes=['satin','carbon','chrome'];
+  const finishes=['matte','gloss','gradient'];
   const settings=['light-angle','light-power','glint','art-spread'].map(id=>document.getElementById(id));
-  let kind='logo',surface=0,noticeTimer;
+  let kind='logo',surface=2,noticeTimer;
   const initial=()=>kind==='logo'?-.49:-.66;
-  const zoomFor=(open,mark=kind==='logo')=>mark?4.71/(1+open*.79):4.83/(1+open*.86);
+  const zoomFor=(open,mark=kind==='logo')=>mark?4.71/(1+open*.22):4.83/(1+open*.86);
   const sprite=new Image();
   function say(message,link) {
     clearTimeout(noticeTimer);
@@ -681,6 +695,7 @@
   }
   function setObject(model) {
     kind=model;
+    settings[3].parentElement.querySelector('span').textContent=kind==='logo' ? (en?'Play button lift':'Вылет кнопки Play') : (en?'Lens separation':'Разборка объектива');
     box.querySelectorAll('[data-object]').forEach(b=>{
       const active=b.dataset.object===model;
       b.setAttribute('aria-pressed',String(active));
@@ -697,9 +712,9 @@
     openPanel(false);
     still.style.cssText='';
     const file=kind==='logo'?'mark':'prime';
-    still.src=box.dataset.skin+file+'.webp';
+    still.src=box.dataset.skin+file+'.webp?v=ink';
     sprite.onload=()=>{seen=true;save.disabled=false;update();};
-    sprite.src=box.dataset.skin+file+'-turn.webp';
+    sprite.src=box.dataset.skin+file+'-turn.webp?v=ink';
     update();
   }
   function rebuild() {
@@ -870,7 +885,7 @@
     update();
   }
   $('[data-art-default]').onclick=()=>{
-    setLight(0);setSurface(0);applyRig([132,100,95]);turnTo(0);
+    setLight(0);setSurface(2);applyRig([132,100,95]);turnTo(0);
   };
   $('[data-art-random]').onclick=()=>{
     const pick=n=>Math.floor(Math.random()*n);
