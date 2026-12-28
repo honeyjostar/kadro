@@ -93,23 +93,22 @@ if (location.hostname === 'honeyjostar.github.io') {
   }), { threshold: 0.3 }).observe(video.parentElement);
 })();
 
-// после «Скачать» — что делать дальше. Без подписи Windows встречает установщик экраном «Система Windows защитила
-// ваш компьютер», и большинство на нём останавливается: показываем, куда нажать, пока файл скачивается.
+// После скачивания даём ссылку на опубликованные контрольные суммы установщиков.
 (() => {
   const btns = [...document.querySelectorAll('[data-dl]')];
   if (!btns.length) return;
   const en = document.documentElement.lang === 'en';
   const T = en ? {
     title: 'Kadro is downloading',
-    s1: 'Open <b>Kadro-Setup</b> from your browser’s downloads. If the browser asks whether to keep the file, choose <b>Keep</b>.',
-    s2: 'Windows may show <b>“Windows protected your PC”</b>. Click <b>More info</b>, then <b>Run anyway</b>. Windows says this about every new app without a paid signature; Kadro’s code is open on GitHub.',
-    s3: 'The rest is a normal install, about a minute.',
+    s1: 'Find <b>Kadro-Setup</b> in your browser’s downloads.',
+    s2: 'Check the file against <a href="https://github.com/honeyjostar/kadro/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> from the official release.',
+    s3: 'If the checksum differs or Windows flags the file, stop and check the download source before installing.',
     again: 'Download didn’t start?', direct: 'Direct link', help: 'Questions?', close: 'Close',
   } : {
     title: 'Kadro скачивается',
-    s1: 'Открой <b>Kadro-Setup</b> в загрузках браузера. Если браузер спросит, сохранить ли файл, — <b>Сохранить</b>.',
-    s2: 'Windows может показать <b>«Система Windows защитила ваш компьютер»</b>. Нажми <b>«Подробнее»</b>, затем <b>«Выполнить в любом случае»</b>. Так Windows встречает любую новую программу без платной подписи; код Kadro открыт на GitHub.',
-    s3: 'Дальше обычная установка, около минуты.',
+    s1: 'Найди <b>Kadro-Setup</b> в загрузках браузера.',
+    s2: 'Сверь контрольную сумму файла со списком <a href="https://github.com/honeyjostar/kadro/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> на странице выпуска.',
+    s3: 'Если сумма отличается или Windows показывает предупреждение, отложи установку и проверь источник загрузки.',
     again: 'Загрузка не началась?', direct: 'Прямая ссылка', help: 'Вопросы?', close: 'Закрыть',
   };
   let box = null;
