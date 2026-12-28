@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kadro — как CapCut Pro, только бесплатно и работает в России</title>
-<meta name="description" content="Kadro — бесплатный видеоредактор для Windows с ИИ, который работает на твоём компьютере: субтитры как у блогеров, 180+ переходов, мем-кнопки, удаление фона, нарезка в шортсы, экспорт до 4K. Без подписки, водяного знака и регистрации. Открытый код.">
+<title>Kadro — бесплатный видеоредактор с ИИ для Windows и Linux</title>
+<meta name="description" content="Монтируй под музыку, делай шортсы и субтитры на компьютере. Попробуй фильтры, титры и хромакей в браузере. Экспорт до 4K без водяного знака.">
 <link rel="canonical" href="https://kadro-editor.github.io/">
 <link rel="alternate" hreflang="ru" href="https://kadro-editor.github.io/">
 <link rel="alternate" hreflang="en" href="https://kadro-editor.github.io/en/">
@@ -12,64 +12,124 @@
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Kadro — как CapCut Pro, только бесплатно и работает в России">
-<meta property="og:description" content="Видеоредактор для Windows с ИИ на твоём компьютере. Без подписки, водяного знака и регистрации.">
+<meta property="og:title" content="Kadro — бесплатный видеоредактор с ИИ для Windows и Linux">
+<meta property="og:description" content="Монтируй под музыку, делай шортсы и субтитры на компьютере. Попробуй фильтры, титры и хромакей в браузере. Экспорт до 4K без водяного знака.">
 <meta property="og:url" content="https://kadro-editor.github.io/">
 <meta property="og:image" content="https://kadro-editor.github.io/assets/og.png">
 <meta property="og:locale" content="ru_RU">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/onest-cyrillic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Kadro", "description": "Бесплатный видеоредактор для Windows с ИИ, который работает на компьютере пользователя: автосубтитры, переходы, эффекты, мем-кнопки, удаление фона, нарезка длинного видео в шортсы, экспорт до 4K без водяного знака. Открытый код (GPL-3.0).", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Video editor", "operatingSystem": "Windows 10, Windows 11, Linux", "url": "https://kadro-editor.github.io/", "downloadUrl": "https://github.com/honeyjostar/kadro/releases/latest", "image": "https://kadro-editor.github.io/assets/og.png", "screenshot": "https://kadro-editor.github.io/assets/shots/captions.webp", "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": true, "inLanguage": ["ru", "en"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}, "author": {"@type": "Person", "name": "yaposspall", "url": "https://github.com/honeyjostar"}, "sameAs": ["https://github.com/honeyjostar/kadro", "https://t.me/kadroOffical", "https://alternativeto.net/software/kadro-video-editor/about/"]}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Kadro правда бесплатный?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Без подписки, пробного периода, водяного знака и регистрации. Код открыт под лицензией GPL-3.0 — его может проверить кто угодно."}}, {"@type": "Question", "name": "Kadro — это аналог CapCut?", "acceptedAnswer": {"@type": "Answer", "text": "Kadro сделан по мотивам CapCut Pro: таймлайн, переходы, эффекты, субтитры как у блогеров, шаблоны, нарезка длинного видео в шортсы. Отличие в том, что всё бесплатно и работает на компьютере, без аккаунта и кредитов."}}, {"@type": "Question", "name": "Нужен ли Kadro интернет?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. Монтаж, экспорт и ИИ работают на компьютере, видео никуда не загружаются. Интернет нужен один раз — скачать модель распознавания речи или голос для озвучки, когда впервые ими пользуешься."}}, {"@type": "Question", "name": "Как сделать субтитры автоматически бесплатно?", "acceptedAnswer": {"@type": "Answer", "text": "Открой вкладку «Субтитры» → «Автосубтитры». Kadro распознаёт речь прямо на компьютере (русский, английский и ещё 23 языка) и расставляет субтитры по словам. Стиль можно выбрать как у блогеров: «Хормози», «MrBeast», «По слову», «Неон», «Караоке»."}}, {"@type": "Question", "name": "Можно ли экспортировать видео в 4K без водяного знака?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Kadro сохраняет MP4 до 4K без водяного знака, а также GIF, звук MP3 и видеостикер для Telegram."}}, {"@type": "Question", "name": "Какие системные требования?", "acceptedAnswer": {"@type": "Answer", "text": "Windows 10 или 11 (64-бит), 8 ГБ оперативной памяти (для 4K и удаления фона лучше 16 ГБ), около 1 ГБ на диске. Видеокарта не обязательна, но NVIDIA, AMD и Intel ускоряют экспорт."}}, {"@type": "Question", "name": "Windows пишет «Система Windows защитила ваш компьютер». Это вирус?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. Так Windows реагирует на программы без платной цифровой подписи. Нажми «Подробнее» → «Выполнить в любом случае». Код Kadro открыт на GitHub, а установщик собирается автоматически на серверах GitHub."}}, {"@type": "Question", "name": "Есть ли Kadro для Linux, Mac или телефона?", "acceptedAnswer": {"@type": "Answer", "text": "Kadro работает на Windows 10 и 11 и на Linux (AppImage для любого дистрибутива и .deb для Ubuntu, Debian и Mint). Для Mac, Android и iPhone версии пока нет, но с телефона можно монтировать через своего Telegram-бота: присылаешь видео, Kadro на компьютере собирает ролик и присылает его в чат."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Kadro", "description": "Бесплатный видеоредактор для Windows и Linux с ИИ, который работает на компьютере пользователя: автосубтитры, переходы, эффекты, мем-кнопки, удаление фона, нарезка длинного видео в шортсы, экспорт до 4K без водяного знака. Открытый код (GPL-3.0).", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Video editor", "operatingSystem": "Windows 10, Windows 11, Linux", "url": "https://kadro-editor.github.io/", "downloadUrl": "https://github.com/honeyjostar/kadro/releases/latest", "image": "https://kadro-editor.github.io/assets/og.png", "screenshot": "https://kadro-editor.github.io/assets/shots/captions.webp", "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": true, "inLanguage": ["ru", "en"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}, "author": {"@type": "Person", "name": "yaposspall", "url": "https://github.com/honeyjostar"}, "sameAs": ["https://github.com/honeyjostar/kadro", "https://t.me/kadroOffical", "https://alternativeto.net/software/kadro-video-editor/about/"]}</script>
+
 <!-- посещения сайта: GoatCounter, без cookies и личных данных -->
 <script data-goatcounter="https://kadro-editor.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="preload" as="image" href="assets/media/powder.webp">
+<link rel="stylesheet" href="assets/director.css">
 </head>
-<body>
+<body class="kadro-product">
 <a class="skip" href="#main">К содержанию</a>
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="24" height="24">Kadro</a>
-    <a class="l" href="#features">Возможности</a>
-    <a class="l" href="#try">Попробовать</a>
-    <a class="l" href="#templates">Шаблоны</a>
-    <a class="l" href="#backgrounds">Фоны</a>
-    <a class="l" href="#compare">Сравнение</a>
-    <a class="l" href="#faq">Вопросы</a>
-    <a class="l lang" href="en/" hreflang="en" lang="en">English</a>
-    <a class="pill" data-dl data-goatcounter-click="download-windows" href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe">Скачать</a>
-  </div>
-</header>
 
+<header class="nav"><nav class="wrap" aria-label="Главное меню">
+  <a class="brand" href="#main"><img src="assets/logo.svg" alt="" width="26" height="26">Kadro</a>
+  <a class="l" href="#features">Возможности</a>
+  <a class="l" href="#try">Попробовать</a>
+  <a class="l" href="#templates">Шаблоны</a>
+  <a class="l" href="#faq">Вопросы</a>
+  <a class="l lang" href="en/" hreflang="en">EN</a>
+  <a class="pill" href="#download">Скачать</a>
+</nav></header>
 <main id="main">
-<section class="hero">
+<section class="summit">
+  <img class="vista" src="assets/media/powder.webp" alt="" fetchpriority="high" width="1942" height="809">
   <div class="wrap">
-    <div class="name">Kadro</div>
-    <h1>Монтаж уровня Pro.<br>Бесплатно.</h1>
-    <p class="sub">Как CapCut Pro — только бесплатно и работает в России. Без подписки, оплаты картой, VPN и водяного знака. ИИ — прямо на твоём компьютере.</p>
-    <div class="cta">
-      <a class="btn" data-dl data-goatcounter-click="download-windows" href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17z M5 19h14v2H5z"/></svg>Скачать для Windows</a>
-      <a class="link" href="#features">Посмотреть, что умеет</a>
+    <div class="summit-copy">
+      <p class="platform">Kadro для Windows и Linux</p>
+      <h1>Монтаж<br>в твоём ритме.</h1>
+      <p class="lead">Преврати съёмки в клип под музыку. ИИ подберёт кадры и поставит склейки на бит.</p>
+      <div class="actions">
+        <a class="launch" href="#try">Попробовать онлайн</a>
+        <a class="watch" href="#tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.5v9l7-4.5z" fill="currentColor"/></svg>Смотреть обзор</a>
+      </div>
     </div>
-    <p class="note" data-size="Установщик {mb} МБ, Windows 10 и 11">Установщик около 340 МБ, Windows 10 и 11</p>
-    <p class="note">Linux: <a data-goatcounter-click="download-appimage" href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage">AppImage</a> для любого дистрибутива или <a data-goatcounter-click="download-deb" href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb">.deb</a> для Ubuntu, Debian и Mint</p>
+    <div class="hero-strip" aria-label="Оформление обложки">
+      <span>Цвет кадра</span>
+      <button type="button" data-grade="base" aria-pressed="true">Оригинал</button>
+      <button type="button" data-grade="cool" aria-pressed="false">Холодный</button>
+      <button type="button" data-grade="bw" aria-pressed="false">Ч/б</button>
+    </div>
   </div>
-  <figure class="film">
-    <div class="frame"><video muted loop playsinline autoplay preload="auto" poster="assets/media/film-poster.jpg" aria-label="Запись экрана Kadro: авто-ролик собирается из шести видео и музыки"><source src="assets/media/film.webm" type="video/webm"><source src="assets/media/film.mp4" type="video/mp4"></video></div>
-    <figcaption>Настоящая запись экрана: шесть видео и музыка — и через полминуты готовый ролик.</figcaption>
-  </figure>
 </section>
-
+<section class="studio wrap" id="try">
+  <div class="intro"><h2>Твой кадр. <span>Твой стиль.</span></h2>
+  <p>Открой видео или фото. Попробуй цвет, титры, хромакей и переходы. Файл остаётся на устройстве.</p></div>
+  <div class="lab" data-assets="assets">
+    <div class="monitor">
+      <div class="surface">
+        <canvas id="screen" width="960" height="540" aria-label="Кадр с выбранными настройками"></canvas>
+        <div class="divider" hidden></div>
+        <input id="compare-slider" type="range" min="0" max="100" value="50" hidden aria-label="Граница до и после">
+      </div>
+      <div class="transport" hidden><button type="button" id="play">Пуск</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Позиция видео"><output id="clock">0:00</output></div>
+      <div class="monitor-tools">
+        <button type="button" id="open">Открыть файл</button>
+        <input type="file" id="source" accept="image/jpeg,image/png,image/webp,image/avif,video/*" hidden>
+        <button type="button" id="demo">Демо</button>
+        <button type="button" id="split" aria-pressed="false">До / После</button>
+      </div>
+      <span class="notice" role="status"></span>
+    </div>
+    <div class="inspector">
+      <div class="rail" role="group" aria-label="Инструменты">
+        <button data-tool="color" aria-pressed="true">Цвет</button>
+        <button data-tool="title" aria-pressed="false">Титры</button>
+        <button data-tool="key" aria-pressed="false">Хромакей</button>
+        <button data-tool="cut" aria-pressed="false">Переход</button>
+      </div>
+      <div class="panel" data-panel="color">
+        <div class="looks"><button type="button" data-look="vivid" aria-pressed="true">Сочный</button><button type="button" data-look="warm" aria-pressed="false">Тёплый</button><button type="button" data-look="cool" aria-pressed="false">Холодный</button><button type="button" data-look="drama" aria-pressed="false">Драма</button><button type="button" data-look="film" aria-pressed="false">Плёнка</button><button type="button" data-look="bw" aria-pressed="false">Ч/б</button></div>
+        <label>Сила фильтра <output id="power-val">85%</output><input type="range" id="power" min="0" max="100" value="85"></label>
+        <label>Яркость <output id="light-val">100%</output><input type="range" id="light" min="40" max="160" value="100"></label>
+      </div>
+      <div class="panel" data-panel="title" hidden>
+        <label>Надпись<input type="text" id="caption" maxlength="64" placeholder="Мой первый спуск"></label>
+        <div class="textlooks"><button data-text="bold" aria-pressed="true">Акцент</button><button data-text="bar" aria-pressed="false">Плашка</button><button data-text="classic" aria-pressed="false">Кино</button></div>
+        <label>Высота в кадре <output id="pos-val">75%</output><input type="range" id="pos" min="12" max="88" value="75"></label>
+        <button id="clear-title" type="button">Убрать текст</button>
+      </div>
+      <div class="panel" data-panel="key" hidden>
+        <label class="enable"><input id="key-on" type="checkbox">Заменить фон</label>
+        <label class="pick">Убрать цвет<input type="color" id="target" value="#00ff00"></label>
+        <label>Допуск <output id="tolerance-val">35%</output><input type="range" id="tolerance" min="1" max="100" value="35"></label>
+        <div class="textlooks"><button type="button" id="green-demo">Демо хромакея</button><button type="button" id="backdrop">Свой фон</button></div>
+        <input type="file" id="back-file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+      </div>
+      <div class="panel" data-panel="cut" hidden>
+        <div class="textlooks">
+          <button data-fx="slide" aria-pressed="true">Сдвиг</button>
+          <button data-fx="fade" aria-pressed="false">Наплыв</button>
+          <button data-fx="circle" aria-pressed="false">Круг</button>
+        </div>
+        <label>Момент перехода <output id="mix-val">50%</output><input type="range" id="mix" min="0" max="100" value="50"></label>
+        <label>Длительность <output id="duration-val">1 с</output><input type="range" id="duration" min="0.2" max="3" step="0.1" value="1"></label>
+        <div class="textlooks">
+          <button type="button" id="second">Второе фото</button>
+          <button type="button" id="preview-cut">Проиграть</button>
+        </div>
+        <input type="file" id="second-file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+      </div>
+      <div class="save"><button type="button" id="reset">Сбросить</button><button type="button" id="save">Сохранить PNG</button></div>
+    </div>
+  </div>
+  <p class="lab-note">Здесь можно сохранить кадр до 960 пикселей по длинной стороне. Для монтажа и экспорта видео <a href="#download">скачай Kadro</a>.</p>
+</section>
+<section class="tour" id="tour">
+  <div class="wrap">
+    <div class="intro"><h2>Шесть видео. <span>Один клип.</span></h2><p>Посмотри, как Kadro собирает ролик. Любую склейку можно передвинуть, любой план заменить.</p></div>
+    <video controls playsinline muted preload="none" poster="assets/media/film-poster.jpg"><source src="assets/media/film.webm" type="video/webm"><source src="assets/media/film.mp4" type="video/mp4"></video>
+  </div>
+</section>
 <div class="wrap">
-<section class="stats" aria-label="Kadro">
-  <div class="rise"><b>180+</b><span>переходов</span></div>
-  <div class="rise"><b>50+</b><span>эффектов</span></div>
-  <div class="rise"><b>45+</b><span>фильтров</span></div>
-  <div class="rise"><b>25</b><span>языков субтитров</span></div>
-  <div class="rise"><b>15</b><span>живых фонов</span></div>
-  <div class="rise"><b>0 ₽</b><span>навсегда</span></div>
-</section>
-
 <section class="block" id="features">
   <div class="head rise"><h2>Всё для коротких роликов.</h2><p>TikTok, Reels, Shorts и YouTube. Видео никуда не загружаются: монтаж, экспорт и ИИ работают на твоём компьютере.</p></div>
   <div class="chapters">
@@ -109,9 +169,8 @@
     </div>
   </div>
 </section>
-
-<section class="block" id="try">
-  <div class="head rise"><h2>Покрути сам.</h2><p>Это настоящие ролики, смонтированные в Kadro. Нажимай и смотри разницу.</p></div>
+<section class="block" id="examples">
+  <div class="head rise"><h2>Один кадр. Разное настроение.</h2><p>Переключай стили субтитров, переходы и эффекты на видео из Kadro.</p></div>
   <div class="try rise" data-base="assets/demo">
     <div class="tabs" role="tablist"><button role="tab" id="tab-caps" aria-controls="pane-caps" aria-selected="true" data-tab="caps">Субтитры</button><button role="tab" id="tab-tr" aria-controls="pane-tr" aria-selected="false" data-tab="tr">Переходы</button><button role="tab" id="tab-meme" aria-controls="pane-meme" aria-selected="false" data-tab="meme">Мем-кнопки</button><button role="tab" id="tab-filt" aria-controls="pane-filt" aria-selected="false" data-tab="filt">Фильтры</button></div>
     <div class="try-body">
@@ -124,83 +183,28 @@
     </div>
   </div>
 </section>
-
-<section class="block">
-  <div class="head rise"><h2>И это ещё не всё.</h2></div>
-  <div class="bento">
-    <div class="tile t-wide rise"><h3>Авто-ролик</h3><p>Выбери видео и музыку — Kadro сам возьмёт лучшие куски и смонтирует их в ритм.</p><div class="pic"><img src="assets/shots/auto-dialog.webp" width="1600" height="1273" loading="lazy" alt="Окно «Авто-ролик» в Kadro"></div></div>
-    <div class="tile t-small t-text t-pink rise"><div class="big">0 ₽</div><h3>Навсегда.</h3><p>Без подписки, пробного периода и регистрации.</p></div>
-    <div class="tile t-mid rise"><h3>3D-объекты</h3><p>Готовые фигуры и свои модели: материалы, свет, вращение.</p><div class="pic"><img src="assets/shots/3d-dialog.webp" width="1580" height="1240" loading="lazy" alt="Окно 3D-объекта в Kadro: металлическое сердце"></div></div>
-    <div class="tile t-mid rise"><h3>Экспорт до 4K</h3><p>MP4, GIF, MP3 и стикеры для Telegram. Перед публикацией Kadro проверит, не закроют ли кнопки TikTok твои субтитры.</p><div class="pic narrow"><img src="assets/shots/export-dialog.webp" width="1030" height="1520" loading="lazy" alt="Окно экспорта Kadro"></div></div>
-    <div class="tile t-small t-text rise"><div class="big" data-stars="★ {n}">★ 13</div><h3>Открытый код</h3><p>GPL-3.0. Каждую строчку можно проверить на GitHub.</p></div>
-    <div class="tile t-wide rise"><h3>Светлая и тёмная тема</h3><p>Плюс свой цвет, значок и оформление.</p><div class="pic"><img src="assets/shots/light-crop.webp" width="1600" height="962" loading="lazy" alt="Kadro в светлой теме: вкладка фильтров"></div></div>
-  </div>
-</section>
 </div>
-
 <section class="block" id="templates">
   <div class="wrap head rise"><h2>19 шаблонов. Поставь свои видео.</h2><p>Как шаблоны CapCut: выбери стиль — видео и фото встанут в окошки в ритм музыки. Или повтори монтаж любого понравившегося ролика.</p></div>
-  <div class="reel"><div class="track"><figure><video muted loop playsinline preload="none" poster="assets/tpl/trip.jpg" aria-hidden="true"><source src="assets/tpl/trip.webm" type="video/webm"><source src="assets/tpl/trip.mp4" type="video/mp4"></video><figcaption>Путешествие</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/neonnight.jpg" aria-hidden="true"><source src="assets/tpl/neonnight.webm" type="video/webm"><source src="assets/tpl/neonnight.mp4" type="video/mp4"></video><figcaption>Неоновая ночь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/party.jpg" aria-hidden="true"><source src="assets/tpl/party.webm" type="video/webm"><source src="assets/tpl/party.mp4" type="video/mp4"></video><figcaption>Вечеринка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/aesthetic.jpg" aria-hidden="true"><source src="assets/tpl/aesthetic.webm" type="video/webm"><source src="assets/tpl/aesthetic.mp4" type="video/mp4"></video><figcaption>Эстетика</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/sport.jpg" aria-hidden="true"><source src="assets/tpl/sport.webm" type="video/webm"><source src="assets/tpl/sport.mp4" type="video/mp4"></video><figcaption>Энергия</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/vlog.jpg" aria-hidden="true"><source src="assets/tpl/vlog.webm" type="video/webm"><source src="assets/tpl/vlog.mp4" type="video/mp4"></video><figcaption>Влог дня</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/love.jpg" aria-hidden="true"><source src="assets/tpl/love.webm" type="video/webm"><source src="assets/tpl/love.mp4" type="video/mp4"></video><figcaption>Любовь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/pulse.jpg" aria-hidden="true"><source src="assets/tpl/pulse.webm" type="video/webm"><source src="assets/tpl/pulse.mp4" type="video/mp4"></video><figcaption>Ритм</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/countdown.jpg" aria-hidden="true"><source src="assets/tpl/countdown.webm" type="video/webm"><source src="assets/tpl/countdown.mp4" type="video/mp4"></video><figcaption>Обратный отсчёт</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/winter.jpg" aria-hidden="true"><source src="assets/tpl/winter.webm" type="video/webm"><source src="assets/tpl/winter.mp4" type="video/mp4"></video><figcaption>Зимняя сказка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/collage.jpg" aria-hidden="true"><source src="assets/tpl/collage.webm" type="video/webm"><source src="assets/tpl/collage.mp4" type="video/mp4"></video><figcaption>Коллаж</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/beforeafter.jpg" aria-hidden="true"><source src="assets/tpl/beforeafter.webm" type="video/webm"><source src="assets/tpl/beforeafter.mp4" type="video/mp4"></video><figcaption>До и после</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/birthday.jpg" aria-hidden="true"><source src="assets/tpl/birthday.webm" type="video/webm"><source src="assets/tpl/birthday.mp4" type="video/mp4"></video><figcaption>С днём рождения</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/trip.jpg" aria-hidden="true"><source src="assets/tpl/trip.webm" type="video/webm"><source src="assets/tpl/trip.mp4" type="video/mp4"></video><figcaption>Путешествие</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/neonnight.jpg" aria-hidden="true"><source src="assets/tpl/neonnight.webm" type="video/webm"><source src="assets/tpl/neonnight.mp4" type="video/mp4"></video><figcaption>Неоновая ночь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/party.jpg" aria-hidden="true"><source src="assets/tpl/party.webm" type="video/webm"><source src="assets/tpl/party.mp4" type="video/mp4"></video><figcaption>Вечеринка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/aesthetic.jpg" aria-hidden="true"><source src="assets/tpl/aesthetic.webm" type="video/webm"><source src="assets/tpl/aesthetic.mp4" type="video/mp4"></video><figcaption>Эстетика</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/sport.jpg" aria-hidden="true"><source src="assets/tpl/sport.webm" type="video/webm"><source src="assets/tpl/sport.mp4" type="video/mp4"></video><figcaption>Энергия</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/vlog.jpg" aria-hidden="true"><source src="assets/tpl/vlog.webm" type="video/webm"><source src="assets/tpl/vlog.mp4" type="video/mp4"></video><figcaption>Влог дня</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/love.jpg" aria-hidden="true"><source src="assets/tpl/love.webm" type="video/webm"><source src="assets/tpl/love.mp4" type="video/mp4"></video><figcaption>Любовь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/pulse.jpg" aria-hidden="true"><source src="assets/tpl/pulse.webm" type="video/webm"><source src="assets/tpl/pulse.mp4" type="video/mp4"></video><figcaption>Ритм</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/countdown.jpg" aria-hidden="true"><source src="assets/tpl/countdown.webm" type="video/webm"><source src="assets/tpl/countdown.mp4" type="video/mp4"></video><figcaption>Обратный отсчёт</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/winter.jpg" aria-hidden="true"><source src="assets/tpl/winter.webm" type="video/webm"><source src="assets/tpl/winter.mp4" type="video/mp4"></video><figcaption>Зимняя сказка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/collage.jpg" aria-hidden="true"><source src="assets/tpl/collage.webm" type="video/webm"><source src="assets/tpl/collage.mp4" type="video/mp4"></video><figcaption>Коллаж</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/beforeafter.jpg" aria-hidden="true"><source src="assets/tpl/beforeafter.webm" type="video/webm"><source src="assets/tpl/beforeafter.mp4" type="video/mp4"></video><figcaption>До и после</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/birthday.jpg" aria-hidden="true"><source src="assets/tpl/birthday.webm" type="video/webm"><source src="assets/tpl/birthday.mp4" type="video/mp4"></video><figcaption>С днём рождения</figcaption></figure></div></div>
-</section>
-
-
+  <div class="reel"><div class="track"><figure><video muted loop playsinline preload="none" poster="assets/tpl/trip.jpg" aria-hidden="true"><source src="assets/tpl/trip.webm" type="video/webm"><source src="assets/tpl/trip.mp4" type="video/mp4"></video><figcaption>Путешествие</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/neonnight.jpg" aria-hidden="true"><source src="assets/tpl/neonnight.webm" type="video/webm"><source src="assets/tpl/neonnight.mp4" type="video/mp4"></video><figcaption>Неоновая ночь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/party.jpg" aria-hidden="true"><source src="assets/tpl/party.webm" type="video/webm"><source src="assets/tpl/party.mp4" type="video/mp4"></video><figcaption>Вечеринка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/aesthetic.jpg" aria-hidden="true"><source src="assets/tpl/aesthetic.webm" type="video/webm"><source src="assets/tpl/aesthetic.mp4" type="video/mp4"></video><figcaption>Эстетика</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/sport.jpg" aria-hidden="true"><source src="assets/tpl/sport.webm" type="video/webm"><source src="assets/tpl/sport.mp4" type="video/mp4"></video><figcaption>Энергия</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/vlog.jpg" aria-hidden="true"><source src="assets/tpl/vlog.webm" type="video/webm"><source src="assets/tpl/vlog.mp4" type="video/mp4"></video><figcaption>Влог дня</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/love.jpg" aria-hidden="true"><source src="assets/tpl/love.webm" type="video/webm"><source src="assets/tpl/love.mp4" type="video/mp4"></video><figcaption>Любовь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/pulse.jpg" aria-hidden="true"><source src="assets/tpl/pulse.webm" type="video/webm"><source src="assets/tpl/pulse.mp4" type="video/mp4"></video><figcaption>Ритм</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/countdown.jpg" aria-hidden="true"><source src="assets/tpl/countdown.webm" type="video/webm"><source src="assets/tpl/countdown.mp4" type="video/mp4"></video><figcaption>Обратный отсчёт</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/winter.jpg" aria-hidden="true"><source src="assets/tpl/winter.webm" type="video/webm"><source src="assets/tpl/winter.mp4" type="video/mp4"></video><figcaption>Зимняя сказка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/collage.jpg" aria-hidden="true"><source src="assets/tpl/collage.webm" type="video/webm"><source src="assets/tpl/collage.mp4" type="video/mp4"></video><figcaption>Коллаж</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/beforeafter.jpg" aria-hidden="true"><source src="assets/tpl/beforeafter.webm" type="video/webm"><source src="assets/tpl/beforeafter.mp4" type="video/mp4"></video><figcaption>До и после</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/birthday.jpg" aria-hidden="true"><source src="assets/tpl/birthday.webm" type="video/webm"><source src="assets/tpl/birthday.mp4" type="video/mp4"></video><figcaption>С днём рождения</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/trip.jpg" aria-hidden="true"><source src="assets/tpl/trip.webm" type="video/webm"><source src="assets/tpl/trip.mp4" type="video/mp4"></video><figcaption>Путешествие</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/neonnight.jpg" aria-hidden="true"><source src="assets/tpl/neonnight.webm" type="video/webm"><source src="assets/tpl/neonnight.mp4" type="video/mp4"></video><figcaption>Неоновая ночь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/party.jpg" aria-hidden="true"><source src="assets/tpl/party.webm" type="video/webm"><source src="assets/tpl/party.mp4" type="video/mp4"></video><figcaption>Вечеринка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/aesthetic.jpg" aria-hidden="true"><source src="assets/tpl/aesthetic.webm" type="video/webm"><source src="assets/tpl/aesthetic.mp4" type="video/mp4"></video><figcaption>Эстетика</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/sport.jpg" aria-hidden="true"><source src="assets/tpl/sport.webm" type="video/webm"><source src="assets/tpl/sport.mp4" type="video/mp4"></video><figcaption>Энергия</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/vlog.jpg" aria-hidden="true"><source src="assets/tpl/vlog.webm" type="video/webm"><source src="assets/tpl/vlog.mp4" type="video/mp4"></video><figcaption>Влог дня</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/love.jpg" aria-hidden="true"><source src="assets/tpl/love.webm" type="video/webm"><source src="assets/tpl/love.mp4" type="video/mp4"></video><figcaption>Любовь</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/pulse.jpg" aria-hidden="true"><source src="assets/tpl/pulse.webm" type="video/webm"><source src="assets/tpl/pulse.mp4" type="video/mp4"></video><figcaption>Ритм</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/countdown.jpg" aria-hidden="true"><source src="assets/tpl/countdown.webm" type="video/webm"><source src="assets/tpl/countdown.mp4" type="video/mp4"></video><figcaption>Обратный отсчёт</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/winter.jpg" aria-hidden="true"><source src="assets/tpl/winter.webm" type="video/webm"><source src="assets/tpl/winter.mp4" type="video/mp4"></video><figcaption>Зимняя сказка</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/collage.jpg" aria-hidden="true"><source src="assets/tpl/collage.webm" type="video/webm"><source src="assets/tpl/collage.mp4" type="video/mp4"></video><figcaption>Коллаж</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/beforeafter.jpg" aria-hidden="true"><source src="assets/tpl/beforeafter.webm" type="video/webm"><source src="assets/tpl/beforeafter.mp4" type="video/mp4"></video><figcaption>До и после</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/tpl/birthday.jpg" aria-hidden="true"><source src="assets/tpl/birthday.webm" type="video/webm"><source src="assets/tpl/birthday.mp4" type="video/mp4"></video><figcaption>С днём рождения</figcaption></figure></div></div></section>
 <section class="band light" id="backgrounds">
   <div class="wrap">
     <div class="head rise"><h2>Фон для ролика.<br>За секунду.</h2><p>15 живых фонов под голос, цитаты, биты и разделённый экран. Их рисует сам Kadro — поэтому они подходят для любого видео, без чужих прав и в любом разрешении, хоть 4K.</p></div>
     <div class="bgrow rise"><figure><video muted loop playsinline preload="none" poster="assets/media/bg/stars.jpg" aria-hidden="true"><source src="assets/media/bg/stars.webm" type="video/webm"><source src="assets/media/bg/stars.mp4" type="video/mp4"></video><figcaption>Звёздное небо</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/media/bg/synth.jpg" aria-hidden="true"><source src="assets/media/bg/synth.webm" type="video/webm"><source src="assets/media/bg/synth.mp4" type="video/mp4"></video><figcaption>Синтвейв</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/media/bg/runner.jpg" aria-hidden="true"><source src="assets/media/bg/runner.webm" type="video/webm"><source src="assets/media/bg/runner.mp4" type="video/mp4"></video><figcaption>Неоновая трасса</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/media/bg/aurora.jpg" aria-hidden="true"><source src="assets/media/bg/aurora.webm" type="video/webm"><source src="assets/media/bg/aurora.mp4" type="video/mp4"></video><figcaption>Северное сияние</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/media/bg/mesh.jpg" aria-hidden="true"><source src="assets/media/bg/mesh.webm" type="video/webm"><source src="assets/media/bg/mesh.mp4" type="video/mp4"></video><figcaption>Переливы</figcaption></figure><figure><video muted loop playsinline preload="none" poster="assets/media/bg/tunnel.jpg" aria-hidden="true"><source src="assets/media/bg/tunnel.webm" type="video/webm"><source src="assets/media/bg/tunnel.mp4" type="video/mp4"></video><figcaption>Неоновый тоннель</figcaption></figure></div>
     <p class="band-note rise">Записано с экрана Kadro: «Шаблоны» → «Фоны». <a href="tiktok-backgrounds/">Все фоны и как ими пользоваться</a></p>
-  </div>
-</section>
-
-<section class="band" id="everything">
-  <div class="wrap">
-    <div class="everything rise">
-      <div class="big-num"><b>60</b><span>файлов</span></div>
-      <div class="arrow" aria-hidden="true"></div>
-      <div class="big-num"><b>10</b><span>минут готового ролика</span></div>
-    </div>
-    <div class="head rise"><h2>Монтаж из всего, что снял.</h2><p>Поездка, влог, свадьба, стрим. Загрузи хоть 30 ГБ — авто-ролик возьмёт каждый файл по порядку съёмки, оставит хорошие места без тряски и пустоты, склеит в ритм музыки и сохранит живой звук.</p></div>
-    <p class="band-note rise"><a href="auto-edit/">Как работает «Весь материал»</a></p>
-  </div>
-</section>
-
+  </div></section>
 <div class="wrap">
-<section class="block" id="compare">
-  <div class="head rise"><h2>Kadro, CapCut и Premiere Pro.</h2></div>
-  <div class="compare rise">
-    <table>
-      <thead><tr><th scope="col"><span class="sr">Что сравниваем</span></th><th scope="col" class="us"><span>Kadro</span></th><th scope="col">CapCut</th><th scope="col">Premiere Pro</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Цена</th><td class="us">Бесплатно, навсегда</td><td>Базовый монтаж бесплатно, Pro — по подписке</td><td>От $22.99 в месяц</td></tr>
-        <tr><th scope="row">ИИ-функции</th><td class="us">Бесплатно, на твоём компьютере</td><td>Тратят кредиты</td><td>Только с подпиской</td></tr>
-        <tr><th scope="row">Оплата из России</th><td class="us">Не нужна</td><td>Российские карты не принимаются</td><td>Adobe прекратила продажи в России в 2022 году</td></tr>
-        <tr><th scope="row">Регистрация</th><td class="us">Не нужна</td><td>Нужен аккаунт для Pro</td><td>Нужен аккаунт Adobe</td></tr>
-        <tr><th scope="row">Исходный код</th><td class="us">Открытый, GPL-3.0</td><td>Закрытый</td><td>Закрытый</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="sources">Данные о конкурентах на ноябрь 2026: <a href="https://dtf.ru/howto/5311103-capcut-v-rossii-kak-oplatit-capcut-pro">DTF о CapCut в России</a>, <a href="https://costbench.com/software/video-editing/adobe-premiere-pro/">цены Premiere Pro</a>.</p>
-</section>
-
 <section class="get" id="download">
-  <img class="icon rise" src="assets/logo.svg" alt="" width="108" height="108">
-  <h2 class="rise">Скачай Kadro. Это бесплатно.</h2>
-  <div class="cta"><a class="btn" data-dl data-goatcounter-click="download-windows" href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17z M5 19h14v2H5z"/></svg>Скачать для Windows</a></div>
-  <p class="note" style="margin-top:18px;font-size:14px;color:var(--muted)" data-size="Установщик {mb} МБ, Windows 10 и 11">Установщик около 340 МБ, Windows 10 и 11</p>
-  <ol class="steps">
-    <li><b>Скачай установщик.</b> Браузер может спросить, сохранить ли редкий файл, — выбери «Сохранить».</li>
-    <li><b>Запусти его.</b> Если Windows покажет «Система Windows защитила ваш компьютер», нажми «Подробнее» → «Выполнить в любом случае». Так бывает с программами без платной подписи.</li>
-    <li><b>Открой Kadro</b> с ярлыка на рабочем столе. Права администратора не нужны, дальше программа обновляется сама.</li>
-  </ol>
-  <p class="req">Нужны Windows 10 или 11 (64-бит), 8 ГБ памяти (для 4K и удаления фона лучше 16 ГБ) и около 1 ГБ на диске. Видеокарта не обязательна. Версия без установки — zip на <a href="https://github.com/honeyjostar/kadro/releases/latest">странице релиза</a>.</p>
+  <img src="assets/logo.svg" width="88" height="88" alt="">
+  <h2>Скачать Kadro</h2>
+  <p>Бесплатно. До 4K. Без водяного знака.</p>
+  <div class="actions">
+    <a class="launch" data-dl data-goatcounter-click="download-windows" href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe">Windows 10 / 11</a>
+    <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage">Linux AppImage</a>
+    <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb">Linux .deb</a>
+  </div>
+  <p class="req"><a href="https://github.com/honeyjostar/kadro/releases/latest">Все версии и Portable</a> · <a href="https://github.com/honeyjostar/kadro/releases/latest/download/SHA256SUMS.txt">SHA256</a> · <a href="https://github.com/honeyjostar/kadro">honeyjostar/kadro</a></p>
 </section>
-
-<section class="tg-band rise" aria-label="Канал Kadro">
-  <h2>Шаблоны, фоны и гайды — в канале.</h2>
-  <p>Что нового в Kadro, приёмы монтажа и разборы. На русском и английском.</p>
-  <a class="btn tg" href="https://t.me/kadroOffical"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 9-8.1c.4-.3-.1-.5-.6-.2L6.4 13.2l-4.8-1.5c-1-.3-1-1 .2-1.5L20.6 3c.9-.3 1.6.2 1.3 1.3z"/></svg>Открыть канал</a>
-</section>
-
 <section class="block" id="faq">
   <div class="head rise"><h2>Частые вопросы.</h2></div>
   <div class="faq">
@@ -210,13 +214,10 @@
     <details><summary>Как сделать субтитры автоматически бесплатно?</summary><p>Открой вкладку «Субтитры» → «Автосубтитры». Kadro распознаёт речь прямо на компьютере (русский, английский и ещё 23 языка) и расставляет субтитры по словам. Стиль можно выбрать как у блогеров: «Хормози», «MrBeast», «По слову», «Неон», «Караоке».</p></details>
     <details><summary>Можно ли экспортировать видео в 4K без водяного знака?</summary><p>Да. Kadro сохраняет MP4 до 4K без водяного знака, а также GIF, звук MP3 и видеостикер для Telegram.</p></details>
     <details><summary>Какие системные требования?</summary><p>Windows 10 или 11 (64-бит), 8 ГБ оперативной памяти (для 4K и удаления фона лучше 16 ГБ), около 1 ГБ на диске. Видеокарта не обязательна, но NVIDIA, AMD и Intel ускоряют экспорт.</p></details>
-    <details><summary>Windows пишет «Система Windows защитила ваш компьютер». Это вирус?</summary><p>Нет. Так Windows реагирует на программы без платной цифровой подписи. Нажми «Подробнее» → «Выполнить в любом случае». Код Kadro открыт на GitHub, а установщик собирается автоматически на серверах GitHub.</p></details>
     <details><summary>Есть ли Kadro для Linux, Mac или телефона?</summary><p>Kadro работает на Windows 10 и 11 и на Linux (AppImage для любого дистрибутива и .deb для Ubuntu, Debian и Mint). Для Mac, Android и iPhone версии пока нет, но с телефона можно монтировать через своего Telegram-бота: присылаешь видео, Kadro на компьютере собирает ролик и присылает его в чат.</p></details>
-  </div>
-</section>
+  </div></section>
 </div>
 </main>
-
 <footer>
   <div class="wrap">
     <span>Kadro делает <a href="https://github.com/honeyjostar">yaposspall</a>. Открытый код, лицензия GPL-3.0. CapCut — товарный знак его владельцев; Kadro с ними не связан.</span>
@@ -225,5 +226,6 @@
   </div>
 </footer>
 <script src="assets/app.js" defer></script>
+<script src="assets/studio.js" defer></script>
 </body>
 </html>
