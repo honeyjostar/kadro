@@ -42,7 +42,9 @@ describe('улучшение качества', () => {
   it('«Нейросеть»: все кадры, 1920×1080, детали резче, чем у простого увеличения', async () => {
     const stages: string[] = [];
     const dev = await aiEnhance({ src: f('small.mp4'), ss: 0, dur: 0.5, fps: 10, width: 160, height: 90, tw: tgt.w, th: tgt.h, out: f('ai.mp4'), onProgress: (_p, s) => { if (s) stages.push(s); } });
-    expect(dev).toBe('cpu');
+    // На Windows DirectML может быть доступен. CPU остаётся обязательным для принудительного режима и других ОС.
+    if (process.platform === 'win32' && !process.env.KADRO_TEST_CPU_ONLY) expect(['gpu', 'cpu']).toContain(dev);
+    else expect(dev).toBe('cpu');
     const p = probe(f('ai.mp4'));
     expect([p.width, p.height]).toEqual([1920, 1080]);
     expect(Math.abs(p.duration - 0.5)).toBeLessThan(0.15);

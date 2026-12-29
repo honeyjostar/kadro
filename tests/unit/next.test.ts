@@ -6,7 +6,10 @@ import { nextText, parseNext } from '../../src/shared/next';
 
 describe('скоро в Kadro', () => {
   it('файл в репозитории — правильный', () => {
-    const n = parseNext(JSON.parse(fs.readFileSync(path.join(__dirname, '../../docs/next.json'), 'utf8')));
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '../../docs/next.json'), 'utf8'));
+    // Между релизом и следующим анонсом карточка скрыта, но её содержимое должно оставаться валидным.
+    const n = parseNext({ ...raw, show: true });
+    expect(parseNext(raw)).toEqual(raw.show === false ? null : n);
     expect(n).not.toBeNull();
     expect(n!.ru.items.length).toBeGreaterThan(0);
     expect(n!.en?.items.length).toBe(n!.ru.items.length);
