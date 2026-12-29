@@ -9,6 +9,39 @@ try {
   await page.route(/^https?:/, route => route.abort());
   await page.goto(new URL('../site/index.html', import.meta.url).href);
   await page.waitForSelector('.prime.ready', { timeout: 10000 });
+  // Inspect the true side profile without glints. Count solid spans across
+  // the centre (through Play) and the two rails at their native heights.
+  for (const yaw of [-Math.PI / 2, Math.PI / 2]) for (const spread of [0, .5, 1]) {
+    const spans = await page.locator('.optic-stage canvas').evaluate((canvas, [yaw, spread]) => {
+      const gl = canvas.getContext('webgl'), draw = gl.drawElements;
+      const { width, height } = canvas;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('Missing side view')), 4000);
+        gl.drawElements = function (...args) {
+          draw.apply(this, args);
+          if (document.getElementById('glint').value !== '0') return;
+          gl.drawElements = draw;
+          clearTimeout(timer);
+          const pixels = new Uint8Array(width * height * 4);
+          gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          const rows = new Uint16Array(height);
+          let top = 0, bottom = height;
+          for (let y = 0; y < height; y++) {
+            let solid = false;
+            for (let x = 0; x < width; x++) {
+              const next = pixels[(y * width + x) * 4 + 3] >= 128;
+              if (next && !solid) rows[y]++;
+              solid = next;
+            }
+            if (rows[y]) { top = y; bottom = Math.min(bottom, y); }
+          }
+          resolve([.2, .5, .8].map(t => rows[Math.round(bottom + (top - bottom) * t)]));
+        };
+        location.hash = '#art=logo,1,1,132,100,0,' + yaw + ',0,' + spread + ',0,0,0';
+      });
+    }, [yaw, spread]);
+    assert.deepEqual(spans, spread ? [4, 5, 4] : [1, 1, 1], 'Layers and rails at ' + spread);
+  }
   const result = await page.locator('.optic-stage canvas').evaluate(async canvas => {
     const gl = canvas.getContext('webgl');
     const draw = gl.drawElements.bind(gl);
