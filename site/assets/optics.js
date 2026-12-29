@@ -217,7 +217,7 @@
       const back=bevelRect(0,y,40,4.5,2.25);
       solid(back,2.25,-10.36,-9.58,.35,-2.25,pearl,titanium);
     }
-    solid(triangle(),1.05,7.36,11.38,.82,2.86,pearl,trim);
+    solid(triangle(),1.05,7.36,11.38,.82,2.18,pearl,trim);
     solid(triangle().map(([x,y,a,l])=>[-x,y,Math.PI-a,-l]),1.05,-10.47,-9.58,.38,-2.25,pearl,titanium);
     // Four countersunk fasteners visible on the inner plate.
     for(const x of [-18,18])for(const y of [-18,18]){
@@ -233,7 +233,7 @@
     const anchors=logo?[
       [-.82,.81,.241,.88],[.69,.91,.23,.88],[.97,-.53,.174,.88],
       [-.58,-.941,.17,.88],[-.58,.66,.33,.88],[.634,-.54,.33,.88],
-      [.286,.018,.376,2.86],[-.78,.847,-.035,-1.17],[-.4,.967,.01,-.14]
+      [.286,.018,.376,2.18],[-.78,.847,-.035,-1.17],[-.4,.967,.01,-.14]
     ]:[
       [-.66,.711,.765,2],[.947,-.23,.765,2],[.29,-.924,.767,2],
       [-.32,.39,.728,2],[.53,-.251,.706,2],[-.566,.69,.299,1],
@@ -266,15 +266,15 @@
     n.xy=rot(theta)*n.xy;
     float dz=g + (g < -1.5 ? -.26 : g < -.5 ? -.16 : g > 1.5 ? -.29 : .04);
     if(logo>.5) {
-      // Only the play button lifts out. Face, rails and case travel as one solid body.
-      if(g>2.5) {
+      // Separate the four plates along their local axis. The two rails and
+      // their glints share the front plate's group. Only Play tilts away.
+      if(g>1.5) {
         float swing=-.88*pose.z;
         p.z-=.30;
         p.xz=rot(swing)*p.xz; n.xz=rot(swing)*n.xz;
-        p.z+=.30+pose.z;
-      } else {
-        p.z-=.58*pose.z;
+        p.z+=.30;
       }
+      p.z+=g*.69*pose.z;
     } else {
       p.z+=dz*.67*pose.z;
     }
@@ -650,7 +650,7 @@
   const settings=['light-angle','light-power','glint','art-spread'].map(id=>document.getElementById(id));
   let kind='logo',surface=2,noticeTimer;
   const initial=()=>kind==='logo'?-.49:-.66;
-  const zoomFor=(open,mark=kind==='logo')=>mark?4.71/(1+open*.22):4.83/(1+open*.86);
+  const zoomFor=(open,mark=kind==='logo')=>mark?4.71/(1+open*.70):4.83/(1+open*.86);
   const sprite=new Image();
   function say(message,link) {
     clearTimeout(noticeTimer);
@@ -695,7 +695,7 @@
   }
   function setObject(model) {
     kind=model;
-    settings[3].parentElement.querySelector('span').textContent=kind==='logo' ? (en?'Play button lift':'Вылет кнопки Play') : (en?'Lens separation':'Разборка объектива');
+    settings[3].parentElement.querySelector('span').textContent=kind==='logo' ? (en?'Layer separation':'Разборка по слоям') : (en?'Lens separation':'Разборка объектива');
     box.querySelectorAll('[data-object]').forEach(b=>{
       const active=b.dataset.object===model;
       b.setAttribute('aria-pressed',String(active));
@@ -714,7 +714,7 @@
     const file=kind==='logo'?'mark':'prime';
     still.src=box.dataset.skin+file+'.webp?v=ink';
     sprite.onload=()=>{seen=true;save.disabled=false;update();};
-    sprite.src=box.dataset.skin+file+'-turn.webp?v=ink';
+    sprite.src=box.dataset.skin+file+'-turn.webp?v='+(kind==='logo'?'layers':'ink');
     update();
   }
   function rebuild() {
@@ -782,7 +782,7 @@
     const open=ease(t,5.6,8)-ease(t,10.4,12.6);
     const badge=kind==='logo';
     return {
-      yaw:initial()+.84*ease(t,.35,4.7)-(badge ? 1.57:1.48)*ease(t,4.7,8.7)+(badge ? .73:.64)*ease(t,8.7,13)-tau*ease(t,13,17.92),
+      yaw:initial()+.84*ease(t,.35,4.7)-(badge ? 1.65:1.48)*ease(t,4.7,8.7)+(badge ? .81:.64)*ease(t,8.7,13)-tau*ease(t,13,17.92),
       pitch:(badge ? .235:.21)-.36*Math.sin(t*tau/18),
       spread:open,roll:(badge ? -.215:-.28)+.17*Math.sin(t*tau/9),
       dial:.88*Math.sin(t*tau/18)
