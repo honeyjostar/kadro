@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><img src="docs/brand/windows.png" width="32%" alt="Скачать установщик Kadro 1.2.0 для Windows 10 и 11"></a>
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip"><img src="docs/brand/portable.png" width="32%" alt="Скачать Kadro для Windows без установки, ZIP"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Setup.exe"><img src="docs/brand/windows.png" width="32%" alt="Скачать установщик Kadro 1.3.0 для Windows 10 и 11"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.3.0/Kadro-1.3.0-portable.zip"><img src="docs/brand/portable.png" width="32%" alt="Скачать Kadro для Windows без установки, ZIP"></a>
   <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage"><img src="docs/brand/linux.png" width="32%" alt="Скачать Kadro для Linux, AppImage"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/latest"><strong>Все загрузки · 1.2.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/honeyjostar/kadro/releases/latest"><strong>Все загрузки · 1.3.0</strong></a> &nbsp;·&nbsp;
   <a href="https://kadro-editor.github.io/">Сайт</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">Руководство</a> &nbsp;·&nbsp;
   <a href="https://t.me/kadroOffical">Telegram</a> &nbsp;·&nbsp;
@@ -33,6 +33,12 @@
 **22.10.2026** создан другой репозиторий с тем же названием. У проектов разные авторы, значки и наборы функций. Чтобы скачать именно этот Kadro, проверь адрес **github.com/honeyjostar/kadro** и открой [Releases](https://github.com/honeyjostar/kadro/releases).
 
 </details>
+
+## Что нового в Kadro 1.3
+
+Открой **Медиа → Kadro Vision** и введи «город ночью». Отметь подходящие кадры из своих видео и сравни три варианта монтажа — Cinematic, Dynamic и Viral. Поиск работает локально. При первом запуске он загрузит до 227 МБ моделей.
+
+В разделе **Шаблоны → Фоны** появились шесть живых фонов — «Шёлк», «Полярная ночь», «Стекло», «Затмение», «Горное озеро» и «Пульс». [Попробуй их на сайте](https://kadro-editor.github.io/#backgrounds) и сохрани обложку со своим текстом.
 
 ## Из папки с видео в клип под музыку
 
@@ -86,6 +92,7 @@
 
 | Дата | Версия | Что появилось |
 | --- | --- | --- |
+| 29.12.2026 | [1.3](https://github.com/honeyjostar/kadro/releases/tag/v1.3.0) | Поиск кадров по описанию, три варианта монтажа, мультикадр и шесть новых живых фонов |
 | 01.12.2026 | [1.2](https://github.com/honeyjostar/kadro/releases/tag/v1.2.0) | Версия для Linux, монтаж по голосовой команде с телефона, улучшенный подбор кадров под музыку |
 | 17.11.2026 | [1.1](https://github.com/honeyjostar/kadro/releases/tag/v1.1.0) | Монтаж по тексту, запись экрана, режим для слабых компьютеров |
 | 10.11.2026 | [1.0](https://github.com/honeyjostar/kadro/releases/tag/v1.0.0) | Нарезка в шортсы, стили субтитров и дубляж с переводом |
@@ -99,8 +106,8 @@
 
 | Система | Загрузка | Как запустить |
 | --- | --- | --- |
-| Windows 10 / 11, x64 | [Установщик · 352 МБ](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe) · [Веб-установщик](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) | Запусти установщик и открой Kadro через «Пуск» |
-| Windows без установки | [Portable · 562 МБ](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip) | Распакуй архив и открой `Kadro.exe` |
+| Windows 10 / 11, x64 | [Установщик](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Setup.exe) · [Веб-установщик](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) | Запусти установщик и открой Kadro через «Пуск» |
+| Windows без установки | [Portable](https://github.com/honeyjostar/kadro/releases/download/v1.3.0/Kadro-1.3.0-portable.zip) | Распакуй архив и открой `Kadro.exe` |
 | Linux x86-64 | [AppImage](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) | Выполни `chmod +x Kadro-x86_64.AppImage`, затем `./Kadro-x86_64.AppImage` |
 | Ubuntu, Debian, Mint | [Пакет .deb](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) | Выполни `sudo apt install ./Kadro-amd64.deb` |
 

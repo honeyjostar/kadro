@@ -8,14 +8,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe"><img src="docs/brand/windows.png" width="32%" alt="Download the Kadro 1.2.0 installer for Windows 10 and 11"></a>
-  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip"><img src="docs/brand/portable.png" width="32%" alt="Download the Windows portable ZIP"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Setup.exe"><img src="docs/brand/windows.png" width="32%" alt="Download the Kadro 1.3.0 installer for Windows 10 and 11"></a>
+  <a href="https://github.com/honeyjostar/kadro/releases/download/v1.3.0/Kadro-1.3.0-portable.zip"><img src="docs/brand/portable.png" width="32%" alt="Download the Windows portable ZIP"></a>
   <a href="https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage"><img src="docs/brand/linux.png" width="32%" alt="Download the Linux AppImage"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/honeyjostar/kadro/releases/latest"><strong>All downloads · 1.2.0</strong></a> &nbsp;·&nbsp;
-  <a href="https://kadro-editor.github.io/">Website</a> &nbsp;·&nbsp;
+  <a href="https://github.com/honeyjostar/kadro/releases/latest"><strong>All downloads · 1.3.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://kadro-editor.github.io/en/">Website</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">Guide (RU)</a> &nbsp;·&nbsp;
   <a href="https://t.me/kadroOffical">Telegram</a> &nbsp;·&nbsp;
   <a href="README.md">Русский</a>
@@ -33,6 +33,12 @@ On **October 19, 2026**, [honeyjostar/kadro](https://github.com/honeyjostar/kadr
 On **October 22, 2026**, another repository appeared under the same name. The projects have different authors, icons and features. To get this editor, check for **github.com/honeyjostar/kadro** and open [Releases](https://github.com/honeyjostar/kadro/releases).
 
 </details>
+
+## What’s new in Kadro 1.3
+
+Open **Media → Kadro Vision** and search your footage for “city at night”. Select the shots you like and compare three edits — Cinematic, Dynamic and Viral. Search runs locally and downloads up to 227 MB of models on first use.
+
+Explore six new animated backgrounds in **Templates → Backgrounds** — Silk, Polar night, Glass, Eclipse, Mountain lake and Pulse. [Try them on the website](https://kadro-editor.github.io/en/#backgrounds) and save a cover with your own text.
 
 ## Cut a folder of clips to a beat
 
@@ -58,9 +64,9 @@ Start with a podcast, interview or stream. Kadro finds self-contained excerpts, 
 
 Compare the source frame with five Kadro filters. Pick the closest match, adjust the strength and carry that look over to the next shot.
 
-[![Original, Cinematic, Teal and orange, Golden hour, Moody and Film](docs/brand/styles.en.png)](https://kadro-editor.github.io/#try)
+[![Original, Cinematic, Teal and orange, Golden hour, Moody and Film](docs/brand/styles.en.png)](https://kadro-editor.github.io/en/#try)
 
-[Try filters, transitions and captions on the website →](https://kadro-editor.github.io/#try)
+[Try filters, transitions and captions on the website →](https://kadro-editor.github.io/en/#try)
 
 <details>
 <summary><strong>More editing tools and screenshots</strong></summary>
@@ -86,6 +92,7 @@ Compare the source frame with five Kadro filters. Pick the closest match, adjust
 
 | Date | Release | Highlights |
 | --- | --- | --- |
+| Dec 29, 2026 | [1.3](https://github.com/honeyjostar/kadro/releases/tag/v1.3.0) | Visual search, three alternative edits, Multi-frame and six new animated backgrounds |
 | Dec 1, 2026 | [1.2](https://github.com/honeyjostar/kadro/releases/tag/v1.2.0) | Linux support, voice commands from your phone and improved shot selection for music edits |
 | Nov 17, 2026 | [1.1](https://github.com/honeyjostar/kadro/releases/tag/v1.1.0) | Transcript editing, screen recording and a mode for less powerful computers |
 | Nov 10, 2026 | [1.0](https://github.com/honeyjostar/kadro/releases/tag/v1.0.0) | Shorts, creator caption styles and translated dubbing |
@@ -99,8 +106,8 @@ Editing on your computer requires no account or subscription. Kadro downloads AI
 
 | System | Download | How to start |
 | --- | --- | --- |
-| Windows 10 / 11, x64 | [Installer · 352 MB](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-Setup-1.2.0.exe) · [Web installer](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) | Run the installer and open Kadro from the Start menu |
-| Windows, portable | [ZIP · 562 MB](https://github.com/honeyjostar/kadro/releases/download/v1.2.0/Kadro-1.2.0-portable.zip) | Unzip and open `Kadro.exe` |
+| Windows 10 / 11, x64 | [Installer](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Setup.exe) · [Web installer](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-Web-Setup.exe) | Run the installer and open Kadro from the Start menu |
+| Windows, portable | [ZIP](https://github.com/honeyjostar/kadro/releases/download/v1.3.0/Kadro-1.3.0-portable.zip) | Unzip and open `Kadro.exe` |
 | Linux x86-64 | [AppImage](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-x86_64.AppImage) | Run `chmod +x Kadro-x86_64.AppImage`, then `./Kadro-x86_64.AppImage` |
 | Ubuntu, Debian, Mint | [.deb package](https://github.com/honeyjostar/kadro/releases/latest/download/Kadro-amd64.deb) | Run `sudo apt install ./Kadro-amd64.deb` |
 
